@@ -1,0 +1,47 @@
+"""One error format for the whole API (IF-API-01): code, message_en, message_km, details."""
+from typing import Any, Dict, Tuple
+
+CATALOGUE: Dict[str, Tuple[int, str, str]] = {
+    "invalid_credentials": (401, "Wrong username or password.", "ឈ្មោះអ្នកប្រើ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។"),
+    "unauthenticated": (401, "Please sign in again.", "សូមចូលប្រើម្តងទៀត។"),
+    "too_many_attempts": (429, "Too many failed sign-ins. Try again later.", "ព្យាយាមចូលខុសច្រើនដងពេក។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។"),
+    "forbidden": (403, "You do not have permission for this action.", "អ្នកមិនមានសិទ្ធិធ្វើសកម្មភាពនេះទេ។"),
+    "password_change_required": (403, "Change your password before you continue.", "សូមប្តូរពាក្យសម្ងាត់មុនពេលបន្ត។"),
+    "not_found": (404, "Not found.", "រកមិនឃើញ។"),
+    "validation_error": (422, "Some values are not valid.", "តម្លៃមួយចំនួនមិនត្រឹមត្រូវ។"),
+    "weak_password": (422, "Use 12 to 128 characters, and avoid common passwords.", "សូមប្រើ ១២ ដល់ ១២៨ តួអក្សរ ហើយជៀសវាងពាក្យសម្ងាត់ដែលគេប្រើញឹកញាប់។"),
+    "duplicate": (409, "This name or ID is already used.", "ឈ្មោះ ឬលេខសម្គាល់នេះត្រូវបានប្រើរួចហើយ។"),
+    "last_admin": (409, "The last active admin cannot be removed, disabled or changed.", "មិនអាចលុប បិទ ឬប្តូរតួនាទីអ្នកគ្រប់គ្រងសកម្មចុងក្រោយបានទេ។"),
+    "zone_not_empty": (409, "Remove or move the devices in this zone first.", "សូមដក ឬផ្លាស់ទីឧបករណ៍ក្នុងតំបន់នេះជាមុនសិន។"),
+    "zone_has_node": (409, "This hydroponic zone already has a node.", "តំបន់នេះមានឧបករណ៍បញ្ជារួចហើយ។"),
+    "builtin_rule": (409, "Built-in alert rules can be adjusted but not deleted.", "ច្បាប់ជូនដំណឹងដែលមានស្រាប់អាចកែបាន ប៉ុន្តែមិនអាចលុបបានទេ។"),
+    "telegram_not_configured": (409, "Telegram is not set up on this system.", "Telegram មិនទាន់បានកំណត់នៅក្នុងប្រព័ន្ធនេះទេ។"),
+    "service_unavailable": (503, "A required service is not available. Try again soon.", "សេវាចាំបាច់មួយមិនដំណើរការ។ សូមព្យាយាមម្តងទៀតបន្តិចទៀត។"),
+    "broker_unavailable": (503, "The message broker is not available.", "ម៉ាស៊ីនបម្រើសារមិនដំណើរការទេ។"),
+    # Command results (FR-HOUSE-03, FR-HOUSE-04, FR-HYDRO)
+    "device_offline": (409, "The device is offline. The command was not sent.", "ឧបករណ៍ដាច់ការតភ្ជាប់។ ពាក្យបញ្ជាមិនត្រូវបានផ្ញើទេ។"),
+    "timeout": (504, "The device did not answer in time. Check its state before trying again.", "ឧបករណ៍មិនឆ្លើយតបទាន់ពេល។ សូមពិនិត្យស្ថានភាពមុនព្យាយាមម្តងទៀត។"),
+    "tank_low": (409, "The tank water is low.", "ទឹកក្នុងធុងជិតអស់។"),
+    "duration_out_of_range": (409, "The duration is outside the allowed range.", "រយៈពេលនៅក្រៅដែនកំណត់។"),
+    "dosing_lockout": (409, "Wait for the solution to mix before the next dose.", "សូមរង់ចាំសូលុយស្យុងលាយគ្នាមុនពេលបន្ថែមម្តងទៀត។"),
+    "daily_limit": (409, "The daily dosing limit has been reached.", "បានដល់ដែនកំណត់បន្ថែមប្រចាំថ្ងៃ។"),
+    "dosing_blocked": (409, "Dosing is blocked because a safety condition is not met.", "ការបន្ថែមត្រូវបានទប់ស្កាត់ ព្រោះលក្ខខណ្ឌសុវត្ថិភាពមិនគ្រប់គ្រាន់។"),
+    "maintenance_active": (409, "The device is in maintenance mode.", "ឧបករណ៍កំពុងស្ថិតក្នុងរបៀបថែទាំ។"),
+    "sensor_fault": (409, "The sensor reading is not valid.", "តម្លៃពីឧបករណ៍វាស់មិនត្រឹមត្រូវ។"),
+    "calibration_points_too_close": (409, "The two readings are too close. Check the probe and the solutions.", "តម្លៃទាំងពីរជិតគ្នាពេក។ សូមពិនិត្យឧបករណ៍វាស់ និងសូលុយស្យុង។"),
+    "calibration_order": (409, "Do the first calibration step before this one.", "សូមធ្វើជំហានទីមួយជាមុនសិន។"),
+    "rejected": (409, "The device refused the command.", "ឧបករណ៍បានបដិសេធពាក្យបញ្ជា។"),
+    "internal_error": (500, "Something went wrong on the server.", "មានបញ្ហានៅលើម៉ាស៊ីនបម្រើ។"),
+}
+
+
+class AppError(Exception):
+    def __init__(self, code: str, details: Any = None, headers: Dict[str, str] | None = None):
+        self.code = code if code in CATALOGUE else "rejected"
+        self.status, self.message_en, self.message_km = CATALOGUE[self.code]
+        self.details = details if code in CATALOGUE else {"reason": code}
+        self.headers = headers
+        super().__init__(code)
+
+    def body(self) -> Dict[str, Any]:
+        return {"code": self.code, "message_en": self.message_en, "message_km": self.message_km, "details": self.details}

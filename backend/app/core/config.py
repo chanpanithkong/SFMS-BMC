@@ -1,0 +1,54 @@
+"""Settings from environment variables. Deployment stops on empty or example secrets (NFR-SEC-13)."""
+from functools import lru_cache
+from typing import List
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+EXAMPLE_MARKERS = ("change-me", "changeme", "example", "password", "secret-here")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    ENVIRONMENT: str = "production"
+    TZ: str = "Asia/Phnom_Penh"
+
+    DATABASE_URL: str = ""
+    RETENTION_DATABASE_URL: str = ""
+    REDIS_URL: str = "redis://redis:6379/0"
+
+    JWT_SECRET: str = ""
+    ACCESS_TOKEN_MINUTES: int = 15
+    REFRESH_TOKEN_DAYS: int = 7
+    ALLOWED_ORIGINS: List[str] = []
+
+    ADMIN_USERNAME: str = "admin"
+    ADMIN_PASSWORD: str = ""
+
+    MQTT_HOST: str = "mosquitto"
+    MQTT_PORT: int = 1883
+    MQTT_USERNAME: str = "shf-backend"
+    MQTT_PASSWORD: str = ""
+
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_BOT_NAME: str = ""
+    TELEGRAM_GROUP_CHAT_IDS: List[str] = []
+
+    COMMAND_TIMEOUT_SEC: float = 5.0
+
+    def check(self) -> None:
+        """Raise when a required secret is missing, short or still the example value."""
+        bad = []
+        for name, length in (("JWT_SECRET", 32), ("ADMIN_PASSWORD", 12), ("MQTT_PASSWORD", 12), ("DATABASE_URL", 1)):
+            value = getattr(self, name)
+            if len(value) < length or any(m in value.lower() for m in EXAMPLE_MARKERS):
+                bad.append(name)
+        if bad:
+            raise RuntimeError(f"Unsafe or missing settings: {', '.join(bad)}. Set them in .env (see .env.example).")
+        if any("*" in o for o in self.ALLOWED_ORIGINS) or not self.ALLOWED_ORIGINS:
+            raise RuntimeError("ALLOWED_ORIGINS must list exact origins; wildcards are refused.")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
