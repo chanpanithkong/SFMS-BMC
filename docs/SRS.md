@@ -1,0 +1,748 @@
+# Software Requirements Specification (SRS)
+
+## Smart Home, Poultry Farm and Lettuce Irrigation Control and Monitoring System
+
+| Field | Value |
+| --- | --- |
+| Document ID | SHF-SRS-001 |
+| Version | 1.0 (Draft for review) |
+| Date | 2026-12-17 |
+| Standard | ISO/IEC/IEEE 29148:2018, using the section layout of IEEE 830-1998 |
+| Status | Not yet approved. The open decisions in [Appendix A](#appendix-a--open-issues-and-decisions-needed) need an answer before baseline. |
+
+### Contents
+
+1. [Introduction](#1-introduction)
+2. [Overall Description](#2-overall-description)
+3. [Functional Requirements](#3-functional-requirements)
+4. [External Interface Requirements](#4-external-interface-requirements)
+5. [Non-Functional Requirements](#5-non-functional-requirements)
+6. [Data Requirements](#6-data-requirements)
+7. [Traceability Matrix](#7-traceability-matrix)
+- [Appendix A – Open Issues and Decisions Needed](#appendix-a--open-issues-and-decisions-needed)
+- [Appendix B – Default Parameters](#appendix-b--default-parameters)
+
+---
+
+## 1. Introduction
+
+### 1.1 Purpose
+
+This document specifies the functional, interface, data and quality requirements of a self-hosted system that controls and monitors a house, a poultry coop and a lettuce irrigation installation. It is the agreed basis for design, implementation, testing and acceptance.
+
+### 1.2 Scope
+
+The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry Pi in Docker containers and communicates with ESP32 nodes over local Wi-Fi using MQTT.
+
+**In scope**
+
+- Manual and scheduled control of lamps, fans, air conditioners and high-power appliances.
+- Poultry climate and brooder monitoring, exhaust fan, heat lamp and lighting control.
+- Soil-moisture-based irrigation with tank, pump and valve protection.
+- Alert rules, offline detection and Telegram notifications in English and Khmer.
+- Administration of users, devices, zones, alert rules, audit log and system health.
+- ESP32 firmware behaviour needed for safe operation without the Pi or Wi-Fi.
+
+**Out of scope for version 1**
+
+- Native iOS or Android applications, voice assistants and cloud hosting.
+- Cameras, door locks, gas or smoke detection, and intrusion alarms.
+- Feed, egg, flock-health, sales or inventory management.
+- Fertiliser dosing and pH/EC control.
+- Design or certification of mains electrical installations.
+
+### 1.3 Definitions and Acronyms
+
+| Term | Definition |
+| --- | --- |
+| ACK | Device message confirming that a specific command was executed or rejected |
+| ACL | Access Control List; per-client MQTT topic permissions in Mosquitto |
+| Actuator | Device output that changes a physical state: relay, contactor, valve, pump, IR emitter |
+| ARQ | Python asynchronous job queue that uses Redis |
+| Assumed state | Last commanded state of a device that gives no feedback, such as an IR-controlled AC |
+| Dry run | Pump operation without water, which damages the pump |
+| Fail-safe | Predefined output state or local rule applied when a fault or loss of communication occurs |
+| `high_power` | Device class for loads switched through a 16 A–20 A contactor, such as a rice cooker |
+| Hysteresis | Gap between ON and OFF thresholds that prevents rapid switching |
+| IR | Infrared |
+| JWT | JSON Web Token (RFC 7519) |
+| LWT | MQTT Last Will and Testament; message the broker publishes when a client disconnects unexpectedly |
+| NC valve | Normally-Closed valve; closed when unpowered |
+| NVS | ESP32 Non-Volatile Storage |
+| Node | One ESP32 controller with its attached sensors and actuators |
+| PWA | Progressive Web App |
+| RBAC | Role-Based Access Control |
+| RCD / MCB | Residual Current Device / Miniature Circuit Breaker |
+| RTC | Battery-backed Real-Time Clock |
+| p95 | 95th percentile of measured values |
+| Zone | Named physical area, such as "Kitchen", "Coop 1" or "Lettuce Bed A" |
+
+### 1.4 Intended Audience
+
+| Audience | Main use |
+| --- | --- |
+| Owner / farm operator | Confirm that requirements match real operation; approve |
+| Backend, frontend and firmware developers | Design and implementation |
+| Electrician / hardware installer | Sections 2.4 and 4.2 |
+| Tester | Acceptance criteria and verification methods |
+| System administrator | Sections 3.8, 5.3 and 6 |
+
+### 1.5 References
+
+| Ref | Document |
+| --- | --- |
+| R1 | ISO/IEC/IEEE 29148:2018, Requirements engineering |
+| R2 | IEEE 830-1998, Recommended Practice for SRS (superseded by R1; used for layout only) |
+| R3 | OASIS MQTT Version 3.1.1 |
+| R4 | RFC 7519 (JWT), RFC 9106 (Argon2) |
+| R5 | OWASP Application Security Verification Standard (ASVS) |
+| R6 | IEC 60529, Degrees of protection provided by enclosures (IP code) |
+| R7 | IEC 60947-4-1, Contactors and motor-starters (utilisation category AC-1) |
+| R8 | WCAG 2.2, Level AA |
+| R9 | Telegram Bot API documentation |
+
+### 1.6 Requirement Conventions
+
+- **Identifiers:** `FR-<AREA>-nn` (functional), `NFR-<AREA>-nn` (non-functional), `IF-<AREA>-nn` (external interface). Identifiers are never reused.
+- **Wording:** "shall" marks a binding requirement.
+- **Priority:** `Must` = needed for version 1 acceptance. `Should` = planned for version 1 and may be deferred with owner approval. `Could` = implemented only if time allows.
+- **Verification (Ver.):** `T` test, `D` demonstration, `I` inspection, `A` analysis.
+- **Time:** all displayed and scheduled times are `Asia/Phnom_Penh` (GMT+7, no daylight saving time).
+- **Defaults:** numeric defaults are listed in [Appendix B](#appendix-b--default-parameters) and are configurable unless stated otherwise.
+
+---
+
+## 2. Overall Description
+
+### 2.1 Product Perspective
+
+SHF is a new, stand-alone system. Control, scheduling and monitoring work on the local network without Internet access. Internet is needed only for Telegram messages, remote access through Tailscale, and public NTP servers.
+
+```mermaid
+flowchart TB
+    U["Users: admin, user, viewer"]
+    TS["Tailscale network"]
+    TG["Telegram Bot API"]
+    NTP["Public NTP servers"]
+
+    subgraph PI["Raspberry Pi 4 or 5 - Docker Compose"]
+        NG["nginx - HTTPS reverse proxy"]
+        FW["frontend-web - Next.js PWA"]
+        FA["frontend-admin - Next.js"]
+        BE["backend - FastAPI"]
+        WK["worker - ARQ"]
+        PG[("postgres 16")]
+        RD[("redis 7")]
+        MQ["mosquitto - MQTT 2"]
+        MON["monitoring profile - Uptime Kuma, Dozzle"]
+    end
+
+    subgraph FIELD["Local Wi-Fi - ESP32 nodes"]
+        N1["House nodes - lamps, fans, AC IR, cooker"]
+        N2["Poultry node - climate, fan, heat lamp, lights"]
+        N3["Irrigation node - soil, tank, pump, valves"]
+    end
+
+    U -->|"HTTPS and WSS on LAN"| NG
+    U -->|"Remote access"| TS
+    TS --> NG
+    NG --> FW
+    NG --> FA
+    NG -->|"/api and /ws"| BE
+    BE --> PG
+    BE --> RD
+    BE <-->|"MQTT"| MQ
+    WK --> PG
+    WK --> RD
+    WK -->|"MQTT commands"| MQ
+    WK -->|"HTTPS outbound"| TG
+    TG --> U
+    MQ <-->|"MQTT"| N1
+    MQ <-->|"MQTT"| N2
+    MQ <-->|"MQTT"| N3
+    PI -->|"Time sync"| NTP
+    MON -.->|"Health checks"| NG
+```
+
+**Repository structure**
+
+| Path | Content |
+| --- | --- |
+| `docs/` | This SRS and later design, wiring and operating documents |
+| `backend/` | FastAPI application, ARQ worker, Alembic migrations |
+| `frontend-web/` | Operator PWA |
+| `frontend-admin/` | Administration console |
+| `mosquitto/` | Broker configuration and ACLs |
+| `firmware/` | ESP32 firmware for house, poultry and irrigation nodes |
+| `nginx/` | Reverse proxy, TLS and security header configuration |
+
+### 2.2 Division of Control Responsibility
+
+Safety functions are placed at the lowest level that can perform them, so that failure of a higher level cannot disable them.
+
+| Level | Component | Responsibility | Works without Pi and Wi-Fi |
+| --- | --- | --- | --- |
+| 1 | Electrical hardware | MCB, RCD, NC valves, relay pull-down to OFF, manual isolator | Yes |
+| 2 | ESP32 firmware | Runtime caps, dry-run interlock, temperature fail-safe, boot state, cached lighting schedule | Yes |
+| 3 | Backend and worker | Schedules, irrigation decisions, alert rules, authorisation, audit | No |
+| 4 | Frontends | Display, command entry, confirmation dialogs | No |
+
+### 2.3 User Classes and Permissions
+
+| Role | Typical person | Expected skill |
+| --- | --- | --- |
+| `admin` | Owner or system administrator | Can follow a technical guide |
+| `user` | Family member or farm worker | Uses a smartphone; may read Khmer only |
+| `viewer` | Relative, advisor or guest | Uses a smartphone; read only |
+
+| Capability | `admin` | `user` | `viewer` |
+| --- | :---: | :---: | :---: |
+| View devices, sensors, charts and alerts | Yes | Yes | Yes |
+| Change own password, language and Telegram link | Yes | Yes | Yes |
+| Control standard devices | Yes | Yes | No |
+| Control `high_power` devices after confirmation | Yes | Yes | No |
+| Start or stop manual irrigation | Yes | Yes | No |
+| Acknowledge alerts | Yes | Yes | No |
+| Create, edit and delete schedules | Yes | Yes | No |
+| Create, edit and delete `high_power` schedules | Yes | No | No |
+| Change safety limits and poultry or irrigation thresholds | Yes | No | No |
+| Manage users, devices, zones and alert rules | Yes | No | No |
+| View audit log and system health | Yes | No | No |
+
+### 2.4 Operating Environment
+
+| Item | Requirement |
+| --- | --- |
+| Host | Raspberry Pi 4 (4 GB or 8 GB) or Raspberry Pi 5, active cooling, 64-bit OS |
+| Storage | USB SSD, 120 GB or larger, recommended for all persistent data |
+| Time zone | `TZ=Asia/Phnom_Penh` on the host and in every container |
+| Runtime | Docker Engine with Compose v2; all images available for `linux/arm64` |
+| Core containers | `postgres` (16), `redis` (7), `mosquitto` (2), `backend`, `worker`, `frontend-web`, `frontend-admin`, `nginx` |
+| Optional profile | `monitoring`: `uptime-kuma`, `dozzle` |
+| Field network | 2.4 GHz Wi-Fi with RSSI of -70 dBm or better at each node |
+| Remote access | Tailscale on the host; no router port forwarding |
+| Outdoor equipment | Enclosures rated IP65 or higher, cable glands, internal temperature within component ratings |
+| Mains supply | 230 V AC, 50 Hz, single phase |
+| Browsers | Current and previous major versions of Chrome (Android and desktop), Safari (iOS) and Edge |
+
+### 2.5 Constraints
+
+| ID | Constraint |
+| --- | --- |
+| C-01 | Frontends use Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, Lucide Icons, Recharts and `next-intl`. |
+| C-02 | The backend uses FastAPI; background work uses ARQ; schema changes use Alembic. |
+| C-03 | Nodes are ESP32-based and use MQTT over local Wi-Fi. |
+| C-04 | Core functions shall not depend on a cloud service. |
+| C-05 | Only one backend process may consume MQTT telemetry, to avoid duplicate readings and alerts. Scaling beyond one process needs a design change. |
+| C-06 | The ESP32 ADC2 pins cannot be used for analog readings while Wi-Fi is active; soil sensors use ADC1 pins. |
+| C-07 | The HTTP `Secure` cookie and PWA service worker both require HTTPS, including on the LAN. |
+| C-08 | Mains wiring is installed and inspected by a qualified electrician under local rules. |
+
+### 2.6 Assumptions and Dependencies
+
+| ID | Assumption or dependency |
+| --- | --- |
+| A-01 | Scale of version 1: up to 30 nodes, 100 devices (sensors and actuators), 20 users and 10 concurrent sessions. |
+| A-02 | The tank float switch, pump and all valves supplied by that pump are wired to the **same** ESP32 node, so interlocks do not depend on the network. |
+| A-03 | Rice cookers have a mechanical switch and heat when power is applied. Cookers with electronic controls do not start by power switching alone. |
+| A-04 | AC units accept IR commands and provide no state feedback. |
+| A-05 | The Pi, Wi-Fi router and ONT are on a UPS, or the owner accepts loss of remote control during a power cut. |
+| A-06 | A Raspberry Pi 4 has no RTC. After a power cut without Internet, its clock may be wrong until time is synchronised (see NFR-REL-06). |
+| A-07 | Telegram is reachable from the site and each recipient has started a chat with the bot. |
+
+---
+
+## 3. Functional Requirements
+
+### 3.1 FR-AUTH – Authentication and Authorisation
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-AUTH-01 | Must | The system shall authenticate users by username and password. There shall be no public self-registration. | Valid credentials return HTTP 200. An unknown username and a wrong password return the same HTTP 401 body. No registration endpoint exists. | T |
+| FR-AUTH-02 | Must | On login, the system shall issue a JWT access token valid for 15 minutes and a refresh token valid for 7 days in a cookie with `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/api/auth`. | The access token is rejected with 401 after 15 minutes (± 5 s). The refresh token is absent from the response body and unreadable by JavaScript. | T |
+| FR-AUTH-03 | Must | The system shall rotate the refresh token at each use and revoke the whole token family if a used token is presented again. | Reusing an old refresh token returns 401, and the newest token of that family also returns 401 afterwards. | T |
+| FR-AUTH-04 | Must | The system shall enforce the permission matrix in section 2.3 in the backend for every REST and WebSocket operation. | An automated test covers each role for every endpoint. Each disallowed call returns 403 and causes no state change. | T |
+| FR-AUTH-05 | Must | The system shall limit failed logins to 5 per username and IP address pair, and 20 per IP address, in 15 minutes. | The 6th attempt for the same pair returns 429 with `Retry-After`, even with the right password. Login works again after the window ends. | T |
+| FR-AUTH-06 | Must | The system shall revoke tokens on logout, password change, role change, account disablement and administrator request. | Within 5 s of each event, existing access and refresh tokens return 401 and open WebSocket connections are closed. Logout affects only the current session; the other events affect all sessions of that user. | T |
+| FR-AUTH-07 | Must | The system shall require passwords of 12 to 128 characters and reject those on a bundled list of at least 10,000 common passwords. | An 11-character password and a listed password each return 422 with a localised message. | T |
+| FR-AUTH-08 | Must | The first `admin` account shall be created from deployment secrets and shall require a password change at first login. | Until the password is changed, every call except password change and logout returns 403. | T |
+| FR-AUTH-09 | Must | The system shall prevent removal, disablement or demotion of the last active `admin`. | Each such request returns 409 and the account is unchanged. | T |
+| FR-AUTH-10 | Could | The system shall offer TOTP two-factor authentication for `admin` accounts. | With TOTP enabled, a login without a valid 6-digit code returns 401. | T |
+
+### 3.2 FR-HOUSE – House Control
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-HOUSE-01 | Must | The system shall switch each registered lamp and fan ON or OFF individually. | The relay changes state and the UI shows the state reported by the node, within the limits of NFR-PERF-01. | T |
+| FR-HOUSE-02 | Must | For each device the UI shall show name, zone, state, online or offline status, and time of last update. | All five items are visible for every device type. Values match the database and the latest MQTT state message. | T |
+| FR-HOUSE-03 | Must | A command shall be reported as successful only after the node sends an ACK. Without an ACK within 5 s, the system shall report a timeout and restore the previous state in the UI. | With ACKs blocked, the UI shows "pending", then a localised timeout message at 5 s (± 1 s). The event log records `timeout`. | T |
+| FR-HOUSE-04 | Must | The system shall reject commands to an offline node and shall not queue them for later. | The API returns 409 `device_offline`. After the node reconnects, no earlier command is executed. | T |
+| FR-HOUSE-05 | Must | The system shall control AC units through an IR blaster: power, temperature from 16 °C to 30 °C in 1 °C steps, and mode (`cool`, `dry`, `fan`, `auto`). | For each configured AC model, every mode and the temperatures 16, 25 and 30 °C are confirmed on the AC display. Out-of-range values return 422. | T, D |
+| FR-HOUSE-06 | Must | The UI shall label AC state as "assumed" because IR gives no feedback. | The label is visible in EN and KM on each AC card that has no feedback sensor. | I |
+| FR-HOUSE-07 | Could | The system shall confirm AC operation with a current or outlet-temperature sensor. | When fitted, a mismatch between commanded and measured power state lasting 3 minutes raises a `warning`. | T |
+| FR-HOUSE-08 | Must | Turning ON a `high_power` device shall require a confirmation that names the appliance and its maximum runtime. The backend shall require a single-use confirmation token valid for 30 s. | An ON request without a token, with an expired token or with a used token returns 428 and the contactor stays open. Turning OFF needs no confirmation. | T |
+| FR-HOUSE-09 | Must | The node shall turn OFF each `high_power` device when its maximum runtime ends (default 60 minutes, configurable from 1 to 120 minutes), without needing Wi-Fi or the Pi. | With Wi-Fi disconnected after start, the contactor opens at the set time (± 5 s). Values above 120 minutes are rejected by both backend and firmware. | T |
+| FR-HOUSE-10 | Must | Repeated ON commands shall not extend the runtime of a running `high_power` device. | A second ON at minute 30 of a 60-minute run does not change the OFF time. | T |
+| FR-HOUSE-11 | Must | The UI shall show the remaining runtime of every running `high_power` device and an OFF control. | Displayed remaining time is within 5 s of the node timer. OFF takes one tap. | T |
+| FR-HOUSE-12 | Should | The system shall support a local push-button for lamps and fans that works without Wi-Fi and reports its changes. | With Wi-Fi off the button toggles the load. With Wi-Fi on the UI shows the change within 2 s. | T |
+| FR-HOUSE-13 | Should | The system shall let a user switch OFF all lamps and fans in a zone with one action. | All online lamps and fans in the zone turn OFF, and the result lists each device that failed. Poultry and irrigation devices are excluded. | T |
+
+### 3.3 FR-POULTRY – Poultry Coop
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-POULTRY-01 | Must | The node shall measure ambient temperature and relative humidity with an SHT31 or BME280 at least every 10 s and publish every 30 s. | Over 1 hour, at least 118 of 120 expected messages are stored or aggregated. Readings are within ± 1.0 °C and ± 5 % RH of a reference instrument. | T |
+| FR-POULTRY-02 | Must | The node shall measure brooder or drinking-water temperature with one or more DS18B20 probes and publish every 30 s. | Each probe is identified by its ROM address and can be named. Readings are within ± 1.0 °C of a reference at 25 °C and 35 °C. | T |
+| FR-POULTRY-03 | Must | The node shall mark readings invalid when the sensor does not respond, the value is outside its physical range, or a DS18B20 returns -127 °C or its 85 °C power-on value. | Unplugging each sensor publishes `quality: "fault"` within 60 s. No fault value appears in charts or triggers a temperature threshold. | T |
+| FR-POULTRY-04 | Must | The node shall turn the exhaust fan ON above the high threshold (default 32.0 °C) and OFF below the release threshold (default 30.0 °C), using local firmware logic. | With a simulated sensor, the fan turns ON within 10 s of 32.1 °C, stays ON at 30.5 °C and turns OFF within 10 s of 29.9 °C. | T |
+| FR-POULTRY-05 | Must | The rule in FR-POULTRY-04 shall work without Wi-Fi, the broker or the Pi, and after a node restart in that condition. | With the Pi powered off and the node restarted, the fan turns ON within 30 s of boot when ambient temperature is above the threshold stored in NVS. | T |
+| FR-POULTRY-06 | Must | The high-temperature fan rule shall take priority over manual and scheduled OFF commands. | An OFF command while the rule is active is rejected with `failsafe_active`, and the UI states the reason. | T |
+| FR-POULTRY-07 | Must | If the ambient sensor is faulty for 60 s, the node shall turn the exhaust fan ON (configurable) and raise a `critical` alert. | Unplugging the sensor turns the fan ON within 70 s, and the alert is sent when the system is online. | T |
+| FR-POULTRY-08 | Must | The node shall control the heat lamp from the brooder probe: ON at or below setpoint - 1.0 °C, and OFF at or above setpoint + 1.0 °C (setpoint default 32.0 °C, range 20 °C to 35 °C). | The lamp switches at the two limits (± 0.5 °C) with the Pi online and offline. | T |
+| FR-POULTRY-09 | Must | The node shall force the heat lamp OFF when the brooder probe is faulty, the probe exceeds 38.0 °C, or ambient temperature exceeds the fan threshold. Manual commands shall not override this. | In each case the lamp is OFF within 10 s of detection and an alert is raised. A manual ON returns `failsafe_active`. | T |
+| FR-POULTRY-10 | Must | The system shall run a daily lighting programme with configurable ON time and light hours (default 16 h light and 8 h dark: 05:00 to 21:00). | Lights switch at the set times (± 60 s) on 3 consecutive days. Light hours from 0 to 24 are accepted; other values return 422. | T |
+| FR-POULTRY-11 | Must | The node shall store the lighting programme in NVS and continue it without the Pi. After a restart without valid time, it shall keep lights OFF until time is available and then apply the correct state. | With the Pi off for 24 h, lights switch within ± 60 s of schedule. After restart without a time source, lights stay OFF and the local status LED signals a time fault. | T |
+| FR-POULTRY-12 | Must | The UI shall show current readings, output states, active fail-safes, and history charts for 24 hours, 7 days and 30 days. | Values match stored data. Each chart marks times when a threshold was exceeded. | T |
+| FR-POULTRY-13 | Must | An `admin` shall be able to change thresholds without reflashing. The node shall store them in NVS and report the applied version. | The change is applied within 10 s when online and survives a restart. Values are refused when release threshold is above fan threshold - 0.5 °C. | T |
+| FR-POULTRY-14 | Should | The system shall store a brooding programme that changes the heat-lamp setpoint by flock age in days. | With test dates, the setpoint changes at 00:00 on each configured day and is written to `event_logs`. | T |
+
+### 3.4 FR-IRR – Lettuce and Plant Irrigation
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-IRR-01 | Must | The node shall read each capacitive soil moisture sensor every 60 s as the median of at least 5 samples and publish a value from 0 to 100 %. | With the sensor in a fixed medium, values vary by no more than ± 3 points over 30 minutes. | T |
+| FR-IRR-02 | Must | An `admin` shall be able to calibrate each sensor with a dry and a wet reading. | After calibration, the dry reference reads 0 to 3 % and the wet reference 97 to 100 %. Calibration survives restart. | T |
+| FR-IRR-03 | Must | The node shall mark a soil reading invalid when the raw value is outside the calibrated range by more than 10 % of its span. | An unplugged or shorted sensor gives `quality: "fault"` within 2 minutes. | T |
+| FR-IRR-04 | Must | The node shall prevent pump start and stop a running pump when the float switch reports low water, without needing the Pi. | Opening the float contact during pumping stops the pump within 1 s. Start commands return `tank_low`. | T |
+| FR-IRR-05 | Must | The float circuit shall be wired so that a disconnected or cut cable reads as "low water". | Disconnecting the cable blocks the pump and raises the tank alert. | T, I |
+| FR-IRR-06 | Must | After a low-water stop, the pump shall remain blocked until the float has reported water for 60 s continuously. The interrupted cycle shall not resume. | A float toggled every 10 s never allows pump start. | T |
+| FR-IRR-07 | Must | Each irrigated zone shall use a 12 V DC Normally-Closed solenoid valve that closes when power or control is lost. | Removing 12 V power or resetting the ESP32 during irrigation stops flow within 2 s. | T |
+| FR-IRR-08 | Must | The node shall open at least one valve 1 s before starting the pump and stop the pump 1 s before closing the last valve. | Output traces show the sequence (± 0.2 s) on start, normal stop and manual stop. The pump output is never ON while all valves are closed. | T |
+| FR-IRR-09 | Must | Every irrigation command shall include `duration_sec`. The node shall stop the cycle using its own timer. | Commands without a duration are rejected by backend and firmware. With Wi-Fi removed after start, the cycle ends at `duration_sec` (± 1 s). | T |
+| FR-IRR-10 | Must | The firmware shall apply a fixed limit of 900 s per cycle, whatever duration is received. | A direct MQTT command with 5,000 s is rejected with `duration_out_of_range`, and the pump does not start. | T |
+| FR-IRR-11 | Must | The ESP32 hardware watchdog shall reset the node if the control loop stalls for more than 8 s, and all outputs shall be OFF during and after reset. | A test build that stalls during pumping resets, and the pump is OFF within 10 s. | T |
+| FR-IRR-12 | Must | Each zone shall support three modes: `schedule_only`, `threshold_only` and `schedule_and_threshold` (default). In the default mode, irrigation starts at the scheduled time only if moisture is below the start threshold (default 60 %). | At the scheduled time, irrigation runs at 59 % and is skipped at 60 %. A skip is logged with reason and reading. | T |
+| FR-IRR-13 | Must | In modes that use the threshold, the node shall end irrigation early when moisture reaches the target (default 75 %). | With simulated readings, the pump stops within 10 s of three consecutive samples at or above 75 %. | T |
+| FR-IRR-14 | Must | The system shall enforce a rest time between automatic cycles (default 30 minutes) and a daily limit per zone (default 3,600 s). | A trigger during the rest time or beyond the daily limit is skipped and logged. Reaching the daily limit raises a `warning`. | T |
+| FR-IRR-15 | Must | If all moisture sensors of a zone are faulty or older than 10 minutes, automatic irrigation in threshold modes shall follow the configured policy: `skip` (default) or `run_capped` (50 % of scheduled duration). A `critical` alert shall be raised in both cases. | Each policy is tested with the sensor unplugged; action and alert match the policy. | T |
+| FR-IRR-16 | Must | A `user` or `admin` shall be able to start a zone manually with a duration from 10 s to 900 s and stop it at any time. | Start obeys all tank, duration and valve rules. Stop turns the pump OFF within the limit of NFR-PERF-01. | T |
+| FR-IRR-17 | Must | Each cycle shall be recorded with zone, trigger, start and end time, requested and actual duration, start and end moisture, and end reason. | Cycles ended by duration, target, manual stop and tank low each produce one complete record. | T |
+| FR-IRR-18 | Should | The system shall raise a `warning` if moisture has not increased by at least 3 points within 30 minutes of a cycle longer than 60 s. | A simulated unchanged reading raises the alert between 30 and 32 minutes after the cycle. | T |
+| FR-IRR-19 | Should | If the node has had no broker connection for 12 h (configurable) and has valid time, it shall run a cached fallback schedule with all local protections active. | With the Pi off and the delay set to 5 minutes for testing, a cycle runs at the cached time. Its log is uploaded after reconnection. | T |
+| FR-IRR-20 | Should | When several zones share one pump, the system shall run them one after another unless the `admin` marks them as simultaneous. | Two zones scheduled for the same minute run in sequence, and both complete. | T |
+
+Automatic irrigation decision for the default mode:
+
+```mermaid
+flowchart TD
+    A["Scheduled time reached"] --> B{"Node online?"}
+    B -->|"No"| X1["Skip, log device_offline"]
+    B -->|"Yes"| C{"Rest time and daily limit OK?"}
+    C -->|"No"| X2["Skip, log limit reason"]
+    C -->|"Yes"| D{"Valid moisture reading?"}
+    D -->|"No"| P{"Sensor fault policy"}
+    P -->|"skip"| X3["Skip, critical alert"]
+    P -->|"run_capped"| G2["Use 50 percent duration, critical alert"]
+    D -->|"Yes"| E{"Moisture below start threshold?"}
+    E -->|"No"| X4["Skip, log moisture_ok"]
+    E -->|"Yes"| G["Send command with duration_sec"]
+    G --> F{"Node check: tank has water?"}
+    G2 --> F
+    F -->|"No"| X5["Reject tank_low, critical alert"]
+    F -->|"Yes"| H["Open valve, start pump"]
+    H --> I["Stop on duration, target, tank low or manual stop"]
+    I --> J["Pump OFF, close valve, log cycle"]
+```
+
+### 3.5 FR-SCHED – Scheduling
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-SCHED-01 | Must | Authorised users shall be able to create, view, edit, enable, disable and delete schedules. | Each operation works in the UI and API under the permissions of section 2.3, and takes effect within 5 s. | T |
+| FR-SCHED-02 | Must | A schedule shall contain device, action, action parameters, one or more days of the week, time (`HH:MM`, GMT+7), optional duration and enabled flag. | Missing or invalid fields return 422 and name the field. A schedule with no day selected is rejected. | T |
+| FR-SCHED-03 | Must | Duration shall be mandatory for pumps, valves and `high_power` devices, and within the device limit. | Saving without duration or above the limit returns 422. | T |
+| FR-SCHED-04 | Must | The ARQ worker shall execute each due schedule no later than 5 s after its set time. | Over 100 test occurrences, every command is published between 0 and 5 s after the set time. | T |
+| FR-SCHED-05 | Must | The worker shall execute each occurrence at most once, including after a worker restart or job retry. | Restarting the worker 20 times around due times produces no duplicate command for the same schedule and time. | T |
+| FR-SCHED-06 | Must | An occurrence more than 120 s late shall be recorded as `missed` and not executed. | After a 10-minute worker stop, schedules due in that period are logged as `missed` and no command is sent. | T |
+| FR-SCHED-07 | Must | The system shall record the result of each occurrence: `success`, `skipped`, `missed`, `rejected`, `timeout` or `device_offline`. | Each result can be produced in test and appears in the event log with schedule ID and time. | T |
+| FR-SCHED-08 | Must | When a duration ends, the node shall turn the device OFF without a second command from the server. | With the worker stopped after start, the device turns OFF at the set duration (± 2 s). | T |
+| FR-SCHED-09 | Must | A failed scheduled command for poultry, irrigation or `high_power` devices shall raise an alert. | Each failed result except `skipped` raises one alert under FR-ALERT-05. | T |
+| FR-SCHED-10 | Should | The UI shall warn before saving a schedule that sends a different action to the same device within 60 s of another enabled schedule. | The warning names the other schedule, and the user can cancel or save. | T |
+| FR-SCHED-11 | Should | The UI shall show the next 5 occurrences of each enabled schedule. | Times match independent calculation, including across a week boundary. | T |
+| FR-SCHED-12 | Must | Schedules for `high_power` devices shall be restricted to `admin` and shall display an unattended-operation warning when saved. | A `user` receives 403. An `admin` must accept the warning, and acceptance is logged. | T |
+
+### 3.6 FR-ALERT – Alerts and Notifications
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-ALERT-01 | Must | The system shall evaluate enabled threshold rules on each valid reading. A rule has metric, operator (`>`, `>=`, `<`, `<=`), threshold, hold time, clear margin, severity, cooldown and recipients. | With a hold time of 60 s, a 30 s exceedance raises no alert and a 61 s exceedance raises one. | T |
+| FR-ALERT-02 | Must | Each rule shall have severity `info`, `warning` or `critical`, shown by text and icon as well as colour. | All three are distinguishable in a greyscale screenshot. | I |
+| FR-ALERT-03 | Must | A node shall be shown as offline when the broker publishes its LWT or no message arrives for 120 s. | Cutting node power shows "offline" in the UI within 50 s. | T |
+| FR-ALERT-04 | Must | The watchdog shall raise an alert when a node has been offline for more than 120 s. | A 100 s outage raises no alert. A longer outage raises one alert between 120 s and 150 s after the node is marked offline. | T |
+| FR-ALERT-05 | Must | The system shall use Redis to suppress repeats of the same alert (same rule and device) during its cooldown: default 10 minutes for `critical` and 30 minutes for others. | With a continuous condition for 35 minutes, a `critical` rule sends 4 messages (0, 10, 20, 30 minutes) and a `warning` rule sends 2 (0, 30 minutes). | T |
+| FR-ALERT-06 | Must | When the condition clears, the system shall send one recovery message with the duration. | Recovery is sent only after the value passes the clear margin, and only if the alert was sent. | T |
+| FR-ALERT-07 | Must | Telegram messages shall use each recipient's `preferred_lang`. Messages to a group chat shall contain both EN and KM text. | An `en` user receives English, a `km` user receives Khmer, and a group receives both, for every alert template. | T |
+| FR-ALERT-08 | Must | Each message shall include severity, zone, device, measured value with unit, threshold and GMT+7 time. | All fields are present in both languages for each template. | I |
+| FR-ALERT-09 | Must | Failed Telegram sends shall be retried with increasing delay for up to 24 h. Sending shall not block control, ingestion or scheduling. | After a 30-minute Internet outage, pending alerts arrive with their original time within 5 minutes of recovery, and no schedule is late in that period. | T |
+| FR-ALERT-10 | Must | If five or more nodes go offline within 60 s, or the broker connection is lost, the system shall send one combined alert. | Stopping Mosquitto with 10 nodes connected sends one message, not 10. | T |
+| FR-ALERT-11 | Must | The UI shall list active and past alerts and let a `user` or `admin` acknowledge them. Acknowledgement stops repeats until the condition clears. | The name and time of the acknowledging person are stored, and no repeat is sent after the cooldown. | T |
+| FR-ALERT-12 | Must | A user shall link Telegram with a single-use code valid for 10 minutes. The bot shall ignore chats that are not linked. | An expired or used code fails. Messages from an unlinked chat reveal no system data. | T |
+| FR-ALERT-13 | Must | Tank low, sensor fault, fail-safe activation, `high_power` runtime cut-off and scheduled-command failure shall have built-in alert rules that can be adjusted but not deleted. | Deleting a built-in rule returns 409. Each event raises its alert on a new installation. | T |
+| FR-ALERT-14 | Should | Alert evaluation shall continue if Redis is unavailable, without deduplication. | With Redis stopped, the backend still shows a new threshold alert in the UI. Telegram delivery resumes after Redis returns. | T |
+| FR-ALERT-15 | Could | Users shall be able to set quiet hours for `info` and `warning` messages. | During quiet hours only `critical` messages are sent; the others arrive in one summary afterwards. | T |
+
+### 3.7 FR-I18N – Localisation
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-I18N-01 | Must | Both frontends shall support English (`en`) and Khmer (`km`) using `next-intl`, with locale-prefixed routes. | `/en/...` and `/km/...` render the same page in the right language, and `<html lang>` matches. | T |
+| FR-I18N-02 | Must | Users shall be able to switch language from every page without logging in again or losing the current page. | The switch completes in two taps or fewer and keeps the path and query. The options are labelled "English" and "ខ្មែរ". | T |
+| FR-I18N-03 | Must | The system shall store `preferred_lang` per user and apply it at login and in Telegram messages. | A user who selects Khmer sees Khmer after logging in on another device. | T |
+| FR-I18N-04 | Must | User-visible names of zones, devices and alert rules shall have `name_en` and `name_km`. If one is empty, the other shall be shown. | At least one name is required. Fallback works in both directions. | T |
+| FR-I18N-05 | Must | All interface text, validation messages, API error messages and alert templates shall exist in both languages. | The build fails if a key is missing in either language file. No hard-coded user-visible text is found by the lint rule. | T |
+| FR-I18N-06 | Must | Khmer text shall use self-hosted Noto Sans Khmer, so that it displays without Internet access. | With Internet disconnected, Khmer text renders in Noto Sans Khmer with no missing-glyph boxes. | T |
+| FR-I18N-07 | Must | Khmer text shall use a line height of at least 1.7, a body size of at least 16 px, no added letter spacing, no synthetic italics and no fixed-height container that clips subscripts or vowel signs. | Inspection of all pages at 360 px width shows no clipped marks, split clusters or horizontal scrolling. | I |
+| FR-I18N-08 | Must | Dates and times shall be localised, shown in GMT+7, and use the 24-hour format and Western digits (0–9) in both languages. | The same timestamp shows the same time in both languages, whatever the browser time zone. | T |
+| FR-I18N-09 | Should | Khmer text shall be reviewed by a fluent Khmer speaker before release. | A signed review list covers all interface strings and alert templates. | I |
+
+Reference Khmer terms, subject to the review in FR-I18N-09:
+
+| English | Khmer |
+| --- | --- |
+| High temperature | សីតុណ្ហភាពខ្ពស់ |
+| Device offline | ឧបករណ៍ដាច់ការតភ្ជាប់ |
+| Water tank low | ទឹកក្នុងធុងជិតអស់ |
+| Poultry coop | ទ្រុងមាន់ |
+| Irrigation | ការស្រោចទឹក |
+| Schedule | កាលវិភាគ |
+
+### 3.8 FR-ADMIN – Administration
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-ADMIN-01 | Must | An `admin` shall register a node with a unique device UID, type, zone and names. The system shall create unique MQTT credentials and show the password once. | The node can connect within 10 s of registration without a broker restart. The password cannot be retrieved again. | T |
+| FR-ADMIN-02 | Must | An `admin` shall be able to rotate credentials of a node and disable or remove it. | Old credentials are refused and the session is closed within 10 s. History stays available after removal. | T |
+| FR-ADMIN-03 | Must | An `admin` shall configure each device: type, GPIO channel, units, limits, calibration and safety class. | Invalid or duplicate GPIO channels on a node return 422. The node reports the applied configuration version. | T |
+| FR-ADMIN-04 | Must | An `admin` shall create, edit and delete zones of type `house`, `poultry` or `irrigation`. | A zone that still contains devices cannot be deleted (409). | T |
+| FR-ADMIN-05 | Must | An `admin` shall create, edit, enable, disable and delete alert rules, and send a test notification. | The test message arrives in Telegram within 10 s and is marked as a test. | T |
+| FR-ADMIN-06 | Must | An `admin` shall create, edit, disable and reactivate users, assign roles, reset passwords and revoke sessions. | Each operation works, is logged, and follows FR-AUTH-06 and FR-AUTH-09. | T |
+| FR-ADMIN-07 | Must | An `admin` shall view `event_logs` with filters for date, user, device, event type and result, in pages of up to 100 rows. | Filter results match direct database queries. No interface to edit or delete entries exists. | T |
+| FR-ADMIN-08 | Should | An `admin` shall export filtered audit entries as CSV in UTF-8 with BOM. | Khmer names display correctly in Microsoft Excel. Exports are limited to 50,000 rows and are logged. | T |
+| FR-ADMIN-09 | Must | `GET /api/admin/system/health` shall return host CPU use, temperature, RAM and disk use (from `psutil`) and the status of Postgres, Redis, MQTT and worker heartbeat. | All eight items are present, each with a value and `ok`, `warning` or `critical`. The endpoint responds within 2 s even when a dependency is down. | T |
+| FR-ADMIN-10 | Must | The health page shall refresh every 10 s and raise alerts at these limits: CPU temperature 75 °C warning and 80 °C critical; disk 80 % and 90 %; RAM 85 % and 95 % for 5 minutes; worker heartbeat older than 90 s critical. | Simulated values raise the right severity within 60 s of meeting the condition. | T |
+| FR-ADMIN-11 | Must | The health page shall show time, size and result of the last backup. | A missing or failed backup in the last 26 h shows `critical`. | T |
+| FR-ADMIN-12 | Should | The admin console shall show firmware version, Wi-Fi RSSI, uptime and last restart reason of each node. | Values match the latest heartbeat. RSSI below -80 dBm shows a warning. | T |
+| FR-ADMIN-13 | Could | An `admin` shall be able to update node firmware over the local network with signature checking and rollback. | An unsigned image is refused. A failed boot returns to the previous version within 2 minutes. Outputs stay in the safe state during update. | T |
+
+---
+
+## 4. External Interface Requirements
+
+### 4.1 User Interfaces
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| IF-UI-01 | Must | Both frontends shall work at widths from 360 px to 1920 px without horizontal page scrolling. | Verified at 360, 768, 1280 and 1920 px in EN and KM. | T |
+| IF-UI-02 | Must | `frontend-web` shall be installable as a PWA. When disconnected it shall show a clear offline banner and disable controls. | Installation succeeds on Android Chrome and iOS Safari. Within 5 s of connection loss, the banner appears and commands cannot be sent. | T |
+| IF-UI-03 | Must | Both frontends shall meet WCAG 2.2 AA, and device controls shall be at least 44 × 44 CSS px. | An automated scan shows no serious or critical issue, and a keyboard-only test completes login, toggle and schedule creation. | T |
+
+**`frontend-web` (operator PWA, path `/`)**
+
+| Screen | Main content | shadcn/ui components |
+| --- | --- | --- |
+| Login | Credentials, language switch | `Card`, `Form`, `Input`, `Button`, `Select` |
+| Dashboard | Zone summaries, active alerts, system state | `Card`, `Badge`, `Alert`, `Tabs`, `Skeleton` |
+| House | Lamps, fans, AC, high-power appliances | `Card`, `Switch`, `Slider`, `ToggleGroup`, `AlertDialog`, `Progress` |
+| Poultry | Readings, fan, heat lamp, light programme, charts | `Card`, `Badge`, `Switch`, `Chart` (Recharts), `Tabs` |
+| Irrigation | Moisture, tank state, manual run, cycle history | `Card`, `Progress`, `Dialog`, `Slider`, `Table`, `Chart` |
+| Schedules | List and editor | `Table`, `Sheet`, `Form`, `ToggleGroup`, `Switch`, `AlertDialog` |
+| Alerts | Active and past alerts, acknowledgement | `Table`, `Badge`, `Button`, `Sonner` |
+| Profile | Password, language, Telegram link | `Form`, `Select`, `Dialog` |
+
+**`frontend-admin` (administration console, path `/admin`)**
+
+| Screen | Main content | shadcn/ui components |
+| --- | --- | --- |
+| Overview | Node status, alert counts, health summary | `Card`, `Chart`, `Badge` |
+| Devices and MQTT | Registration, credentials, configuration, calibration | `Table`, `Dialog`, `Form`, `Tabs`, `AlertDialog` |
+| Zones | Zone list and editor | `Table`, `Dialog`, `Form` |
+| Alert rules | Rule editor, recipients, test send | `Table`, `Sheet`, `Form`, `Switch`, `Select` |
+| Users | Accounts, roles, sessions | `Table`, `Dialog`, `DropdownMenu`, `Badge` |
+| Audit log | Filtered event viewer, export | `Table`, `Popover`, `Calendar`, `Pagination` |
+| System health | Host and service status, backup status | `Card`, `Progress`, `Badge`, `Chart` |
+| Navigation (all pages) | Menu, breadcrumbs, language | `Sidebar`, `Breadcrumb`, `DropdownMenu` |
+
+### 4.2 Hardware Interfaces
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| IF-HW-01 | Must | Every actuator output shall be OFF while the ESP32 is unpowered, booting or in reset, through external pull resistors and suitable GPIO selection. | An oscilloscope or logic analyser shows no ON pulse longer than 10 ms during 20 power cycles. | T |
+| IF-HW-02 | Must | High-power loads shall be switched by a contactor rated at least 20 A, AC-1, on a dedicated circuit of at most 16 A continuous load, with an MCB and a 30 mA RCD. Small relay modules shall drive only the contactor coil. | The electrician's inspection record confirms ratings, conductor size and RCD test. | I |
+| IF-HW-03 | Must | Each mains-powered load and the irrigation pump shall have a manual isolator reachable without opening the controller enclosure. | Each load is isolated by hand with the controller running. | I, D |
+| IF-HW-04 | Must | Outdoor and coop enclosures shall be rated IP65 or higher, and mains and low-voltage wiring shall be physically separated. | Inspection confirms rating marks, glands and separation. | I |
+| IF-HW-05 | Must | Inductive loads shall have suppression: a flyback diode for each DC solenoid or DC pump, and an RC snubber or varistor for AC coils and motors. | Inspection confirms the parts. 100 switching cycles cause no ESP32 reset. | I, T |
+
+| Component | Interface to ESP32 | Notes |
+| --- | --- | --- |
+| Lamp and fan relays | GPIO through opto-isolated relay | Load current within the relay's rating for that load type |
+| 16 A–20 A contactor | GPIO, relay, contactor coil | `high_power` class; see IF-HW-02 |
+| IR blaster | GPIO PWM, 38 kHz IR LED with transistor | Line of sight to the AC; typically within 5 m |
+| SHT31 or BME280 | I²C, 3.3 V | Shielded from direct sun, water spray and dust |
+| DS18B20 | 1-Wire, 4.7 kΩ pull-up | Waterproof probe |
+| Capacitive soil sensor | ADC1 input | Electronics sealed; sensing area only in soil |
+| Tank float switch | Digital input with pull-up | Contact closed when water is present (FR-IRR-05) |
+| 12 V DC NC solenoid valve | GPIO through MOSFET or relay | Separate fused 12 V supply |
+| Pump | GPIO through relay or contactor | Rated for motor starting current |
+
+### 4.3 Software and Communication Interfaces
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| IF-API-01 | Must | The backend shall provide a JSON REST API under `/api`, described by OpenAPI 3, with one error format: `code`, `message_en`, `message_km`, `details`. | Contract tests pass for every endpoint. Every 4xx and 5xx response from the API follows the format. | T |
+| IF-WS-01 | Must | The backend shall provide `/ws` for live events. Connections shall use a single-use ticket valid for 30 s, not a token in the URL. | Connection without a valid ticket is refused. After a network interruption the client reconnects and reloads current state within 10 s of recovery. | T |
+| IF-MQTT-01 | Must | All MQTT traffic shall follow the topic map below, use UTF-8 JSON with `v` (schema version) and `ts` (UTC, ISO 8601), and be validated on receipt. | Malformed, oversized (above 4 KB) or unknown messages are discarded and counted without interrupting the backend or node. | T |
+| IF-MQTT-02 | Must | Commands shall include `cmd_id`, `issued_at` and `expires_at` (10 s later), shall not be retained, and shall be sent to clean sessions. A node shall ignore expired, retained and repeated commands. | A retained, an expired and a duplicate command cause no output change. | T |
+| IF-TG-01 | Must | The system shall use the Telegram Bot API by outbound HTTPS long polling and message sending, without a public webhook. | Linking and alerts work with no inbound port open to the Internet. | T |
+
+**REST API summary**
+
+| Group | Endpoints | Minimum role |
+| --- | --- | --- |
+| Auth | `POST /api/auth/login`, `/refresh`, `/logout`, `/change-password`, `/ws-ticket` | Public for login and refresh; otherwise any |
+| Profile | `GET, PATCH /api/me`; `POST, DELETE /api/me/telegram-link` | `viewer` |
+| Zones | `GET /api/zones` | `viewer` |
+| Devices | `GET /api/devices`, `GET /api/devices/{id}` | `viewer` |
+| Commands | `POST /api/devices/{id}/confirm`, `POST /api/devices/{id}/commands`, `POST /api/zones/{id}/all-off` | `user` |
+| Readings | `GET /api/devices/{id}/readings?from=&to=&interval=` | `viewer` |
+| Irrigation | `GET /api/irrigation/zones/{id}/cycles` | `viewer` |
+| Irrigation | `POST /api/irrigation/zones/{id}/start`, `/stop` | `user` |
+| Schedules | `GET /api/schedules` | `viewer` |
+| Schedules | `POST /api/schedules`; `PATCH, DELETE /api/schedules/{id}` | `user` (`admin` for `high_power`) |
+| Alerts | `GET /api/alerts` | `viewer` |
+| Alerts | `POST /api/alerts/{id}/ack` | `user` |
+| Admin | `/api/admin/users`, `/devices`, `/zones`, `/alert-rules`, `/event-logs` | `admin` |
+| Admin | `GET /api/admin/system/health` | `admin` |
+| Liveness | `GET /api/health`, returning status only, with no version or host data | Public |
+
+**WebSocket events (server to client)**
+
+| Event | Sent when | Main fields |
+| --- | --- | --- |
+| `device.state` | Node reports an output change | `device_id`, `state`, `source`, `ts` |
+| `device.status` | Node goes online or offline | `device_id`, `online`, `ts` |
+| `sensor.reading` | New reading arrives | `device_id`, `metric`, `value`, `unit`, `quality`, `ts` |
+| `command.result` | ACK, rejection or timeout | `cmd_id`, `result`, `reason` |
+| `irrigation.cycle` | Cycle starts or ends | `zone_id`, `phase`, `remaining_sec`, `end_reason` |
+| `alert.raised`, `alert.cleared`, `alert.acked` | Alert changes | `alert_id`, `severity`, `device_id`, `ts` |
+| `schedule.result` | Occurrence completes | `schedule_id`, `result`, `ts` |
+
+**MQTT topic map** (`{uid}` = device UID = MQTT username)
+
+| Topic | Direction | QoS | Retained | Purpose |
+| --- | --- | :---: | :---: | --- |
+| `shf/v1/{uid}/status` | Node to server; broker for LWT | 1 | Yes | `online` or `offline`; keep-alive 30 s |
+| `shf/v1/{uid}/heartbeat` | Node to server | 0 | No | RSSI, uptime, free heap, firmware, every 30 s |
+| `shf/v1/{uid}/telemetry` | Node to server | 0 | No | Sensor values with quality |
+| `shf/v1/{uid}/state` | Node to server | 1 | Yes | Actual output states and active fail-safes |
+| `shf/v1/{uid}/event` | Node to server | 1 | No | Cycle records, faults, fail-safe events |
+| `shf/v1/{uid}/ack` | Node to server | 1 | No | Result for a `cmd_id` |
+| `shf/v1/{uid}/cmd` | Server to node | 1 | No | Commands |
+| `shf/v1/{uid}/config` | Server to node | 1 | Yes | Versioned thresholds, limits and cached schedules |
+
+Example command and ACK:
+
+```json
+{"v":1,"cmd_id":"b7c1","issued_at":"2026-12-17T01:30:00Z","expires_at":"2026-12-17T01:30:10Z","channel":"valve_a","action":"irrigate","params":{"duration_sec":120}}
+```
+
+```json
+{"v":1,"cmd_id":"b7c1","ts":"2026-12-17T01:30:00Z","result":"rejected","reason":"tank_low"}
+```
+
+**Redis key overview**
+
+| Key pattern | Purpose | Expiry |
+| --- | --- | --- |
+| `auth:refresh:{family}` | Valid refresh token family (allow-list) | 7 days |
+| `auth:deny:{jti}` | Revoked access token | Remaining token life |
+| `auth:fail:{user}:{ip}` | Failed login counter | 15 minutes |
+| `auth:wsticket:{id}` | WebSocket ticket | 30 s |
+| `confirm:{token}` | High-power confirmation | 30 s |
+| `dev:state:{uid}`, `dev:last:{uid}` | Latest state and readings | None; rebuilt from MQTT |
+| `dev:seen:{uid}` | Last message time | None |
+| `alert:cooldown:{rule}:{device}` | Deduplication | Rule cooldown |
+| `sched:done:{schedule}:{time}` | Execute-once lock | 24 h |
+| `worker:heartbeat` | Worker liveness, written every 30 s | 90 s |
+| `arq:*` | ARQ queue data | Managed by ARQ |
+
+---
+
+## 5. Non-Functional Requirements
+
+### 5.1 Performance and Reliability
+
+**Performance**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| NFR-PERF-01 | Must | Time from tapping a control to displaying the confirmed state shall be at most 500 ms (p95) on the LAN and 1,500 ms (p95) through Tailscale. | 200 toggles per path on the reference Pi 4 (4 GB), at the scale of A-01. | T |
+| NFR-PERF-02 | Must | A sensor message shall reach open dashboards within 1 s (p95) of arrival at the broker. | Measured over 1,000 messages with 10 connected clients. | T |
+| NFR-PERF-03 | Must | Read endpoints for current state shall use Redis and respond within 200 ms (p95); a 30-day chart shall respond within 1,000 ms (p95). | Load test with 10 concurrent users and 90 days of data. | T |
+| NFR-PERF-04 | Must | The system shall process 50 MQTT messages per second for 10 minutes without loss in the backend. | All messages sent are stored, aggregated or counted as rejected. | T |
+| NFR-PERF-05 | Should | Dashboard Largest Contentful Paint shall be at most 2.5 s on a mid-range Android phone over LAN Wi-Fi, first visit. | Median of 5 Lighthouse runs with mobile CPU throttling. | T |
+| NFR-PERF-06 | Must | All core containers together shall use at most 3.0 GB RAM at the scale of A-01, with a memory limit set for each container. | 24 h soak test on a 4 GB Pi shows no out-of-memory termination. | T |
+
+**Reliability and fail-safe behaviour**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| NFR-REL-01 | Must | Pumps, valves and `high_power` devices shall be OFF after any power recovery or node restart and shall not resume their previous state. | 20 power cuts during operation: every such output is OFF after each restart until a new valid command arrives. | T |
+| NFR-REL-02 | Must | After restart, the poultry fan and heat lamp shall follow local temperature rules, and lamps and house fans shall be OFF unless configured as "restore last state". | Each configured behaviour is verified with and without the Pi. | T |
+| NFR-REL-03 | Must | Loss of the Pi, Wi-Fi, broker or Internet shall not disable any level 1 or level 2 function in section 2.2. | Each failure is simulated for 1 h. Runtime caps, dry-run protection and temperature rules continue to work. | T |
+| NFR-REL-04 | Must | After a Pi power cycle, all core services shall be healthy within 180 s without manual action. | 10 consecutive power cycles on the reference Pi, with no database repair needed. | T |
+| NFR-REL-05 | Must | Nodes shall reconnect to Wi-Fi and MQTT automatically, using random retry delays from 1 s to 60 s. | All 30 (real or simulated) nodes reconnect within 120 s of the broker becoming available. | T |
+| NFR-REL-06 | Must | The Pi shall synchronise time by NTP and provide NTP to the nodes on the LAN. The worker shall not run schedules while the Pi clock is unsynchronised, unless a battery-backed RTC is present. | Clock error is at most 1 s on the Pi and 2 s on nodes. Booting a Pi without Internet or RTC suspends schedules and shows a `critical` status. | T |
+| NFR-REL-07 | Must | Each core service shall have a health check and restart automatically after a failure. | Terminating each container's main process restores service within 60 s. | T |
+| NFR-REL-08 | Should | Control and monitoring on the LAN shall be available at least 99.5 % of each calendar month, excluding mains outages and planned maintenance. | Calculated from Uptime Kuma records (at most 3.6 h downtime in 30 days). | A |
+| NFR-REL-09 | Should | An off-site heartbeat monitor shall report when the Pi itself is offline, because the Pi cannot then send its own alert. | Turning the Pi off produces an external notification within 10 minutes. | T |
+
+### 5.2 Security
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| NFR-SEC-01 | Must | Mosquitto shall run with `allow_anonymous false` and unique credentials for each node and service. | Connections without credentials or with another node's password are refused. | T |
+| NFR-SEC-02 | Must | Mosquitto ACLs shall deny by default. A node may publish only its own `status`, `heartbeat`, `telemetry`, `state`, `event` and `ack` topics, and read only its own `cmd` and `config`. | Node A cannot publish or read any topic of node B and cannot publish to its own `cmd`. | T |
+| NFR-SEC-03 | Should | The broker shall support TLS on port 8883. When enabled, nodes shall verify the server certificate. | With TLS enabled, a node refuses a broker with an untrusted certificate. Plain port 1883 can be disabled by configuration. | T |
+| NFR-SEC-04 | Must | Passwords shall be hashed with Argon2id (at least 19 MiB memory, 2 iterations, 1 lane) or bcrypt (cost 12 or higher). | Database inspection confirms parameters. No plain-text password occurs in logs, backups or API responses. | I, T |
+| NFR-SEC-05 | Must | Postgres, Redis, FastAPI and both frontends shall be on an internal Docker network with no published ports. Only Nginx (80, 443) and Mosquitto (1883 or 8883) shall be published. | A port scan from a LAN host finds no other project port, apart from the monitoring exception in NFR-SEC-06. | T |
+| NFR-SEC-06 | Must | Uptime Kuma and Dozzle shall be reachable only through the Tailscale interface, shall require login, and shall not be started by default. | Both are unreachable from the LAN address. Neither container runs without the `monitoring` profile. | T |
+| NFR-SEC-07 | Must | Only the worker shall have outbound Internet access from the application network, for Telegram. | The backend, Postgres and Redis containers cannot connect to an Internet address. | T |
+| NFR-SEC-08 | Must | All browser traffic shall use HTTPS with TLS 1.2 or higher, on both LAN and Tailscale. HTTP shall redirect to HTTPS. | TLS 1.1 is refused, and HTTP returns 301 or 308. Client devices show no certificate warning after documented setup. | T |
+| NFR-SEC-09 | Must | Nginx shall send `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` and `frame-ancestors 'none'`, and hide its version. | Headers are present on pages, API responses and errors. The policy contains no `unsafe-eval` and no wildcard script source. | T |
+| NFR-SEC-10 | Must | CORS shall allow only origins listed in configuration. Wildcard origins shall be refused at startup. | A request from an unlisted origin receives no CORS permission. The WebSocket endpoint also rejects unlisted origins. | T |
+| NFR-SEC-11 | Must | `event_logs` shall record every login result, command, schedule change, configuration change, user change and fail-safe event, with actor, source IP where applicable, target, result and time. | A test of each event type produces one complete entry. Passwords and tokens never appear. | T |
+| NFR-SEC-12 | Must | The application database role shall not be able to update or delete `event_logs`. Only the retention role may remove expired entries. | `UPDATE` and `DELETE` as the application role fail with a permission error. | T |
+| NFR-SEC-13 | Must | Secrets shall not be stored in Git or container images. Deployment shall fail if a default or empty secret is detected. | A secret scan of the repository and images finds none. Starting with an example secret stops with a clear message. | T |
+| NFR-SEC-14 | Must | The system shall be reachable remotely only through Tailscale, with no router port forwarding. | An external port scan of the site's public IP finds no SHF service. | T |
+| NFR-SEC-15 | Should | Container images shall use pinned versions, run as non-root where the image allows it, and be scanned before release. | No image uses `latest`. No known critical vulnerability with an available fix remains. | I |
+
+### 5.3 Maintainability and Operations
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| NFR-OPS-01 | Must | Every container shall use the `json-file` log driver with `max-size: 10m` and `max-file: 3`. | `docker inspect` shows the values for every container, including the monitoring profile. | I |
+| NFR-OPS-02 | Must | All schema changes shall use Alembic migrations, applied once before the backend and worker start. | An empty database and a copy of the previous release both migrate without error, and `alembic check` reports no difference. | T |
+| NFR-OPS-03 | Must | The system shall run a compressed `pg_dump` every night at 02:00 and keep 14 daily and 8 weekly copies. | Files exist after 2 nights. Expired copies are removed only after a newer backup succeeds. | T |
+| NFR-OPS-04 | Must | A backup shall be restorable in 30 minutes or less using a written procedure. | A restore to a clean Pi or test host recovers all entities in section 6, verified by row counts. | D |
+| NFR-OPS-05 | Should | Encrypted backup copies shall be sent daily to a second device. | With the SSD removed, the latest copy is available elsewhere and is at most 26 h old. | D |
+| NFR-OPS-06 | Must | The system shall prune sensor data under the retention policy in section 6.3, once a day, outside backup time. | After the job, no row is older than its limit plus one partition (7 days). API latency stays within NFR-PERF-03 during the job. | T |
+| NFR-OPS-07 | Must | The system shall reduce SSD writes: readings stored at most once per minute per metric and inserted in batches; database, Redis and Mosquitto data kept on the SSD; no per-message telemetry logging. | A 24 h soak test at the scale of A-01 writes at most 5 GB to the SSD. | T |
+| NFR-OPS-08 | Should | The `monitoring` profile shall provide Uptime Kuma checks for Nginx, backend, Mosquitto and worker status, and Dozzle for live container logs. | `docker compose --profile monitoring up -d` starts both. Stopping a service changes its Uptime Kuma state within 2 minutes. | D |
+| NFR-OPS-09 | Must | A new installation shall be completed from the written guide in 60 minutes or less on a prepared Pi, excluding image download or build time. | A person who did not write the guide completes it and passes the health check. | D |
+| NFR-OPS-10 | Should | Automated tests shall cover at least 80 % of backend lines, and 100 % of branches in irrigation, runtime-cap and fail-safe decision code, including firmware logic built for a host computer. | The CI coverage report meets both limits. | T |
+| NFR-OPS-11 | Must | Backend and worker logs shall be structured JSON with time, level, service and request or command ID. | One command can be followed from API to ACK using its `cmd_id`. | T |
+
+---
+
+## 6. Data Requirements
+
+### 6.1 Entity Summary
+
+| Entity | Purpose | Main attributes |
+| --- | --- | --- |
+| `users` | Accounts | `id`, `username`, `password_hash`, `role`, `preferred_lang`, `telegram_chat_id`, `is_active`, `must_change_password`, `created_at` |
+| `zones` | Physical areas | `id`, `name_en`, `name_km`, `type` (`house`, `poultry`, `irrigation`), `settings` |
+| `devices` | Nodes and their sensors and actuators | `id`, `parent_id`, `device_uid`, `zone_id`, `name_en`, `name_km`, `type`, `channel`, `safety_class`, `max_runtime_sec`, `config`, `config_version`, `is_enabled`, `last_seen_at` |
+| `schedules` | Timed actions | `id`, `device_id`, `action`, `params`, `days_of_week` (1 = Monday to 7 = Sunday), `time_local`, `duration_sec`, `is_enabled`, `created_by` |
+| `sensor_readings` | Time-series values | `device_id`, `metric`, `ts`, `value`, `quality` |
+| `alert_rules` | Conditions and delivery | `id`, `name_en`, `name_km`, `device_id` or `zone_id`, `metric`, `operator`, `threshold`, `clear_margin`, `hold_sec`, `severity`, `cooldown_sec`, `recipients`, `is_builtin`, `is_enabled` |
+| `event_logs` | Audit, commands, alerts, irrigation cycles and schedule results | `id`, `ts`, `event_type`, `severity`, `actor_type`, `actor_id`, `source_ip`, `device_id`, `zone_id`, `result`, `details` |
+
+An hourly summary table derived from `sensor_readings` (minimum, maximum, average and count) supports long-range charts. Alert acknowledgement and recovery are separate `event_logs` entries that refer to the original alert, which keeps the log append-only.
+
+### 6.2 Entity Relationships
+
+```mermaid
+erDiagram
+    zones ||--o{ devices : contains
+    devices ||--o{ devices : "parent node of"
+    devices ||--o{ schedules : "is target of"
+    devices ||--o{ sensor_readings : produces
+    devices ||--o{ alert_rules : "is monitored by"
+    zones ||--o{ alert_rules : "is monitored by"
+    users ||--o{ schedules : creates
+    users ||--o{ event_logs : "acts in"
+    devices ||--o{ event_logs : "appears in"
+```
+
+**Integrity rules**
+
+- Timestamps are stored in UTC (`timestamptz`). `time_local` is wall-clock time in `Asia/Phnom_Penh`.
+- `device_uid` and `username` are unique. At least one of `name_en` and `name_km` is present.
+- Devices and users referenced by history are deactivated, not physically deleted.
+- Enumerated fields, percentage ranges and duration limits are enforced by database constraints as well as API validation.
+
+### 6.3 Retention Policy
+
+| Data | Retention | Method |
+| --- | --- | --- |
+| `sensor_readings` (1-minute) | 90 days | Weekly partitions removed after expiry |
+| Hourly summary | 2 years | Daily deletion job |
+| `event_logs` | 365 days | Daily deletion job using the retention role |
+| `schedules`, `alert_rules`, `zones`, `devices`, `users` | Life of the system | Deactivation, or deletion by `admin` where allowed |
+| Database backups | 14 daily and 8 weekly | Rotation after a successful backup |
+| Container logs | 3 files of 10 MB per container | Docker rotation |
+
+**Volume estimate:** 40 metrics × 1,440 minutes = 57,600 rows per day, or about 5.2 million rows in 90 days. At an assumed 100 to 150 bytes per row including indexes, this is about 0.5 to 0.8 GB.
+
+---
+
+## 7. Traceability Matrix
+
+| Goal | Business goal | Functional requirements | Interface requirements | Non-functional requirements |
+| --- | --- | --- | --- | --- |
+| BG-1 House | Control home devices safely from a phone | FR-HOUSE-01 to FR-HOUSE-13 | IF-UI-01 to IF-UI-03, IF-HW-01 to IF-HW-05, IF-API-01, IF-WS-01 | NFR-PERF-01, NFR-PERF-05, NFR-REL-01, NFR-REL-02 |
+| BG-2 Poultry | Keep birds within safe temperature and light conditions | FR-POULTRY-01 to FR-POULTRY-14 | IF-HW-01, IF-HW-03 to IF-HW-05, IF-MQTT-01 | NFR-PERF-02, NFR-REL-02, NFR-REL-03, NFR-REL-05 |
+| BG-3 Irrigation | Water plants as needed without flooding or pump damage | FR-IRR-01 to FR-IRR-20 | IF-HW-01, IF-HW-03 to IF-HW-05, IF-MQTT-02 | NFR-REL-01, NFR-REL-03, NFR-OPS-10 |
+| BG-4 Scheduling | Run routine actions at the right time | FR-SCHED-01 to FR-SCHED-12, FR-POULTRY-10, FR-POULTRY-11, FR-IRR-12, FR-IRR-19 | IF-API-01, IF-MQTT-02 | NFR-REL-04, NFR-REL-06, NFR-REL-07 |
+| BG-5 Security | Allow only authorised people and devices, and keep records | FR-AUTH-01 to FR-AUTH-10, FR-ADMIN-01, FR-ADMIN-02, FR-ADMIN-06 to FR-ADMIN-08 | IF-WS-01, IF-MQTT-02, IF-TG-01 | NFR-SEC-01 to NFR-SEC-15 |
+| BG-6 Monitoring | Detect faults early and keep the system maintainable | FR-ALERT-01 to FR-ALERT-15, FR-ADMIN-03 to FR-ADMIN-05, FR-ADMIN-09 to FR-ADMIN-13 | IF-WS-01, IF-TG-01 | NFR-PERF-02 to NFR-PERF-04, NFR-PERF-06, NFR-REL-08, NFR-REL-09, NFR-OPS-01 to NFR-OPS-11 |
+| BG-7 EN/KH | Let every user work in English or Khmer | FR-I18N-01 to FR-I18N-09, FR-ALERT-07, FR-ALERT-08, FR-ADMIN-08 | IF-UI-01, IF-API-01 | NFR-PERF-05 |
+
+---
+
+## Appendix A – Open Issues and Decisions Needed
+
+Each item has a working assumption, used in this version until the owner decides.
+
+| ID | Question | Working assumption | Affects |
+| --- | --- | --- | --- |
+| OI-01 | This repository already contains a different application (a Document Management System) in `backend/`, `frontend-web/`, `frontend-admin/` and `nginx/`. Where will SHF be built? | A separate repository; no existing file is changed by this SRS | Repository structure |
+| OI-02 | Young chicks may need about 32 °C to 35 °C in the first week, close to or above the 32 °C ambient fan threshold. Is the threshold right for every flock age? | Fan default 32 °C on the **ambient** sensor; heat lamp controlled by a separate **brooder** probe; thresholds adjustable | FR-POULTRY-04, -08, -09, -14 |
+| OI-03 | If the ambient sensor fails, should the fan run even on a cool night? | Fan ON, configurable, with a `critical` alert | FR-POULTRY-07 |
+| OI-04 | If soil sensors fail, should lettuce be skipped or watered for a reduced time? | `skip`, with a `critical` alert. `run_capped` reduces the risk of crop loss if nobody can respond the same day. | FR-IRR-15 |
+| OI-05 | Will the Pi have a battery-backed RTC? | Recommended; otherwise schedules wait for time synchronisation after a power cut without Internet | NFR-REL-06 |
+| OI-06 | How will HTTPS certificates be provided on LAN and Tailscale? | A Tailscale certificate for the tailnet name, and a local certificate authority for LAN-only devices | NFR-SEC-08, IF-UI-02 |
+| OI-07 | Which AC brands and models must be supported? | To be listed by the owner before firmware design | FR-HOUSE-05 |
+| OI-08 | Should `user` accounts be limited to selected zones? | No; all zones are visible in version 1 | FR-AUTH-04 |
+
+## Appendix B – Default Parameters
+
+| Parameter | Default | Allowed range | Used in |
+| --- | --- | --- | --- |
+| Poultry fan ON threshold | 32.0 °C | 26.0 to 38.0 °C | FR-POULTRY-04 |
+| Poultry fan release threshold | 30.0 °C | 24.0 °C to ON threshold - 0.5 °C | FR-POULTRY-04, -13 |
+| Heat-lamp setpoint | 32.0 °C | 20.0 to 35.0 °C | FR-POULTRY-08 |
+| Heat-lamp cut-off | 38.0 °C | Fixed in firmware | FR-POULTRY-09 |
+| Lighting programme | 05:00, 16 h | 0 to 24 h | FR-POULTRY-10 |
+| High-power runtime | 60 minutes | 1 to 120 minutes | FR-HOUSE-09 |
+| Moisture start threshold | 60 % | 10 to 90 % | FR-IRR-12 |
+| Moisture target | 75 % | Start threshold + 5 to 95 % | FR-IRR-13 |
+| Irrigation duration | 120 s | 10 to 900 s | FR-IRR-09, -10, -16 |
+| Rest time between cycles | 30 minutes | 5 to 720 minutes | FR-IRR-14 |
+| Daily irrigation limit per zone | 3,600 s | 60 to 14,400 s | FR-IRR-14 |
+| Offline alert delay | 120 s | 60 to 3,600 s | FR-ALERT-04 |
+| Alert cooldown | 10 minutes `critical`, 30 minutes others | 1 to 1,440 minutes | FR-ALERT-05 |
+| Command timeout | 5 s | 2 to 15 s | FR-HOUSE-03 |
+
+Moisture percentages depend on soil type and calibration. The irrigation defaults are starting values and shall be adjusted on site after observing at least one week of readings.
