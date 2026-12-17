@@ -237,7 +237,7 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 | NFR-REL-09 | Should | Deferred |  |  | Should: off-site monitor |
 | NFR-REL-10 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic part only |
 | NFR-REL-11 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic node only |
-| NFR-REL-12 | Must | Bench tested | `firmware/hydro-node/main/app_main.cpp`, `firmware/hydro-node/sdkconfig.defaults` | `qemu_test` | Hydroponic node only. Output levels during the reset need a measurement on the real board |
+| NFR-REL-12 | Must | Bench tested | `firmware/hydro-node/main/app_main.cpp`, `firmware/hydro-node/sdkconfig.defaults` | `qemu_test` | Hydroponic node only. The chip restarts 6.7 s after the stop. The emulator has no output pins, so the OFF level during the reset must be measured on a real board |
 
 ## NFR-SEC
 

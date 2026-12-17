@@ -84,6 +84,8 @@ The logins are stored unencrypted in the flash of the ESP32. Keep the box locked
 
 ## 5. Commissioning
 
+**First, with a bare board and no pumps connected**, prove the watchdog (NFR-REL-12). Write the test build (section 7) to the board, fit the 10 kΩ resistors and measure GPIO 23. Type `stall`: the output must go to 0 V within 10 s, stay there during the restart, and come back ON only with the line `circulation ON`. The emulator cannot show this, because it has no output pins. Then write the normal firmware and use `factory_reset ERASE`.
+
 Do these steps in this order. Leave automatic dosing OFF and the dosing hoses in an empty cup until step 8.
 
 | # | Check | Expected |
@@ -111,7 +113,7 @@ Before every later calibration, switch automatic dosing OFF first. The node hold
 | --- | --- |
 | No Wi-Fi, Pi or broker | Programme, float, dosing limits and automatic dosing go on. The last 200 records are kept in flash and sent later. |
 | Probe not calibrated, broken or unplugged | The value is a fault; no dose uses it. EC also needs a valid temperature. |
-| Control program hangs | A dosing pulse ends by its own timer. The watchdog restarts the chip after 5 s, with all outputs OFF. |
+| Control program hangs | A dosing pulse ends by its own timer. The watchdog restarts the chip after 5 s; the crash handler first lets go of all output pins. |
 | Restart or power cut | Circulation starts again; dosing waits for a full mixing time. A dose that was cut off counts completely for the daily limit. |
 | Settings storage cannot be read | Default programme, automatic dosing OFF and no doses for 24 hours |
 | Settings cannot be saved | The change is refused and dosing is blocked until saving works |
@@ -128,6 +130,6 @@ firmware/hydro-node/
 | Test | Command, in the `espressif/idf:v5.5.1` container with the whole project mounted |
 | --- | --- |
 | Rules, the same tests as for the simulator, plus storage, signals and messages | `pip install pytest`, then `make -C firmware/hydro-node/host test` (or `coverage`) |
-| Whole firmware in the ESP32 emulator against a running development server | Build with `idf.py -B build-bench -DSDKCONFIG=build-bench/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.bench" build`, make a full 4 MB image with `esptool merge_bin --fill-flash-size 4MB`, then run `host/qemu_test.py` |
+| Whole firmware in the ESP32 emulator (no Wi-Fi, sensors or output pins) against a running development server | Build with `idf.py -B build-bench -DSDKCONFIG=build-bench/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.bench" build`, make a full 4 MB image with `esptool merge_bin --fill-flash-size 4MB`, then run `host/qemu_test.py` |
 
 The test build (`SFMS_BENCH`) takes its inputs from the console. Never write it to a node with a real tank.

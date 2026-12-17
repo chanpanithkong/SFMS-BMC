@@ -13,10 +13,12 @@
 #include "esp_adc/adc_cali_scheme.h"
 #include "esp_adc/adc_oneshot.h"
 #include "esp_log.h"
+#include "esp_rom_sys.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "onewire_bus.h"
+#include "soc/gpio_reg.h"
 
 using namespace hydro;
 
@@ -248,6 +250,25 @@ bool hal::bench_input(const char* name, const char* value) {
     return found;
 }
 #endif
+
+void IRAM_ATTR hal::release_outputs() {
+    // Plain register writes: this also runs in the crash handler
+    REG_WRITE(GPIO_ENABLE_W1TC_REG, 0x0EEF6010);  // GPIO 4, 13, 14, 16 to 19, 21 to 23, 25 to 27
+    REG_WRITE(GPIO_ENABLE1_W1TC_REG, 0x3);        // GPIO 32, 33
+}
+
+// The linker sends every crash and watchdog reset through this function; see CMakeLists.txt
+extern "C" void __real_esp_panic_handler(void* info);
+extern "C" void IRAM_ATTR __wrap_esp_panic_handler(void* info) {
+#if CONFIG_SFMS_BENCH
+    const unsigned before = REG_READ(GPIO_ENABLE_REG);
+#endif
+    hal::release_outputs();
+#if CONFIG_SFMS_BENCH
+    esp_rom_printf("output pins enabled before %08x, after %08x\n", before, REG_READ(GPIO_ENABLE_REG));
+#endif
+    __real_esp_panic_handler(info);
+}
 
 void hal::start(const Channels& stored) {
     channels = stored;

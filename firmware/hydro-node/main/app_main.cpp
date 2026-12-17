@@ -14,6 +14,7 @@
 #include "freertos/task.h"
 #include "hal.h"
 #include "network.h"
+#include "soc/gpio_reg.h"
 #include "storage.h"
 
 namespace {
@@ -124,6 +125,11 @@ void control_task(void*) {
 }  // namespace
 
 extern "C" void app_main() {
+#if CONFIG_SFMS_BENCH
+    ESP_LOGI(TAG, "enabled pins at start: %08lx", static_cast<unsigned long>(REG_READ(GPIO_ENABLE_REG)));
+#endif
+    hal::release_outputs();
+    ESP_ERROR_CHECK(esp_register_shutdown_handler(hal::release_outputs));
     ESP_LOGI(TAG, "firmware %s, start: %s", esp_app_get_description()->version, restart_reason());
     storage::start();
     network::prepare();

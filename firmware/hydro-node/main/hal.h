@@ -5,6 +5,9 @@
 
 namespace hal {
 
+// Lets go of every possible output pin, so that the external resistors switch everything OFF. A crash, the watchdog
+// and a normal restart reset only the processor: without this call the pins would stay ON until start() (NFR-REL-12).
+void release_outputs();
 // Switches every output OFF, then starts the sensors. Call once, with the stored channels.
 void start(const hydro::Channels& channels);
 void read(hydro::Inputs& inputs);
