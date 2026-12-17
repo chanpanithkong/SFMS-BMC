@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     TELEGRAM_GROUP_CHAT_IDS: List[str] = []
 
     COMMAND_TIMEOUT_SEC: float = 5.0
+    HTTP_PORT: int = 80  # published by nginx; nodes load new firmware from it
     CLOCK_TRUSTED: bool = False  # true on a Pi with a battery-backed clock (NFR-REL-06)
 
     def check(self) -> None:

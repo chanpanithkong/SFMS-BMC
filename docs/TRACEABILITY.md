@@ -1,14 +1,14 @@
 # Traceability: requirement to code and test
 
-SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `qemu_hydro` and `qemu_farm` in `firmware/host`.
+SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
 | Done | Built and checked by a test or in the running system | 81 | 75 |
-| Built, not fully verified | Built, but a check named in the note is still open | 20 | 19 |
-| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 47 | 44 |
-| Partly | Part of the requirement is built | 4 | 2 |
-| Deferred | Not built; the reason is in the note | 24 | 12 |
+| Built, not fully verified | Built, but a check named in the note is still open | 21 | 20 |
+| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 48 | 44 |
+| Partly | Part of the requirement is built | 3 | 1 |
+| Deferred | Not built; the reason is in the note | 23 | 12 |
 
 ## FR-AUTH
 
@@ -162,7 +162,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | FR-ADMIN-10 | Must | Done | `services/health.py`, `admin/system/page.tsx` | `test_admin_worker` | CPU temperature can only be read on the Pi |
 | FR-ADMIN-11 | Must | Done | `services/health.py` | `test_admin_worker` |  |
 | FR-ADMIN-12 | Should | Done | `admin/devices/page.tsx` |  |  |
-| FR-ADMIN-13 | Should | Deferred |  |  | Should, phase 3: firmware update |
+| FR-ADMIN-13 | Should | Bench tested | `api/firmware.py`, `components/firmware.tsx`, `firmware/components/node_platform/ota.cpp`, `firmware/components/node_core` | `test_firmware_api`, `test_updates`, `qemu_update` | In the emulator 7 kinds of wrong files were refused, and the node went back to the old version without a server and after a crash |
 | FR-ADMIN-14 | Must | Bench tested | `components/hydro-dialogs.tsx`, `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | Server and screen done, with the isolator warning |
 
 ## IF-UI
@@ -231,7 +231,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | NFR-REL-03 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types |
 | NFR-REL-04 | Must | Built, not fully verified | `docker-compose.yml` |  | Containers restart by themselves. Not tested with a Pi power cycle |
 | NFR-REL-05 | Must | Bench tested | `firmware/components/node_platform/network.cpp` | `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types. Wi-Fi itself cannot run in the emulator |
-| NFR-REL-06 | Must | Partly | `services/schedules.py` | `test_schedules` | Schedules wait until the clock is synchronised; `CLOCK_TRUSTED=true` is for a server with an RTC. The time service for the nodes is not set up |
+| NFR-REL-06 | Must | Built, not fully verified | `services/schedules.py`, `scripts/setup-time.sh` | `test_schedules` | The script was tested in a Debian container, not on a Pi. The clock error on the Pi and the nodes is not measured. `CLOCK_TRUSTED=true` is for a server with an RTC |
 | NFR-REL-07 | Must | Done | `docker-compose.yml` |  | All services report healthy |
 | NFR-REL-08 | Should | Deferred |  |  | Measure in operation |
 | NFR-REL-09 | Should | Deferred |  |  | Should: off-site monitor |
@@ -250,7 +250,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | NFR-SEC-05 | Must | Done | `docker-compose.yml` |  |  |
 | NFR-SEC-06 | Must | Deferred |  |  | Monitoring tools are not included yet |
 | NFR-SEC-07 | Must | Partly | `docker-compose.yml` |  | Backend, database, Redis and web app have no way out. nginx and Mosquitto need a network for their ports, which Docker also lets out; block this in the Pi firewall |
-| NFR-SEC-08 | Must | Done | `nginx/nginx.conf` |  | Checked live. Each phone must trust the local certificate |
+| NFR-SEC-08 | Must | Done | `nginx/nginx.conf` |  | Checked live. One HTTP address stays for nodes: signed firmware behind a random link (FR-ADMIN-13). Each phone must trust the local certificate |
 | NFR-SEC-09 | Must | Done | `nginx/nginx.conf` |  | Checked live. Each phone must trust the local certificate |
 | NFR-SEC-10 | Must | Done | `core/config.py` | `test_auth` |  |
 | NFR-SEC-11 | Must | Done | `services/audit.py` | `test_auth`, `test_admin_worker` |  |

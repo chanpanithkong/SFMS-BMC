@@ -46,7 +46,7 @@ See [NODE_FIRMWARE.md](NODE_FIRMWARE.md), with `hydro` as the node. The battery 
 
 ## 4. Commissioning
 
-**First, with a bare board and no pumps connected**, prove the watchdog ([NODE_FIRMWARE.md](NODE_FIRMWARE.md), section 4) on GPIO 23. The output must come back ON only with the line `circulation ON`.
+**First, with a bare board and no pumps connected**, prove the watchdog ([NODE_FIRMWARE.md](NODE_FIRMWARE.md), section 5) on GPIO 23. The output must come back ON only with the line `circulation ON`.
 
 Do these steps in this order. Leave automatic dosing OFF and the dosing hoses in an empty cup until step 8.
 

@@ -35,10 +35,11 @@ The rules that keep the birds and the house safe run in the node. `simulator/far
 
 - [x] ESP32 firmware for the hydroponic node, tested on a PC and in the ESP32 emulator
 - [ ] Commissioning of the first hydroponic node with the steps in [HYDRO_NODE.md](HYDRO_NODE.md)
-- [ ] Time service for the local network on the Pi (NFR-REL-06); nodes ignore commands without it
+- [x] Script for the time service on the Pi (`scripts/setup-time.sh`, NFR-REL-06), tested in a Debian container
+- [ ] Run it on the Pi; nodes ignore commands without it
 - [x] ESP32 firmware for the house and poultry nodes, tested in the same two ways
 - [ ] Commissioning of the first house node ([HOUSE_NODE.md](HOUSE_NODE.md)) and the first poultry node ([POULTRY_NODE.md](POULTRY_NODE.md))
-- [ ] Signed updates over the local network (FR-ADMIN-13)
+- [x] Signed updates over the local network with return to the old version (FR-ADMIN-13), tested in the emulator
 - [ ] Wiring, backup supply test of 4 hours, commissioning (IF-HW)
 
 ## Later, when wanted

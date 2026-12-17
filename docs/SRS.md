@@ -620,7 +620,8 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | Admin | `/api/admin/users`, `/devices`, `/zones`, `/alert-rules`, `/event-logs` (and `/event-logs/export`) | `admin` |
 | Admin | `POST /api/admin/users/{id}/reset-password`, `/revoke-sessions`; `/api/admin/devices/{id}/rotate-credentials`; `/api/admin/alert-rules/{id}/test` | `admin` |
 | Admin | `POST /api/admin/devices/{id}/parts`, `DELETE /api/admin/devices/{id}/parts/{part_id}` | `admin` |
-| Admin | `POST /api/admin/devices/{id}/maintenance`, `POST /api/admin/devices/{id}/firmware` | `admin` |
+| Admin | `POST /api/admin/devices/{id}/maintenance`, `GET` and `POST /api/admin/firmware`, `DELETE /api/admin/firmware/{type}`, `POST /api/admin/devices/{id}/firmware` | `admin` |
+| Node | `GET /api/node-firmware/{token}`, also over HTTP; the token is random and valid for 10 minutes | None |
 | Admin | `GET /api/admin/system/health` | `admin` |
 | Liveness | `GET /api/health`, returning status only, with no version or host data | Public |
 
@@ -763,6 +764,7 @@ Example command and ACK:
 | `schedules` | Timed actions | `id`, `device_id`, `action`, `params`, `days_of_week` (1 = Monday to 7 = Sunday), `time_local`, `duration_sec`, `is_enabled`, `created_by` |
 | `sensor_readings` | Time-series values | `device_id`, `metric`, `ts`, `value`, `quality` |
 | `alert_rules` | Conditions and delivery | `id`, `name_en`, `name_km`, `device_id` or `zone_id`, `metric`, `operator`, `threshold`, `clear_margin`, `hold_sec`, `severity`, `cooldown_sec`, `recipients`, `is_builtin`, `is_enabled` |
+| `firmware` | Last uploaded firmware of each type of node | `node_type`, `version`, `size`, `sha256`, `data`, `uploaded_at` |
 | `event_logs` | Audit, commands, alerts, doses, circulation stops and schedule results | `id`, `ts`, `event_type`, `severity`, `actor_type`, `actor_id`, `source_ip`, `device_id`, `zone_id`, `result`, `details` |
 
 An hourly summary table derived from `sensor_readings` (minimum, maximum, average and count) supports long-range charts. Alert acknowledgement and recovery are separate `event_logs` entries that refer to the original alert, which keeps the log append-only.

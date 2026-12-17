@@ -15,7 +15,7 @@ namespace {
 constexpr int32_t REPORT = 30 * SECOND;
 constexpr int64_t DAY = 24 * 60 * MINUTE;
 // New firmware must work for 20 s, and has to be accepted before the 2 minutes of FR-ADMIN-13 are over
-constexpr int64_t TRIAL_MIN = 20 * SECOND, TRIAL_MAX = 110 * SECOND;
+constexpr int64_t TRIAL_MIN = 20 * SECOND, TRIAL_MAX = 100 * SECOND;
 constexpr int MAX_IMAGE = 0x1d0000;  // partitions.csv
 
 // Pins that are free, stay OFF at boot and are not used by the flash or the serial port (IF-HW-01, C-06)

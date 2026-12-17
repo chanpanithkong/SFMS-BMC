@@ -125,6 +125,19 @@ export const REASONS: Record<string, string> = {
   done: msg("Completed"),
   failsafe_active: msg("Stopped by a safety rule"),
   disabled: msg("Disabled"),
+  updating: msg("Installing new firmware"),
+  installed: msg("Installed"),
+  failed: msg("Failed"),
+  rolled_back: msg("Returned to the old version"),
+  download: msg("The file could not be loaded"),
+  signature: msg("The signature is not valid"),
+  not_firmware: msg("The file is not firmware"),
+  wrong_device_type: msg("The file is for another type of device"),
+  older_version: msg("The version is not newer"),
+  other_version: msg("The file has another version"),
+  start_failed: msg("The new version did not start"),
+  no_server: msg("The new version found no server"),
+  self_check: msg("A sensor or output did not work with the new version"),
 };
 
 export const LIQUIDS: Record<string, string> = {
@@ -143,6 +156,7 @@ export const HYDRO_EVENTS: Record<string, string> = {
   fault: msg("Fault"),
   boot: msg("Node start"),
   settings_changed: msg("Settings changed"),
+  update: msg("Firmware"),
 };
 
 export const POULTRY_EVENTS: Record<string, string> = {
@@ -152,6 +166,7 @@ export const POULTRY_EVENTS: Record<string, string> = {
   fault: msg("Fault"),
   boot: msg("Node start"),
   settings_changed: msg("Settings changed"),
+  update: msg("Firmware"),
 };
 
 export const EVENT_GROUPS: Record<string, string> = {
@@ -159,6 +174,7 @@ export const EVENT_GROUPS: Record<string, string> = {
   user: msg("Users"),
   zone: msg("Zones"),
   device: msg("Devices"),
+  firmware: msg("Firmware"),
   command: msg("Commands"),
   hydro: msg("Hydroponics"),
   house: msg("House"),

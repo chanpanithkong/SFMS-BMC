@@ -102,13 +102,14 @@ class StateMsg(Message):
     outputs: Dict[Annotated[str, Field(max_length=20)], Output] = Field({}, max_length=20)
     failsafes: List[Annotated[str, Field(max_length=20)]] = Field([], max_length=8)
     setpoint: Optional[float] = Field(None, allow_inf_nan=False)
+    update: Optional[Literal["downloading", "checking"]] = None
     probes: List[Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]] = Field([], max_length=8)
 
 
 class EventMsg(Message):
     event_id: str = Field(min_length=1, max_length=40)
     type: Literal["dose", "dosing_blocked", "circulation", "calibration", "maintenance", "fault", "boot",
-                  "output", "cutoff", "failsafe", "setpoint"]
+                  "output", "cutoff", "failsafe", "setpoint", "update"]
     data: Dict[str, Any] = {}
 
 
@@ -289,6 +290,8 @@ class Runtime:
                             details=data, source_event_id=source_id))
             await db.commit()
         part = node.parts.get(str(data.get("channel")))
+        if message.type == "update":
+            hub.broadcast("device.update", {"device_id": str(node.id), "result": data.get("result"), "version": data.get("version")})
         if message.type == "cutoff" and part:
             await engine.condition("runtime_cutoff", True, part)
         if message.type in ("dose", "dosing_blocked"):

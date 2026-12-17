@@ -33,7 +33,7 @@ One ESP32 controls the exhaust fan, the heat lamp and the lights of one coop. Bu
 
 | # | Check | Expected |
 | --- | --- | --- |
-| 1 | Watchdog test on the bare board ([NODE_FIRMWARE.md](NODE_FIRMWARE.md), section 4) | Outputs OFF within 10 s |
+| 1 | Watchdog test on the bare board ([NODE_FIRMWARE.md](NODE_FIRMWARE.md), section 5) | Outputs OFF within 10 s |
 | 2 | Before loads are connected, switch the power ON and OFF 20 times and measure each output | No ON pulse longer than 10 ms |
 | 3 | **Choose the brooder probe and the water probe** in the coop settings. Warm one in your hand to see which is which. | The right value moves. Do not leave the choice on automatic. |
 | 4 | Compare the probes at 25 °C and 35 °C, and the air sensor, with a good thermometer | Within 1 °C, and 5 % humidity |

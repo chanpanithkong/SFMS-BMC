@@ -35,6 +35,9 @@ CATALOGUE: Dict[str, Tuple[int, str, str]] = {
     "sensor_fault": (409, "The sensor reading is not valid.", "តម្លៃពីឧបករណ៍វាស់មិនត្រឹមត្រូវ។"),
     "calibration_points_too_close": (409, "The two readings are too close. Check the probe and the solutions.", "តម្លៃទាំងពីរជិតគ្នាពេក។ សូមពិនិត្យឧបករណ៍វាស់ និងសូលុយស្យុង។"),
     "calibration_order": (409, "Do the first calibration step before this one.", "សូមធ្វើជំហានទីមួយជាមុនសិន។"),
+    "updating": (409, "The device is installing new firmware. Try again in some minutes.", "ឧបករណ៍កំពុងដំឡើងកម្មវិធីថ្មី។ សូមព្យាយាមម្តងទៀតបន្តិចទៀត។"),
+    "older_version": (409, "The device already has this version or a newer one.", "ឧបករណ៍មានកំណែនេះ ឬកំណែថ្មីជាងនេះរួចហើយ។"),
+    "firmware_invalid": (422, "This is not a signed firmware file for a node.", "នេះមិនមែនជាឯកសារកម្មវិធីដែលមានហត្ថលេខាសម្រាប់ឧបករណ៍ទេ។"),
     "rejected": (409, "The device refused the command.", "ឧបករណ៍បានបដិសេធពាក្យបញ្ជា។"),
     "internal_error": (500, "Something went wrong on the server.", "មានបញ្ហានៅលើម៉ាស៊ីនបម្រើ។"),
 }

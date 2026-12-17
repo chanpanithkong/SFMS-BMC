@@ -148,7 +148,7 @@ def test_new_firmware_is_accepted_when_it_works():
 def test_without_the_server_it_goes_back():
     node = start_trial(poultry())
     lib.node_connected(node.c_node, 0)
-    run(node, 109)
+    run(node, 99)
     assert lib.node_trial(node.c_node) == RUNNING
     run(node, 2)
     assert lib.node_trial(node.c_node) == FAILED
@@ -164,7 +164,7 @@ def test_a_sensor_that_stopped_with_the_new_firmware_sends_it_back(make, fault):
     run(node, 60)
     node = start_trial(node)
     node.faults = {fault}
-    run(node, 111)
+    run(node, 101)
     assert lib.node_trial(node.c_node) == FAILED
     lib.node_end_trial(node.c_node, False)
     assert updates(power(node))[0]["reason"] == "self_check"

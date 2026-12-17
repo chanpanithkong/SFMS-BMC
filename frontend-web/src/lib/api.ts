@@ -44,8 +44,8 @@ async function request(path: string, method: string, body?: unknown): Promise<Re
   try {
     return await fetch(`/api${path}`, {
       method,
-      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: { ...(body === undefined ? {} : { "Content-Type": body instanceof Blob ? "application/octet-stream" : "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined || body instanceof Blob ? body : JSON.stringify(body),
       cache: "no-store",
     });
   } catch {

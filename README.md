@@ -95,7 +95,12 @@ docker compose up -d
 ### On the Raspberry Pi
 
 - Use a 64-bit system and a USB SSD, and set the time zone to `Asia/Phnom_Penh`.
-- Install `chrony` and let it serve time to the ESP32 nodes.
+- Set up the time service, with your own network. The ESP32 nodes ignore commands until they have the time.
+
+  ```bash
+  sudo sh scripts/setup-time.sh 192.168.1.0/24          # add --rtc before the network when the Pi has a battery-backed clock
+  ```
+
 - Schedules wait until the clock of the Pi is synchronised. Set `CLOCK_TRUSTED=true` in `.env` only when the Pi has a battery-backed clock (RTC).
 - For access from outside, install Tailscale on the Pi. Do not open ports on the router.
 

@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -317,7 +317,13 @@ async def _parts(db: AsyncSession, node_id: uuid.UUID) -> List[Device]:
 @router.get("/devices")
 async def list_nodes(_: Current = Admin, db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(Device).where(Device.removed_at.is_(None)).order_by(Device.created_at, Device.type))).all()
-    return {"items": [node_out(n, [p for p in rows if p.parent_id == n.id]) for n in rows if n.parent_id is None],
+    # Last news about new firmware of each node (FR-ADMIN-13)
+    nodes = [n for n in rows if n.parent_id is None]
+    newest = select(EventLog.device_id, func.max(EventLog.ts).label("ts")).where(
+        EventLog.device_id.in_([n.id for n in nodes]), EventLog.event_type.in_([f"{s}.update" for s in ("house", "poultry", "hydro")])).group_by(EventLog.device_id).subquery()
+    news = {e.device_id: {"result": e.result, "version": e.details.get("version"), "reason": e.details.get("reason"), "ts": iso(e.ts)}
+            for e in await db.scalars(select(EventLog).join(newest, (EventLog.device_id == newest.c.device_id) & (EventLog.ts == newest.c.ts)).where(EventLog.event_type.like("%.update")))}
+    return {"items": [{**node_out(n, [p for p in rows if p.parent_id == n.id]), "last_update": news.get(n.id)} for n in nodes],
             "rejected_messages": dict(runtime.rejected)}
 
 

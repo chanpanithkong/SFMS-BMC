@@ -29,7 +29,7 @@ One ESP32 switches up to 14 lamps, fans and strong appliances. Build, login and 
 
 | # | Check | Expected |
 | --- | --- | --- |
-| 1 | Watchdog test on the bare board ([NODE_FIRMWARE.md](NODE_FIRMWARE.md), section 4) | Outputs OFF within 10 s |
+| 1 | Watchdog test on the bare board ([NODE_FIRMWARE.md](NODE_FIRMWARE.md), section 5) | Outputs OFF within 10 s |
 | 2 | Before loads are connected, switch the power ON and OFF 20 times and measure each output | No ON pulse longer than 10 ms |
 | 3 | Switch each lamp and fan from the app | The right load, and the app shows its state |
 | 4 | Press each push-button, also with the router OFF | The load changes; the app shows it within 2 s |

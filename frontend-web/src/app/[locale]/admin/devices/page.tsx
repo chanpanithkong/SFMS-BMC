@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertTriangle, Cpu, KeyRound, Pencil, Plus, ToggleRight, Trash2, Wrench } from "lucide-react";
+import { AlertTriangle, Cpu, Download, KeyRound, Pencil, Plus, ToggleRight, Trash2, Wrench } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Check, Confirm, Empty, Field, FormButtons, Load, OnlineBadge, useAction } from "@/components/common";
 import { MaintenanceDialog } from "@/components/hydro-dialogs";
+import { type Firmware, FirmwareCard, newer } from "@/components/firmware";
 import { useApi, useLive } from "@/components/live";
 import { PartsDialog } from "@/components/node-parts";
 import { Badge, Button, Card, Input, Modal, PageHeader, Select } from "@/components/ui";
@@ -14,14 +15,14 @@ import { NODE_TYPES, REASONS } from "@/lib/labels";
 import type { Device, Node, Zone, ZoneType } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
 
-type AdminNode = Node & { raw_name_en: string | null; raw_name_km: string | null; children: Device[]; config_applied: boolean };
+type AdminNode = Node & { raw_name_en: string | null; raw_name_km: string | null; children: Device[]; config_applied: boolean; last_update: { result: string; version: string; reason: string | null; ts: string } | null };
 interface Credentials {
   username: string;
   password: string;
   topic_prefix: string;
 }
 type Zones = Pick<Zone, "id" | "name_en" | "name_km" | "type">[];
-type Action = { kind: "edit" | "parts" | "rotate" | "remove" | "maintenance"; node: AdminNode };
+type Action = { kind: "edit" | "parts" | "rotate" | "remove" | "maintenance" | "update"; node: AdminNode };
 
 const ZONE_OF: Record<string, ZoneType> = { hydroponic_node: "hydroponic", house_node: "house", poultry_node: "poultry" };
 const REJECTED: Record<string, string> = {
@@ -38,6 +39,8 @@ export default function DevicesPage() {
   const { busy, run } = useAction();
   const devices = useApi<{ items: AdminNode[]; rejected_messages: Record<string, number> }>("/admin/devices", ["device."], 30000);
   const zones = useApi<Zones>("/admin/zones");
+  const firmware = useApi<Firmware[]>("/admin/firmware");
+  const fileFor = (n?: AdminNode) => firmware.data?.find((f) => f.node_type === n?.type && newer(f.version, n.heartbeat.firmware));
   const [adding, setAdding] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   const [secret, setSecret] = useState<Credentials | null>(null);
@@ -77,6 +80,7 @@ export default function DevicesPage() {
                         {n.is_enabled ? <OnlineBadge online={n.online} /> : <Badge>{tr("Disabled")}</Badge>}
                         {n.is_enabled && !n.config_applied && <Badge tone="amber">{tr("Settings not yet confirmed")}</Badge>}
                         {(n.state.maintenance_sec ?? 0) > 0 && <Badge tone="amber">{tr("Maintenance mode")}</Badge>}
+                        {n.online && n.state.update && <Badge tone="amber">{tr("Installing new firmware")}</Badge>}
                       </div>
                     </div>
                     <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
@@ -105,7 +109,19 @@ export default function DevicesPage() {
                         </div>
                       ))}
                     </dl>
+                    {n.last_update && (n.last_update.result === "failed" || n.last_update.result === "rolled_back") && (
+                      <p className="mt-3 text-sm text-warning">
+                        {tr("Firmware {version}", { version: n.last_update.version })}: {tr(REASONS[n.last_update.result])}. {tr(REASONS[n.last_update.reason ?? ""] ?? n.last_update.reason ?? "")} (
+                        {format.seconds(n.last_update.ts)})
+                      </p>
+                    )}
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                      {fileFor(n) && (
+                        <Button size="lg" disabled={!connected || !n.online || !!n.state.update} onClick={() => setAction({ kind: "update", node: n })}>
+                          <Download className="size-4" />
+                          {tr("Install firmware {version}", { version: fileFor(n)!.version })}
+                        </Button>
+                      )}
                       <Button variant="outline" size="lg" disabled={!connected} onClick={() => setAction({ kind: "edit", node: n })}>
                         <Pencil className="size-4" />
                         {tr("Edit")}
@@ -139,6 +155,7 @@ export default function DevicesPage() {
                 .map(([k, n]) => `${tr(REJECTED[k] ?? k)} ${n}`)
                 .join(", ") || "0"}
             </p>
+            <FirmwareCard firmware={firmware} />
           </>
         )}
       </Load>
@@ -177,6 +194,19 @@ export default function DevicesPage() {
         }}
       >
         <p>{tr("{name} is disconnected at once and stays offline until it has the new password.", { name: pick(action?.node) })}</p>
+      </Confirm>
+      <Confirm
+        open={action?.kind === "update"}
+        title="Install firmware"
+        action="Install"
+        busy={busy}
+        onClose={close}
+        onConfirm={async () => {
+          if (await run(() => api(`/admin/devices/${action?.node.id}/firmware`, "POST"), tr("The device loads the new firmware now. This takes some minutes."))) void devices.reload();
+          close();
+        }}
+      >
+        <p>{tr("{name} restarts during the installation. Dosing and strong appliances stay off until the new version has passed its check. Keep the power on.", { name: pick(action?.node) })}</p>
       </Confirm>
       <Confirm
         open={action?.kind === "remove"}

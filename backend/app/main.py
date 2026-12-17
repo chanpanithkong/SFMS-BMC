@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from starlette.exceptions import HTTPException
 
-from app.api import admin, auth, farm, live, schedules
+from app.api import admin, auth, farm, firmware, live, schedules
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError
@@ -131,6 +131,7 @@ api.include_router(live.router, tags=["live"])
 api.include_router(admin.router, tags=["admin"])
 api.include_router(farm.router, tags=["house and poultry"])
 api.include_router(schedules.router, tags=["schedules"])
+api.include_router(firmware.router, tags=["firmware"])
 # __MODULE_ROUTERS__
 
 

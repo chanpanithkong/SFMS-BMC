@@ -26,6 +26,7 @@ export interface Loop {
 export interface NodeState {
   ts?: string;
   maintenance_sec?: number;
+  update?: "downloading" | "checking" | null;
   circulation?: { on: boolean; state: string; remaining_sec: number | null };
   flow?: boolean;
   flow_fault?: boolean;

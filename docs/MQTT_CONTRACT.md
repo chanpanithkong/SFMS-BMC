@@ -218,3 +218,27 @@ What the firmware does with them:
 - A house node applies new outputs and pins without a restart. It refuses the configuration when an output has no `gpioN` channel, when a pin is used twice, or when an appliance has no `max_runtime_sec` from 60 to 7200.
 - A poultry node restarts when a pin changes. `temperature` and `humidity` must be `i2c`, `brooder_temp` and `water_temp` must have the same pin, and `temperature` and `fan` cannot be missing.
 - When `brooder_probe` is `null`, the node takes the first probe and stores this choice. If that probe breaks, the heat lamp stays OFF until an admin chooses another one. The water probe never takes over this job by itself.
+
+## New firmware
+
+The command goes to `channel` `node` with the `action` `update` (FR-ADMIN-13):
+
+```json
+{"version": "1.3.0", "size": 983040, "port": 80, "path": "/api/node-firmware/<random>"}
+```
+
+1. The node refuses it with `older_version`, `updating` or `rejected`, or answers `ok` and loads `http://<address of the Pi>:<port><path>`. The link works for 10 minutes.
+2. The node itself checks the signature, the project name and the version in the image. Plain HTTP is enough, because only a signed image is used.
+3. It restarts. The new firmware has 100 s to connect to the broker and to read every sensor that worked before. Otherwise the old firmware starts again.
+
+During all of this, `state.update` is `downloading` or `checking`, dosing is blocked with the reason `updating`, and a strong appliance is OFF and refuses ON. At other times the field is missing.
+
+The `event` type `update` has `result`, `version` and, after a problem, `reason`:
+
+| `result` | `reason` |
+| --- | --- |
+| `started`, `installed` | |
+| `failed`: nothing was installed | `download`, `signature`, `not_firmware`, `wrong_device_type`, `older_version`, `other_version`, `storage` |
+| `rolled_back`: the old firmware runs again | `start_failed` (crash or power cut), `no_server`, `self_check` |
+
+The simulated nodes refuse this command.
