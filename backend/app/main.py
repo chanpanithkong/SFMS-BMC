@@ -140,7 +140,10 @@ app.include_router(api)
 
 @app.websocket("/ws")
 async def websocket(ws: WebSocket, ticket: str = ""):
-    """Server-to-client events only. The ticket is valid once, for 30 s (IF-WS-01)."""
+    """Server-to-client events only, and a ping every 2 s of silence so that clients notice a lost connection (IF-UI-02).
+
+    The ticket is valid once, for 30 s (IF-WS-01).
+    """
     if ws.headers.get("origin") not in get_settings().ALLOWED_ORIGINS:
         return await ws.close(4403)
     try:
@@ -162,7 +165,7 @@ async def websocket(ws: WebSocket, ticket: str = ""):
         try:
             while True:
                 waiting = asyncio.create_task(conn.queue.get())
-                done, _ = await asyncio.wait({waiting, reader}, timeout=25, return_when=asyncio.FIRST_COMPLETED)
+                done, _ = await asyncio.wait({waiting, reader}, timeout=2, return_when=asyncio.FIRST_COMPLETED)
                 if reader in done:
                     waiting.cancel()
                     return None

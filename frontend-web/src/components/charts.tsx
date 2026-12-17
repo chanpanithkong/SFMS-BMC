@@ -1,164 +1,211 @@
 "use client";
 
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { formatUSD } from "@/lib/api";
+import React, { useMemo, useState } from "react";
+import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
+import { useAuth } from "@/components/auth-provider";
+import { Button, Section } from "@/components/ui";
+import { useFormat } from "@/lib/use-format";
 
-const C = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
-
-interface TipProps {
-  active?: boolean;
-  payload?: { name?: string; value?: number; color?: string }[];
-  label?: string;
+export interface Point {
+  ts: string;
+  value: number;
+  min: number;
+  max: number;
+}
+export interface Mark {
+  ts: string;
+  label: string;
 }
 
-function ChartTip({ active, payload, label, currency = true }: TipProps & { currency?: boolean }) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
-      {label && <p className="mb-1.5 font-semibold text-foreground">{label}</p>}
-      <div className="space-y-1">
-        {payload.map((p, i) => (
-          <p key={i} className="flex items-center gap-3">
-            <span className="size-2 shrink-0 rounded-full" style={{ background: p.color }} />
-            <span className="text-muted-foreground">{p.name}</span>
-            <span className="ml-auto font-mono font-semibold tabular-nums">
-              {currency ? formatUSD(p.value) : String(p.value ?? 0)}
-            </span>
-          </p>
-        ))}
-      </div>
-    </div>
-  );
+/** Round limits and ticks: steps of 1, 2 or 5, never finer than the shown digits. */
+function niceScale(low: number, high: number, digits: number) {
+  const raw = Math.max((high - low) / 4, digits === 0 ? 1 : 0.1);
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((n) => n * power).find((n) => n >= raw * 0.999) ?? raw;
+  const first = Math.floor(low / step + 1e-9);
+  const last = Math.max(first + 1, Math.ceil(high / step - 1e-9));
+  return Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toFixed(6)));
 }
 
-export function TrendChart({
-  data,
-  series,
+const HOUR = 3600000;
+/** Ticks at round local hours or at local midnight (Phnom Penh is always UTC+7). */
+function timeTicks(from: number, to: number) {
+  const length = to - from;
+  const step = length > 10 * 24 * HOUR ? 5 * 24 * HOUR : length > 48 * HOUR ? 24 * HOUR : 6 * HOUR;
+  const out: number[] = [];
+  for (let t = Math.ceil((from + 7 * HOUR) / step) * step - 7 * HOUR; t <= to; t += step) out.push(t);
+  return out;
+}
+
+/** One measurement over time: one line, its target range and a mark for each dose (FR-HYDRO-23). */
+export function MetricChart({
+  title,
+  unit,
+  digits,
+  points,
+  from,
+  to,
+  gapMs,
+  range,
+  limit,
+  marks = [],
 }: {
-  data: Record<string, string | number>[];
-  series: { key: string; label: string }[];
+  title: string;
+  unit: string;
+  digits: number;
+  points: Point[];
+  from: number;
+  to: number;
+  gapMs: number;
+  range?: [number, number];
+  limit?: number;
+  marks?: Mark[];
 }) {
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-4 text-xs">
-        {series.map((s, i) => (
-          <div key={s.key} className="inline-flex items-center gap-2 rounded-full border border-border bg-muted/40 px-2.5 py-1">
-            <span className="size-2 rounded-full" style={{ background: C[i % C.length] }} />
-            <span className="font-medium text-foreground khmer-safe">{s.label}</span>
-          </div>
-        ))}
-      </div>
-      <div className="h-64 w-full">
-        <ResponsiveContainer>
-          <AreaChart data={data} margin={{ left: 4, right: 8, top: 8 }}>
-            <defs>
-              {series.map((s, i) => (
-                <linearGradient key={s.key} id={`app-g-${s.key}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={C[i]} stopOpacity={0.32} />
-                  <stop offset="95%" stopColor={C[i]} stopOpacity={0.02} />
-                </linearGradient>
-              ))}
-            </defs>
-            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
-            <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 11 }} />
-            <YAxis
-              tickLine={false}
-              axisLine={false}
-              width={56}
-              tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-              tickFormatter={(v) => `$${Intl.NumberFormat(undefined, { notation: "compact" }).format(v)}`}
-            />
-            <Tooltip content={<ChartTip />} />
-            {series.map((s, i) => (
-              <Area
-                key={s.key}
-                type="monotone"
-                dataKey={s.key}
-                name={s.label}
-                stroke={C[i]}
-                strokeWidth={2.25}
-                dot={false}
-                activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
-                fill={`url(#app-g-${s.key})`}
-              />
-            ))}
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-}
+  const { tr } = useAuth();
+  const format = useFormat();
+  const [table, setTable] = useState(false);
 
-export function Donut({
-  data,
-  centre,
-  sub,
-}: {
-  data: { name: string; value: number; color?: string }[];
-  centre: string;
-  sub: string;
-}) {
-  const empty = data.every((d) => d.value === 0);
-  const total = data.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-  const colored = data.map((d, i) => ({
-    ...d,
-    color: d.color || C[i % C.length],
-    pct: total > 0 ? Math.round(((Number(d.value) || 0) / total) * 100) : 0,
-  }));
+  const data = useMemo(() => {
+    const out: { t: number; value: number | null }[] = [];
+    for (const p of points) {
+      const t = new Date(p.ts).getTime();
+      const previous = out[out.length - 1];
+      if (previous && t - previous.t > gapMs) out.push({ t: previous.t + 1, value: null }); // missing data stays visible as a gap
+      out.push({ t, value: p.value });
+    }
+    return out;
+  }, [points, gapMs]);
+
+  const values = points.map((p) => p.value);
+  const all = [...values, ...(range ?? []), ...(limit === undefined ? [] : [limit])];
+  const ticks = niceScale(Math.min(...all), Math.max(...all), digits);
+  const days = to - from > 2 * 86400000;
+  const summary = points.length
+    ? tr("{name}: lowest {min}, highest {max}, last {last} {unit}", {
+        name: tr(title),
+        min: Math.min(...values).toFixed(digits),
+        max: Math.max(...values).toFixed(digits),
+        last: values[values.length - 1].toFixed(digits),
+        unit,
+      })
+    : "";
+
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row">
-      <div className="relative size-44 shrink-0">
-        <ResponsiveContainer>
-          <PieChart>
-            <Pie
-              data={empty ? [{ name: "none", value: 1, color: "var(--border)" }] : colored}
-              dataKey="value"
-              nameKey="name"
-              innerRadius={56}
-              outerRadius={78}
-              paddingAngle={empty ? 0 : 2.5}
-              stroke="none"
-            >
-              {(empty ? [{ color: "var(--border)" }] : colored).map((d, i) => (
-                <Cell key={i} fill={d.color} />
+    <Section
+      title={title}
+      description={unit}
+      actions={
+        <Button variant="outline" size="sm" aria-pressed={table} onClick={() => setTable(!table)} disabled={!points.length}>
+          {table ? tr("Show chart") : tr("Show table")}
+        </Button>
+      }
+    >
+      {!points.length ? (
+        <p className="grid h-56 place-items-center text-sm text-muted-foreground">{tr("No data for this period.")}</p>
+      ) : table ? (
+        <div className="scrollbar-thin h-56 overflow-y-auto" tabIndex={0} role="region" aria-label={tr(title)}>
+          <table className="w-full text-sm tabular-nums">
+            <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="py-1.5">{tr("Time")}</th>
+                <th className="text-right">{tr("Average")}</th>
+                <th className="text-right">{tr("Lowest")}</th>
+                <th className="text-right">{tr("Highest")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...points].reverse().map((p) => (
+                <tr key={p.ts} className="border-t border-border">
+                  <td className="py-1.5">{format.dateTime(p.ts)}</td>
+                  <td className="text-right">{p.value.toFixed(digits)}</td>
+                  <td className="text-right">{p.min.toFixed(digits)}</td>
+                  <td className="text-right">{p.max.toFixed(digits)}</td>
+                </tr>
               ))}
-            </Pie>
-            {!empty && <Tooltip content={<ChartTip />} />}
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 grid place-items-center px-4 text-center">
-          <div>
-            <p className="text-base font-bold tracking-tight tabular-nums text-foreground">{centre}</p>
-            <p className="text-[11px] font-medium text-muted-foreground">{sub}</p>
-          </div>
+            </tbody>
+          </table>
         </div>
-      </div>
-      <ul className="w-full min-w-44 flex-1 space-y-3 text-xs">
-        {colored.map((d) => (
-          <li key={d.name} className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="size-2.5 shrink-0 rounded-sm" style={{ background: d.color }} />
-              <span className="truncate font-medium text-foreground khmer-safe">{d.name}</span>
-              <span className="ml-auto font-mono font-semibold tabular-nums text-foreground">{formatUSD(d.value)}</span>
-              <span className="w-9 text-right font-mono text-[11px] text-muted-foreground tabular-nums">{d.pct}%</span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full transition-all" style={{ width: `${d.pct}%`, background: d.color }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+      ) : (
+        <figure>
+          <div className="h-56" role="img" aria-label={summary}>
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                {range && <ReferenceArea y1={range[0]} y2={range[1]} fill="var(--success)" fillOpacity={0.1} />}
+                {limit !== undefined && <ReferenceLine y={limit} stroke="var(--muted-foreground)" strokeDasharray="4 4" />}
+                {marks.map((m, i) => (
+                  <ReferenceLine key={`${m.ts}-${i}`} x={new Date(m.ts).getTime()} stroke="var(--muted-foreground)" strokeWidth={1} strokeDasharray="2 3" />
+                ))}
+                <XAxis
+                  type="number"
+                  dataKey="t"
+                  domain={[from, to]}
+                  scale="time"
+                  ticks={timeTicks(from, to)}
+                  minTickGap={16}
+                  tickFormatter={(t: number) => (days ? format.day(t) : format.time(t))}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                  stroke="var(--border)"
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={[ticks[0], ticks[ticks.length - 1]]}
+                  ticks={ticks}
+                  interval={0}
+                  tickFormatter={(v: number) => v.toFixed(digits === 0 ? 0 : 1)}
+                  width={40}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <ChartTooltip
+                  isAnimationActive={false}
+                  cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
+                  content={({ active, payload }) => {
+                    const row = payload?.[0]?.payload as { t: number; value: number | null } | undefined;
+                    if (!active || !row || row.value === null) return null;
+                    const near = marks.filter((m) => Math.abs(new Date(m.ts).getTime() - row.t) <= gapMs / 2);
+                    return (
+                      <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
+                        <p className="text-muted-foreground">{format.dateTime(row.t)}</p>
+                        <p className="text-sm font-semibold tabular-nums">
+                          {row.value.toFixed(digits)} {unit}
+                        </p>
+                        {near.slice(0, 5).map((m, i) => (
+                          <p key={i}>
+                            {format.time(m.ts)} · {m.label}
+                          </p>
+                        ))}
+                      </div>
+                    );
+                  }}
+                />
+                <Line type="linear" dataKey="value" stroke="var(--chart-1)" strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <figcaption className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {range && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 w-4 rounded-sm border border-success/40 bg-success/15" aria-hidden />
+                {tr("Target {min} to {max}", { min: range[0], max: range[1] })}
+              </span>
+            )}
+            {limit !== undefined && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-4 border-t-2 border-dashed border-muted-foreground" aria-hidden />
+                {tr("Warning above {limit}", { limit })}
+              </span>
+            )}
+            {marks.length > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-3 border-l border-dashed border-muted-foreground" aria-hidden />
+                {tr("Doses: {count}", { count: marks.length })}
+              </span>
+            )}
+          </figcaption>
+        </figure>
+      )}
+    </Section>
   );
 }

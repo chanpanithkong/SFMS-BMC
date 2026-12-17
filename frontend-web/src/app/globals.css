@@ -143,10 +143,11 @@ html[data-theme="dark"][data-accent="slate"] { --primary-ch: 0.78 0.03 255; --ac
 html[data-text="sm"] { font-size: 87.5%; }
 html[data-text="lg"] { font-size: 112.5%; }
 html[data-text="xl"] { font-size: 125%; }
-html[lang="km"] { font-size: 104%; }
-html[lang="km"][data-text="sm"] { font-size: 91%; }
-html[lang="km"][data-text="lg"] { font-size: 117%; }
-html[lang="km"][data-text="xl"] { font-size: 130%; }
+/* Khmer: text-sm, the body size, is 16 px or more (FR-I18N-07) */
+html[lang="km"] { font-size: 114.3%; }
+html[lang="km"][data-text="sm"] { font-size: 114.3%; }
+html[lang="km"][data-text="lg"] { font-size: 122%; }
+html[lang="km"][data-text="xl"] { font-size: 132%; }
 
 @layer base {
   * {
@@ -258,22 +259,23 @@ html[lang="km"][data-text="xl"] { font-size: 130%; }
   font-variant-numeric: tabular-nums;
 }
 
-.khmer-safe {
-  line-height: 1.8;
+/* Khmer marks above and below the line need room, and letter spacing would split clusters (FR-I18N-07) */
+html[lang="km"] body *,
+:lang(km) {
+  line-height: 1.75 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[lang="km"] .text-xs {
+  font-size: 0.8125rem;
 }
 
-html:lang(km),
-:lang(km) body {
-  line-height: 1.8;
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation-duration: 1.5s !important;
+  }
 }
-:lang(km) h1,
-:lang(km) h2,
-:lang(km) h3,
-:lang(km) h4 {
-  line-height: 1.38;
-  letter-spacing: 0;
-}
-:lang(km) .truncate { padding-block: 0.1em; }
 
 .scrollbar-thin {
   scrollbar-width: thin;

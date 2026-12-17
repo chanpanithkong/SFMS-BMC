@@ -1,52 +1,45 @@
-// Navigation config — the ONLY file to edit when adding modules to the sidebar.
-// Generated/maintained from the SRS "Screen Inventory and Application Sitemap" (Section 14.3)
-// and "Navigation group" table. Labels are English source strings; Khmer comes from
-// lib/locales/km.json via tr(). `module` must match a key in backend app/core/rbac.py MODULES.
+// Navigation: the only file to edit when adding pages to the sidebar (SRS section 4.1).
 import type { LucideIcon } from "lucide-react";
-import { LayoutDashboard, Users, ShieldCheck, Bell, Settings, ScrollText } from "lucide-react";
+import { Activity, BellRing, Cpu, Gauge, LayoutDashboard, MapPinned, ScrollText, SlidersHorizontal, Sprout, Users } from "lucide-react";
+import { msg } from "@/i18n/key";
 
 export interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  module: string;
 }
 
 export interface NavGroup {
   key: string;
   label: string;
+  capability: string;
   items: NavItem[];
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
     key: "main",
-    label: "Main",
-    items: [{ href: "/", label: "Dashboard", icon: LayoutDashboard, module: "dashboard" }],
+    label: msg("Main"),
+    capability: "view",
+    items: [
+      { href: "/", label: msg("Dashboard"), icon: LayoutDashboard },
+      { href: "/hydroponics", label: msg("Hydroponics"), icon: Sprout },
+      // __MODULE_NAV_ITEMS__  (phase 2: house, poultry, schedules)
+      { href: "/alerts", label: msg("Alerts"), icon: BellRing },
+    ],
   },
-  // __MODULE_NAV_GROUPS__  (insert one group per SRS navigation group here)
   {
     key: "admin",
-    label: "Administration",
+    label: msg("Administration"),
+    capability: "admin",
     items: [
-      { href: "/users", label: "Users & Roles", icon: Users, module: "users" },
-      { href: "/audit-logs", label: "Audit Log", icon: ScrollText, module: "users" },
-      { href: "/notifications", label: "Notifications", icon: Bell, module: "notifications" },
-      { href: "/settings", label: "Settings", icon: Settings, module: "settings" },
+      { href: "/admin", label: msg("Overview"), icon: Gauge },
+      { href: "/admin/devices", label: msg("Devices"), icon: Cpu },
+      { href: "/admin/zones", label: msg("Zones"), icon: MapPinned },
+      { href: "/admin/alert-rules", label: msg("Alert rules"), icon: SlidersHorizontal },
+      { href: "/admin/users", label: msg("Users"), icon: Users },
+      { href: "/admin/audit-log", label: msg("Audit log"), icon: ScrollText },
+      { href: "/admin/system", label: msg("System health"), icon: Activity },
     ],
   },
 ];
-
-// Quick-create menu in the top bar. Pages open their create modal when `?create=1` is present.
-export const QUICK_ACTIONS: { href: string; label: string; module: string }[] = [
-  { href: "/users?create=1", label: "New User", module: "users" },
-];
-
-// Global search (Ctrl+K): a query starting with a document prefix jumps to that list page.
-export const SEARCH_PREFIX_ROUTES: { prefix: string; href: string }[] = [
-  // { prefix: "INV-", href: "/invoices" },
-];
-// Fallback list page for free-text searches.
-export const SEARCH_FALLBACK_ROUTE = "/users";
-
-export const ROLE_BADGE_ICON = ShieldCheck;

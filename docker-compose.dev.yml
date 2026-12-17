@@ -1,0 +1,8 @@
+# Development only: opens the API to this computer, for `npm run dev` on http://localhost:3000
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml --profile simulator up -d
+services:
+  backend:
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [internal, edge] # an internal network cannot publish ports
+    environment:
+      ALLOWED_ORIGINS: '["https://localhost","http://localhost:3000"]'

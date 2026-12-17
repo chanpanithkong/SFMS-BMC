@@ -150,7 +150,7 @@ async def hydro_zone(zone_id: uuid.UUID, _: Current = Depends(require("view")), 
 @router.get("/hydroponics/zones/{zone_id}/events")
 async def hydro_events(
     zone_id: uuid.UUID,
-    type: Optional[Literal["dose", "dosing_blocked", "circulation", "calibration", "maintenance", "fault", "boot"]] = None,
+    type: Optional[Literal["dose", "dosing_blocked", "circulation", "calibration", "maintenance", "fault", "boot", "settings_changed"]] = None,
     from_: Optional[datetime] = Query(None, alias="from"),
     to: Optional[datetime] = None,
     page: Page = Depends(),

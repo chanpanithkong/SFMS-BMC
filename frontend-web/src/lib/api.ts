@@ -1,185 +1,114 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
-
-export function getApiBase(): string {
-  return API_BASE;
+// API client. The access token stays in memory; the refresh token is an HttpOnly cookie (FR-AUTH-03).
+export interface User {
+  id: string;
+  username: string;
+  display_name: string;
+  role: "admin" | "user" | "viewer";
+  preferred_lang: "en" | "km";
+  telegram_linked: boolean;
+  must_change_password: boolean;
+  capabilities: string[];
 }
 
-export function getAccessToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("app_access_token");
-}
-
-export function setTokens(access: string, refresh?: string) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("app_access_token", access);
-  if (refresh) localStorage.setItem("app_refresh_token", refresh);
-}
-
-export function clearTokens() {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem("app_access_token");
-  localStorage.removeItem("app_refresh_token");
-}
-
-export function formatUSD(amount: number | string | null | undefined): string {
-  const num = Number(amount ?? 0);
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number.isFinite(num) ? num : 0);
-}
-
-export function formatKHR(amountUsd: number | string | null | undefined, rate = 4050): string {
-  const num = Number(amountUsd ?? 0) * rate;
-  const rounded = Math.round(num / 100) * 100;
-  return `៛${new Intl.NumberFormat("en-US").format(Number.isFinite(rounded) ? rounded : 0)}`;
-}
-
-export function formatKHRDirect(amountKhr: number | string | null | undefined): string {
-  const num = Math.round(Number(amountKhr ?? 0));
-  return `៛${new Intl.NumberFormat("en-US").format(Number.isFinite(num) ? num : 0)}`;
+export interface Session {
+  access_token: string;
+  user: User;
 }
 
 export class ApiError extends Error {
-  status: number;
-  code: string;
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
+  constructor(
+    public code: string,
+    public message_en: string,
+    public message_km: string,
+    public status = 0,
+    public details: Record<string, string> | null = null
+  ) {
+    super(message_en);
   }
 }
 
-async function tryRefresh(): Promise<string | null> {
-  const refresh = typeof window !== "undefined" ? localStorage.getItem("app_refresh_token") : null;
-  if (!refresh) return null;
-  try {
-    const res = await fetch(`${API_BASE}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refresh }),
-    });
-    if (!res.ok) return null;
-    const json = await res.json();
-    const newAccess = json?.data?.access_token;
-    const newRefresh = json?.data?.refresh_token;
-    if (newAccess) {
-      setTokens(newAccess, newRefresh);
-      return newAccess;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+let token = "";
+let refreshing: Promise<Session> | null = null;
+let onSession: (session: Session | null) => void = () => {};
+
+export const setSessionListener = (listener: typeof onSession) => {
+  onSession = listener;
+};
+
+export function startSession(session: Session | null) {
+  token = session?.access_token ?? "";
+  onSession(session);
 }
 
-export async function apiFetch<T = unknown>(
-  path: string,
-  options: RequestInit = {},
-  retry = true
-): Promise<T> {
-  const token = getAccessToken();
-  const branchId = typeof window !== "undefined" ? localStorage.getItem("app.branch") || "" : "";
-  const headers = new Headers(options.headers || {});
-  if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
-    headers.set("Content-Type", "application/json");
-  }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  if (branchId && !headers.has("X-Branch-Id")) {
-    headers.set("X-Branch-Id", branchId);
-  }
-
-  let res: Response;
+async function request(path: string, method: string, body?: unknown): Promise<Response> {
   try {
-    res = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers,
+    return await fetch(`/api${path}`, {
+      method,
+      headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
     });
   } catch {
-    throw new ApiError(
-      0,
-      "ERR_NETWORK",
-      `Cannot connect to backend API (${API_BASE}). Ensure the FastAPI backend is running on port 8000.`
-    );
+    throw new ApiError("offline", "No connection to the server.", "គ្មានការតភ្ជាប់ទៅម៉ាស៊ីនបម្រើទេ។");
   }
+}
 
-  if (res.status === 401 && retry && !path.startsWith("/auth/login")) {
-    const refreshed = await tryRefresh();
-    if (refreshed) {
-      return apiFetch<T>(path, options, false);
+async function failure(res: Response): Promise<ApiError> {
+  const b = await res.json().catch(() => null);
+  if (b?.code) return new ApiError(b.code, b.message_en, b.message_km, res.status, b.details);
+  return new ApiError("internal_error", "Something went wrong on the server.", "មានបញ្ហានៅលើម៉ាស៊ីនបម្រើ។", res.status);
+}
+
+/** One refresh at a time, also between browser tabs: each refresh token works only once (FR-AUTH-04). */
+export function refreshSession(): Promise<Session> {
+  const run = async () => {
+    const res = await request("/auth/refresh", "POST");
+    if (!res.ok) throw await failure(res);
+    const session: Session = await res.json();
+    startSession(session);
+    return session;
+  };
+  refreshing ??= (navigator.locks ? navigator.locks.request("shf-refresh", run) : run()).finally(() => {
+    refreshing = null;
+  }) as Promise<Session>;
+  return refreshing;
+}
+
+async function send(path: string, method: string, body?: unknown): Promise<Response> {
+  let res = await request(path, method, body);
+  if (res.status === 401) {
+    const error = await failure(res);
+    if (error.code !== "unauthenticated") throw error;
+    try {
+      await refreshSession();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) startSession(null);
+      throw e;
     }
-    clearTokens();
-    if (typeof window !== "undefined" && window.location.pathname !== "/login") {
-      window.location.href = "/login";
-    }
+    res = await request(path, method, body);
   }
-
-  const text = await res.text();
-  let json: Record<string, unknown> = {};
-  try {
-    json = text ? JSON.parse(text) : {};
-  } catch {
-    throw new ApiError(res.status, "ERR_PARSE", text || "Unexpected server response");
-  }
-
-  if (!res.ok) {
-    const errObj = (json?.error as Record<string, string>) || {};
-    throw new ApiError(
-      res.status,
-      errObj.code || "ERR_API",
-      errObj.message || `Request failed (${res.status})`
-    );
-  }
-
-  return (json.data !== undefined ? json.data : json) as T;
+  if (!res.ok) throw await failure(res);
+  return res;
 }
 
-export async function downloadFile(path: string, filename: string) {
-  const token = getAccessToken();
-  const branchId = typeof window !== "undefined" ? localStorage.getItem("app.branch") || "" : "";
-  const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  if (branchId) headers["X-Branch-Id"] = branchId;
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers,
-  });
-  if (!res.ok) throw new Error(`Download failed (${res.status})`);
-  const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+export async function api<T = unknown>(path: string, method: "GET" | "POST" | "PATCH" | "DELETE" = "GET", body?: unknown): Promise<T> {
+  const res = await send(path, method, body);
+  return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
-export interface PageMeta {
-  page: number;
-  page_size: number;
-  total: number;
+export async function login(username: string, password: string): Promise<Session> {
+  const res = await request("/auth/login", "POST", { username, password });
+  if (!res.ok) throw await failure(res);
+  const session: Session = await res.json();
+  startSession(session);
+  return session;
 }
 
-/** For server-paginated list endpoints that return { data, meta } (see backend services/common.paginate). */
-export async function apiFetchPage<T = unknown>(path: string): Promise<{ data: T[]; meta: PageMeta }> {
-  const token = getAccessToken();
-  const headers: Record<string, string> = {};
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const branchId = typeof window !== "undefined" ? localStorage.getItem("app.branch") || "" : "";
-  if (branchId) headers["X-Branch-Id"] = branchId;
-  let res = await fetch(`${API_BASE}${path}`, { headers });
-  if (res.status === 401 && (await tryRefresh())) {
-    headers.Authorization = `Bearer ${getAccessToken()}`;
-    res = await fetch(`${API_BASE}${path}`, { headers });
-  }
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new ApiError(res.status, json?.error?.code || "ERR_API", json?.error?.message || `Request failed (${res.status})`);
-  }
-  return { data: (json.data ?? []) as T[], meta: (json.meta ?? { page: 1, page_size: 25, total: (json.data ?? []).length }) as PageMeta };
+export async function download(path: string) {
+  const res = await send(path, "GET");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await res.blob());
+  link.download = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "export.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

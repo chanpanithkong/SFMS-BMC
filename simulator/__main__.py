@@ -12,6 +12,7 @@ import asyncio
 import json
 import os
 import random
+import socket
 import ssl
 import sys
 import time
@@ -83,7 +84,7 @@ async def run_node(uid: str, password: str, host: str, port: int) -> None:
             node.tick(now - last)
             last = now
             if "offline" in node.faults and connected.is_set():
-                client_box["client"]._client.socket().close()  # cut the line without a goodbye, so the broker sends the LWT
+                client_box["client"]._client.socket().shutdown(socket.SHUT_RDWR)  # cut the line without a goodbye, so the broker sends the LWT
                 connected.clear()
 
     async def connection() -> None:

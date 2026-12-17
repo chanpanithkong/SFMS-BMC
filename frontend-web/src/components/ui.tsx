@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from "react-dom";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, ChevronDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 
 export function cn(...inputs: ClassValue[]) {
@@ -159,7 +159,7 @@ export function Tooltip({
             role="tooltip"
             style={{ top: coords.top, left: coords.left }}
             className={cn(
-              "pointer-events-none fixed z-[100] max-w-xs rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-white shadow-lg transition-opacity duration-100 dark:border-border dark:bg-popover dark:text-popover-foreground khmer-safe",
+              "pointer-events-none fixed z-[100] max-w-xs rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-white shadow-lg transition-opacity duration-100 dark:border-border dark:bg-popover dark:text-popover-foreground",
               coords.visible ? "opacity-100" : "opacity-0",
               className
             )}
@@ -236,13 +236,13 @@ export function StatCard({
       className="relative h-full overflow-hidden bg-gradient-to-b from-card to-muted/30 p-4"
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="text-[13px] font-medium text-muted-foreground khmer-safe">{tr(label)}</p>
+        <p className="text-[13px] font-medium text-muted-foreground">{tr(label)}</p>
         <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", ringMap[accent] ?? ringMap.emerald)}>
           {icon}
         </span>
       </div>
       <div className="mt-2 text-[1.65rem] font-semibold tracking-tight text-foreground tabular-nums">{value}</div>
-      {subvalue && <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums khmer-safe">{typeof subvalue === "string" ? tr(subvalue) : subvalue}</p>}
+      {subvalue && <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">{typeof subvalue === "string" ? tr(subvalue) : subvalue}</p>}
       {footer && <div className="mt-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">{footer}</div>}
     </Card>
   );
@@ -268,8 +268,8 @@ export function Section({
     <Card className={cn("overflow-hidden", className)}>
       <div className="flex flex-wrap items-start justify-between gap-2 px-5 pt-4 pb-3">
         <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-tight text-foreground khmer-safe">{tr(title)}</h2>
-          {description && <p className="mt-0.5 text-xs text-muted-foreground khmer-safe">{tr(description)}</p>}
+          <h2 className="text-[15px] font-semibold tracking-tight text-foreground">{tr(title)}</h2>
+          {description && <p className="mt-0.5 text-xs text-muted-foreground">{tr(description)}</p>}
         </div>
         {actions}
       </div>
@@ -302,7 +302,7 @@ export function Button({
   const sizes = {
     sm: "h-8 px-3 text-xs",
     md: "h-9 px-3.5 text-sm",
-    lg: "min-h-[48px] px-5 text-sm",
+    lg: "min-h-[44px] px-4 text-sm",
   };
   const tipContent = tooltip ?? title;
   const resolvedAriaLabel = props["aria-label"] ?? (typeof tipContent === "string" ? tipContent : undefined);
@@ -527,7 +527,7 @@ export function Select({
           <div
             ref={menuRef}
             role="listbox"
-            aria-label={ariaLabel || name || "Options"}
+            aria-label={ariaLabel || name || tr("Options")}
             style={{
               top: coords.top,
               left: coords.left,
@@ -548,14 +548,14 @@ export function Select({
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={tr("Search options...")}
-                    className="h-8 w-full rounded-lg border border-input bg-card pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none khmer-safe"
+                    className="h-8 w-full rounded-lg border border-input bg-card pl-8 pr-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none"
                   />
                 </div>
               </div>
             )}
             <div className="max-h-64 overflow-y-auto p-1.5 space-y-0.5">
               {filteredOptions.length === 0 ? (
-                <div className="px-3 py-4 text-center text-xs text-muted-foreground khmer-safe">{tr("No matching options")}</div>
+                <div className="px-3 py-4 text-center text-xs text-muted-foreground">{tr("No matching options")}</div>
               ) : (
                 filteredOptions.map((opt, idx) => {
                   const selected = opt.value === currentValue;
@@ -581,7 +581,7 @@ export function Select({
                             : "text-foreground hover:bg-muted/65"
                         )}
                       >
-                        <span className="min-w-0 flex-1 truncate khmer-safe">{tr(opt.label)}</span>
+                        <span className="min-w-0 flex-1 truncate">{tr(opt.label)}</span>
                         {selected && <Check className="size-3.5 shrink-0 text-primary" />}
                       </button>
                     </React.Fragment>
@@ -631,7 +631,7 @@ export function Select({
         )}
         {...(rest as React.ButtonHTMLAttributes<HTMLButtonElement>)}
       >
-        <span className="min-w-0 flex-1 truncate khmer-safe">{displayLabel}</span>
+        <span className="min-w-0 flex-1 truncate">{displayLabel}</span>
         <ChevronDown
           className={cn(
             "shrink-0 text-muted-foreground transition-transform duration-150",
@@ -679,7 +679,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex h-5 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium whitespace-nowrap khmer-safe",
+        "inline-flex min-h-5 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
         tones[tone],
         className
       )}
@@ -688,15 +688,6 @@ export function Badge({
       {label}
     </span>
   );
-}
-
-export function statusTone(status: string): "slate" | "blue" | "emerald" | "amber" | "rose" | "indigo" {
-  const s = status.toUpperCase();
-  if (["PAID", "DELIVERED", "APPROVED", "COMPLETED", "RECEIVED", "READY_FOR_PICKUP", "PASS", "POSTED"].includes(s)) return "emerald";
-  if (["IN_PROGRESS", "CONFIRMED", "CHECKED_IN", "SENT", "CONVERTED"].includes(s)) return "blue";
-  if (["WAITING_FOR_PARTS", "PENDING_APPROVAL", "PARTIAL", "PARTIAL_RECEIVED", "ON_HOLD", "QUALITY_INSPECTION", "ATTENTION", "PENDING_SUPERVISOR_APPROVAL"].includes(s)) return "amber";
-  if (["CANCELLED", "REJECTED", "OVERDUE", "UNPAID", "NO_SHOW", "FAIL"].includes(s)) return "rose";
-  return "slate";
 }
 
 export function Modal({
@@ -713,32 +704,49 @@ export function Modal({
   maxWidth?: string;
 }) {
   const { tr } = useAuth();
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const items = () =>
+      Array.from(boxRef.current?.querySelectorAll<HTMLElement>("button, input, textarea, a[href]") ?? []).filter((el) => !el.hasAttribute("disabled"));
+    (items()[1] ?? items()[0])?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") closeRef.current();
+      if (e.key !== "Tab" || !boxRef.current?.contains(document.activeElement)) return;
+      const all = items();
+      const edge = e.shiftKey ? all[0] : all[all.length - 1];
+      if (document.activeElement === edge) {
+        e.preventDefault();
+        (e.shiftKey ? all[all.length - 1] : all[0])?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      before?.focus();
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className={cn("w-full rounded-xl border border-border bg-card text-card-foreground shadow-xl max-h-[90vh] flex flex-col overflow-hidden", maxWidth)}>
-        <div className="flex items-center justify-between border-b border-border bg-muted/50 px-6 py-4">
-          <h3 className="text-lg font-semibold khmer-safe">{tr(title)}</h3>
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-label={tr(title)} className={cn("w-full rounded-xl border border-border bg-card text-card-foreground shadow-xl max-h-[90vh] flex flex-col overflow-hidden", maxWidth)}>
+        <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 sm:px-6">
+          <h3 className="text-lg font-semibold">{tr(title)}</h3>
           <Tooltip content={tr("Close (Esc)")} side="left">
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={tr("Close (Esc)")}
               className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
             >
               <X className="size-4" />
             </button>
           </Tooltip>
         </div>
-        <div className="overflow-y-auto p-6">{children}</div>
+        <div className="overflow-y-auto p-4 sm:p-6">{children}</div>
       </div>
     </div>
   );
@@ -765,151 +773,12 @@ export function PageHeader({
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground khmer-safe">{tr(title)}</h1>
-          {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted-foreground khmer-safe">{tr(subtitle)}</p>}
+          <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">{tr(title)}</h1>
+          {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{tr(subtitle)}</p>}
         </div>
       </div>
       {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
     </div>
-  );
-}
-
-function _readSortVal(item: unknown, path: string): unknown {
-  if (item == null) return null;
-  if (Array.isArray(item)) {
-    const idx = Number(path);
-    return Number.isInteger(idx) ? item[idx] : null;
-  }
-  if (typeof item === "object") {
-    let cur: unknown = item;
-    for (const part of path.split(".")) {
-      if (cur == null || typeof cur !== "object") return null;
-      cur = (cur as Record<string, unknown>)[part];
-    }
-    return cur;
-  }
-  return item;
-}
-
-function _compareSortVals(a: unknown, b: unknown): number {
-  const aEmpty = a === null || a === undefined || a === "";
-  const bEmpty = b === null || b === undefined || b === "";
-  if (aEmpty && bEmpty) return 0;
-  if (aEmpty) return 1;
-  if (bEmpty) return -1;
-  if (typeof a === "number" && typeof b === "number") return a - b;
-  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
-  const aNum = typeof a === "string" && /^-?\d+(\.\d+)?$/.test(a.trim()) ? Number(a) : NaN;
-  const bNum = typeof b === "string" && /^-?\d+(\.\d+)?$/.test(b.trim()) ? Number(b) : NaN;
-  if (!Number.isNaN(aNum) && !Number.isNaN(bNum)) return aNum - bNum;
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" });
-}
-
-export interface SortPaginationHandle {
-  sortKey: string | null;
-  sortDir: "asc" | "desc";
-  toggleSort: (key: string) => void;
-}
-
-export function usePagination<T>(items: T[], defaultPageSize = 10) {
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(defaultPageSize);
-  const [sortKey, setSortKey] = useState<string | null>(null);
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
-
-  const toggleSort = useCallback(
-    (key: string) => {
-      setPage(1);
-      if (sortKey === key) {
-        if (sortDir === "asc") {
-          setSortDir("desc");
-        } else {
-          setSortKey(null);
-          setSortDir("asc");
-        }
-      } else {
-        setSortKey(key);
-        setSortDir("asc");
-      }
-    },
-    [sortKey, sortDir]
-  );
-
-  const sortedItems = useMemo(() => {
-    if (!sortKey) return items;
-    const copy = [...items];
-    copy.sort((a, b) => {
-      const av = _readSortVal(a, sortKey);
-      const bv = _readSortVal(b, sortKey);
-      const aEmpty = av === null || av === undefined || av === "";
-      const bEmpty = bv === null || bv === undefined || bv === "";
-      if (aEmpty && bEmpty) return 0;
-      if (aEmpty) return 1;
-      if (bEmpty) return -1;
-      const cmp = _compareSortVals(av, bv);
-      return sortDir === "asc" ? cmp : -cmp;
-    });
-    return copy;
-  }, [items, sortKey, sortDir]);
-
-  const totalItems = sortedItems.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
-
-  useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
-
-  const pagedItems = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return sortedItems.slice(start, start + pageSize);
-  }, [sortedItems, page, pageSize]);
-
-  return { page, setPage, pageSize, setPageSize, totalPages, totalItems, pagedItems, sortKey, sortDir, toggleSort };
-}
-
-export function Th({
-  sortKey,
-  pager,
-  align = "left",
-  className,
-  children,
-}: {
-  sortKey?: string;
-  pager?: SortPaginationHandle;
-  align?: "left" | "right" | "center";
-  className?: string;
-  children: React.ReactNode;
-}) {
-  const { tr } = useAuth();
-  const alignCls = align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left";
-  const label = typeof children === "string" ? tr(children) : children;
-  if (!sortKey || !pager) {
-    return <th className={cn("py-3 px-2 khmer-safe", alignCls, className)}>{label}</th>;
-  }
-  const active = pager.sortKey === sortKey;
-  const Icon = active ? (pager.sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
-  const tipText = !active
-    ? tr("Click to sort ascending")
-    : pager.sortDir === "asc"
-    ? tr("Sorted ascending — click for descending")
-    : tr("Sorted descending — click to clear sort");
-  return (
-    <th className={cn("py-3 px-2 select-none khmer-safe", alignCls, className)}>
-      <Tooltip content={tipText} side="top">
-        <button
-          type="button"
-          onClick={() => pager.toggleSort(sortKey)}
-          className={cn(
-            "inline-flex cursor-pointer items-center gap-1 uppercase transition-colors hover:text-foreground",
-            align === "right" && "flex-row-reverse",
-            active && "text-primary font-bold"
-          )}
-        >
-          <span>{label}</span>
-          <Icon className={cn("size-3 shrink-0", active ? "opacity-100" : "opacity-45")} />
-        </button>
-      </Tooltip>
-    </th>
   );
 }
 
@@ -934,13 +803,13 @@ export function PaginationBar({
 
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
-      <span className="tabular-nums khmer-safe">
+      <span className="tabular-nums">
         <b className="font-semibold text-foreground">{start}–{end}</b> {tr("of")}{" "}
         <b className="font-semibold text-foreground">{totalItems}</b> {tr("records")}
       </span>
       <div className="flex items-center gap-2">
         {onPageSizeChange && (
-          <div className="flex items-center gap-1.5 khmer-safe">
+          <div className="flex items-center gap-1.5">
             <span>{tr("Rows")}:</span>
             <Tooltip content={tr("Rows per page")} side="top">
               <div className="w-[68px]">
@@ -964,7 +833,7 @@ export function PaginationBar({
             </Tooltip>
           </div>
         )}
-        <span className="tabular-nums khmer-safe">
+        <span className="tabular-nums">
           {tr("Page")} {page} {tr("of")} {totalPages}
         </span>
         <div className="flex items-center gap-1">
@@ -973,7 +842,7 @@ export function PaginationBar({
               type="button"
               disabled={page <= 1}
               onClick={() => onPageChange(page - 1)}
-              aria-label="Previous page"
+              aria-label={tr("Previous page")}
               className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
             >
               <ChevronLeft className="size-3.5" />
@@ -984,7 +853,7 @@ export function PaginationBar({
               type="button"
               disabled={page >= totalPages}
               onClick={() => onPageChange(page + 1)}
-              aria-label="Next page"
+              aria-label={tr("Next page")}
               className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
             >
               <ChevronRight className="size-3.5" />
