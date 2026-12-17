@@ -132,4 +132,6 @@ firmware/hydro-node/
 | Rules, the same tests as for the simulator, plus storage, signals and messages | `pip install pytest`, then `make -C firmware/hydro-node/host test` (or `coverage`) |
 | Whole firmware in the ESP32 emulator (no Wi-Fi, sensors or output pins) against a running development server | Build with `idf.py -B build-bench -DSDKCONFIG=build-bench/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.bench" build`, make a full 4 MB image with `esptool merge_bin --fill-flash-size 4MB`, then run `host/qemu_test.py` |
 
+The emulator test takes about 15 minutes. Keep the computer awake: standby freezes the emulator, and the node then restarts with the reason `watchdog`.
+
 The test build (`SFMS_BENCH`) takes its inputs from the console. Never write it to a node with a real tank.

@@ -69,7 +69,7 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
 | FR-HYDRO-01 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
-| FR-HYDRO-02 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | 20 power cuts in the emulator: circulation ran again after 10 s at most |
+| FR-HYDRO-02 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | 20 power cuts in the emulator: circulation ran again after 11 s at most. After a watchdog restart with the network up: 26 s at most in 6 tries |
 | FR-HYDRO-03 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
 | FR-HYDRO-04 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `docs/HYDRO_NODE.md` | `test_firmware` | An open contact reads as low water. The wiring itself is open |
 | FR-HYDRO-05 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
@@ -237,7 +237,7 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 | NFR-REL-09 | Should | Deferred |  |  | Should: off-site monitor |
 | NFR-REL-10 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic part only |
 | NFR-REL-11 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic node only |
-| NFR-REL-12 | Must | Bench tested | `firmware/hydro-node/main/app_main.cpp`, `firmware/hydro-node/sdkconfig.defaults` | `qemu_test` | Hydroponic node only. The chip restarts 6.7 s after the stop. The emulator has no output pins, so the OFF level during the reset must be measured on a real board |
+| NFR-REL-12 | Must | Bench tested | `firmware/hydro-node/main/app_main.cpp`, `firmware/hydro-node/sdkconfig.defaults` | `qemu_test` | Hydroponic node only. The chip restarts 5 to 7 s after the stop, 6 of 6 times with the network up. The emulator has no output pins, so the OFF level during the reset must be measured on a real board |
 
 ## NFR-SEC
 

@@ -33,7 +33,7 @@ const char* const NO_EFFECT_REASON[LOOP_COUNT] = {"ph_dosing_no_effect", "ec_dos
 Loop loop_of(Dose channel) { return channel <= PH_DOWN ? PH : EC; }
 Part part_of(Dose channel) { return static_cast<Part>(P_PH_UP + static_cast<int>(channel)); }
 double rounded(double value, double scale) { return std::round(value * scale) / scale; }
-int seconds(int32_t ms) { return (ms + 500) / 1000; }
+int seconds(int32_t ms) { return (ms + 999) / 1000; }  // rounded up: 0 only when the time is over
 int32_t sub(int32_t value, uint32_t dt) { return value > static_cast<int32_t>(dt) ? value - static_cast<int32_t>(dt) : 0; }
 
 void add_number(cJSON* object, const char* key, double value) {

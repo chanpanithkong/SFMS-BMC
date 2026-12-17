@@ -8,6 +8,7 @@ import random
 import uuid
 from collections import deque
 from datetime import datetime, timedelta, timezone
+from math import ceil
 from typing import Any, Deque, Dict, List, Optional, Tuple
 
 DEFAULTS: Dict[str, Any] = {
@@ -265,7 +266,7 @@ class HydroNode:
             self.lockout = self.cfg["lockout_min"] * 60.0
         self.out_count = {"ph": 0, "ec": 0}
         self._event("dose", {"channel": p["channel"], "duration_ms": round(p["done"]), "trigger": p["trigger"], "result": result,
-                             "ph": p["ph"], "ec": p["ec"], "lockout_sec": round(self.lockout)})
+                             "ph": p["ph"], "ec": p["ec"], "lockout_sec": ceil(self.lockout)})
 
     def _dosing(self, dt: float) -> None:
         if self.pulse:
@@ -358,14 +359,14 @@ class HydroNode:
         battery = "disconnected" if "battery_disconnected" in self.faults else "low" if self.battery_v < self.cfg["battery_low_v"] else "ok"
         return {
             "config_version": self.nvs["version"],
-            "maintenance_sec": round(self.maintenance),
-            "circulation": {"on": self.pump, "state": self.reason, "remaining_sec": round(remaining) if remaining else None},
+            "maintenance_sec": ceil(self.maintenance),
+            "circulation": {"on": self.pump, "state": self.reason, "remaining_sec": ceil(remaining) if remaining else None},
             "flow": self.flow,
             "flow_fault": self.flow_fault,
             "tank": "ok" if self.tank_ok else "low",
             "supply": {"mains": "mains_loss" not in self.faults, "battery": battery, "battery_v": None if battery == "disconnected" else round(self.battery_v, 1)},
             "dosing": {"ph": self._loop_state("ph"), "ec": self._loop_state("ec"), "active": self.pulse["channel"] if self.pulse else None,
-                       "lockout_sec": round(self.lockout), "used_ms": dict(self.nvs["used_ms"]), "limited": self.limited()},
+                       "lockout_sec": ceil(self.lockout), "used_ms": dict(self.nvs["used_ms"]), "limited": self.limited()},
         }
 
     def _report(self, dt: float) -> None:

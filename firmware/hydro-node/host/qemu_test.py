@@ -130,7 +130,7 @@ class Emulator:
 
 def check(name, good, detail=""):
     print(("PASS  " if good else "FAIL  ") + name + (f"  [{detail}]" if detail != "" else ""), flush=True)
-    results.append(good)
+    results.append(bool(good))
 
 
 def until(function, seconds=60, every=0.5):

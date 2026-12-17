@@ -19,6 +19,7 @@
 #include "freertos/task.h"
 #include "onewire_bus.h"
 #include "soc/gpio_reg.h"
+#include "soc/timer_group_reg.h"
 
 using namespace hydro;
 
@@ -268,6 +269,15 @@ extern "C" void IRAM_ATTR __wrap_esp_panic_handler(void* info) {
     esp_rom_printf("output pins enabled before %08x, after %08x\n", before, REG_READ(GPIO_ENABLE_REG));
 #endif
     __real_esp_panic_handler(info);
+}
+
+// ESP-IDF restarts only the processors, so a timer interrupt can stay pending. In the emulator the next start then
+// crashed before it had a handler for it, again and again. Every crash, watchdog and normal restart passes here.
+extern "C" void __real_esp_restart_noos();
+extern "C" void IRAM_ATTR __wrap_esp_restart_noos() {
+    REG_WRITE(TIMG_INT_ENA_TIMERS_REG(0), 0);
+    REG_WRITE(TIMG_INT_CLR_TIMERS_REG(0), TIMG_LACT_INT_CLR);
+    __real_esp_restart_noos();
 }
 
 void hal::start(const Channels& stored) {

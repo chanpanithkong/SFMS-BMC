@@ -256,6 +256,18 @@ def test_five_doses_without_effect_stop_dosing_until_enabled_again():
     assert len(doses(again)) >= 1
 
 
+def test_lockout_shows_zero_only_when_a_dose_is_accepted():
+    node = make()
+    run(node, 599)
+    for _ in range(8):
+        run(node, 0.2, 0.2)
+        free = node.state()["dosing"]["lockout_sec"] == 0
+        assert command(node, "ph_up", "dose", duration_sec=1) == ("ok" if free else "dosing_lockout")
+        if free:
+            return
+    raise AssertionError("the lockout did not end")
+
+
 def test_manual_dose_respects_lockout_and_one_output():
     node = past_lockout()
     assert command(node, "nutrient_a", "dose", duration_sec=2) == "ok"
