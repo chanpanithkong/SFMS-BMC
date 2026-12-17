@@ -5,7 +5,7 @@
 | Field | Value |
 | --- | --- |
 | Document ID | SHF-SRS-001 |
-| Version | 1.5 (Draft for review) |
+| Version | 1.6 (Draft for review) |
 | Date | 2026-12-17 |
 | Standard | ISO/IEC/IEEE 29148:2018, using the section layout of IEEE 830-1998 |
 | Status | Not yet approved. The open decisions in [Appendix A](#appendix-a--open-issues-and-decisions-needed) need an answer before baseline. |
@@ -20,6 +20,7 @@
 | 1.3 | 2026-12-17 | Decision OI-10: the system type is NFT. FR-HYDRO-07 (flow detection) raised to `Must`. Longest interval OFF time reduced from 120 to 30 minutes, and longest allowed interruption from 60 to 30 minutes. Dosing now requires detected flow (FR-HYDRO-19). |
 | 1.4 | 2026-12-17 | Decision OI-13: backup power for circulation is required. FR-HYDRO-25, IF-HW-08 and OI-15 added; IF-HW-03 now covers isolation of the backup supply. Decision OI-15: the backup runtime is 4 hours. |
 | 1.5 | 2026-12-17 | Decision OI-10: there will be two or more reservoirs. FR-HYDRO-26 added; A-02 now assigns one node to each hydroponic zone; IF-HW-08 allows a shared backup supply. |
+| 1.6 | 2026-12-17 | Owner decisions for building: one web app with an administration area instead of a separate `frontend-admin`, and delivery in phases, hydroponics first (section 1.2). Repository structure, container list, screens and API summary updated to match. OI-01 decided. No requirement was added, withdrawn or changed in meaning. |
 
 ### Contents
 
@@ -53,6 +54,14 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 - Alert rules, offline detection and Telegram notifications in English and Khmer.
 - Administration of users, devices, zones, alert rules, audit log and system health.
 - ESP32 firmware behaviour needed for safe operation without the Pi or Wi-Fi.
+
+**Delivery phases**
+
+| Phase | Content | State |
+| --- | --- | --- |
+| 1 | Sign-in, users, zones, devices, MQTT, live data, alerts, Telegram, hydroponics, administration, node simulator | Built; see `docs/TRACEABILITY.md` |
+| 2 | Poultry and house control, schedules | Not started |
+| 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Not started |
 
 **Out of scope for version 1**
 
@@ -146,8 +155,7 @@ flowchart TB
 
     subgraph PI["Raspberry Pi 4 or 5 - Docker Compose"]
         NG["nginx - HTTPS reverse proxy"]
-        FW["frontend-web - Next.js PWA"]
-        FA["frontend-admin - Next.js"]
+        FW["frontend-web - Next.js PWA with administration area"]
         BE["backend - FastAPI"]
         WK["worker - ARQ"]
         PG[("postgres 16")]
@@ -166,7 +174,6 @@ flowchart TB
     U -->|"Remote access"| TS
     TS --> NG
     NG --> FW
-    NG --> FA
     NG -->|"/api and /ws"| BE
     BE --> PG
     BE --> RD
@@ -189,9 +196,11 @@ flowchart TB
 | --- | --- |
 | `docs/` | This SRS and later design, wiring and operating documents |
 | `backend/` | FastAPI application, ARQ worker, Alembic migrations |
-| `frontend-web/` | Operator PWA |
-| `frontend-admin/` | Administration console |
-| `mosquitto/` | Broker configuration and ACLs |
+| `frontend-web/` | Web app (PWA) for operators, with the administration area under `/admin` |
+| `mosquitto/` | Broker configuration; the backend manages logins and ACLs through the dynamic security plugin |
+| `postgres/` | Database roles and backup script |
+| `simulator/` | Simulated nodes for tests and demonstrations |
+| `scripts/` | Installation script |
 | `firmware/` | ESP32 firmware for house, poultry and hydroponic nodes |
 | `nginx/` | Reverse proxy, TLS and security header configuration |
 
@@ -237,7 +246,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | Storage | USB SSD, 120 GB or larger, recommended for all persistent data |
 | Time zone | `TZ=Asia/Phnom_Penh` on the host and in every container |
 | Runtime | Docker Engine with Compose v2; all images available for `linux/arm64` |
-| Core containers | `postgres` (16), `redis` (7), `mosquitto` (2), `backend`, `worker`, `frontend-web`, `frontend-admin`, `nginx` |
+| Core containers | `postgres` (16), `redis` (7), `mosquitto` (2), `backend`, `worker`, `frontend-web`, `nginx` |
 | Optional profile | `monitoring`: `uptime-kuma`, `dozzle` |
 | Field network | 2.4 GHz Wi-Fi with RSSI of -70 dBm or better at each node |
 | Remote access | Tailscale on the host; no router port forwarding |
@@ -468,7 +477,7 @@ flowchart TD
 
 | ID | Priority | Requirement | Acceptance criteria | Ver. |
 | --- | --- | --- | --- | :---: |
-| FR-I18N-01 | Must | Both frontends shall support English (`en`) and Khmer (`km`) using `next-intl`, with locale-prefixed routes. | `/en/...` and `/km/...` render the same page in the right language, and `<html lang>` matches. | T |
+| FR-I18N-01 | Must | The web app shall support English (`en`) and Khmer (`km`) using `next-intl`, with locale-prefixed routes. | `/en/...` and `/km/...` render the same page in the right language, and `<html lang>` matches. | T |
 | FR-I18N-02 | Must | Users shall be able to switch language from every page without logging in again or losing the current page. | The switch completes in two taps or fewer and keeps the path and query. The options are labelled "English" and "ខ្មែរ". | T |
 | FR-I18N-03 | Must | The system shall store `preferred_lang` per user and apply it at login and in Telegram messages. | A user who selects Khmer sees Khmer after logging in on another device. | T |
 | FR-I18N-04 | Must | User-visible names of zones, devices and alert rules shall have `name_en` and `name_km`. If one is empty, the other shall be shown. | At least one name is required. Fallback works in both directions. | T |
@@ -516,13 +525,15 @@ Reference Khmer terms, subject to the review in FR-I18N-09:
 
 | ID | Priority | Requirement | Acceptance criteria | Ver. |
 | --- | --- | --- | --- | :---: |
-| IF-UI-01 | Must | Both frontends shall work at widths from 360 px to 1920 px without horizontal page scrolling. | Verified at 360, 768, 1280 and 1920 px in EN and KM. | T |
+| IF-UI-01 | Must | The web app shall work at widths from 360 px to 1920 px without horizontal page scrolling. | Verified at 360, 768, 1280 and 1920 px in EN and KM. | T |
 | IF-UI-02 | Must | `frontend-web` shall be installable as a PWA. When disconnected it shall show a clear offline banner and disable controls. | Installation succeeds on Android Chrome and iOS Safari. Within 5 s of connection loss, the banner appears and commands cannot be sent. | T |
-| IF-UI-03 | Must | Both frontends shall meet WCAG 2.2 AA, and device controls shall be at least 44 × 44 CSS px. | An automated scan shows no serious or critical issue, and a keyboard-only test completes login, toggle and schedule creation. | T |
+| IF-UI-03 | Must | The web app shall meet WCAG 2.2 AA, and device controls shall be at least 44 × 44 CSS px. | An automated scan shows no serious or critical issue, and a keyboard-only test completes login, toggle and schedule creation. | T |
 
-**`frontend-web` (operator PWA, path `/`)**
+The component columns name the type of control, using shadcn/ui names. The app implements them in its own `components/ui.tsx`.
 
-| Screen | Main content | shadcn/ui components |
+**Operator screens (path `/`)**
+
+| Screen | Main content | Component types |
 | --- | --- | --- |
 | Login | Credentials, language switch | `Card`, `Form`, `Input`, `Button`, `Select` |
 | Dashboard | Zone summaries, active alerts, system state | `Card`, `Badge`, `Alert`, `Tabs`, `Skeleton` |
@@ -533,9 +544,9 @@ Reference Khmer terms, subject to the review in FR-I18N-09:
 | Alerts | Active and past alerts, acknowledgement | `Table`, `Badge`, `Button`, `Sonner` |
 | Profile | Password, language, Telegram link | `Form`, `Select`, `Dialog` |
 
-**`frontend-admin` (administration console, path `/admin`)**
+**Administration area (path `/admin`, visible to `admin` only)**
 
-| Screen | Main content | shadcn/ui components |
+| Screen | Main content | Component types |
 | --- | --- | --- |
 | Overview | Node status, alert counts, health summary | `Card`, `Chart`, `Badge` |
 | Devices and MQTT | Registration, credentials, configuration, guided calibration, maintenance mode | `Table`, `Dialog`, `Form`, `Tabs`, `AlertDialog` |
@@ -598,13 +609,14 @@ Reference Khmer terms, subject to the review in FR-I18N-09:
 | Commands | `POST /api/devices/{id}/confirm`, `POST /api/devices/{id}/commands`, `POST /api/zones/{id}/all-off` | `user` |
 | Readings | `GET /api/devices/{id}/readings?from=&to=&interval=` | `viewer` |
 | Hydroponics | `GET /api/hydroponics/zones/{id}`, `GET /api/hydroponics/zones/{id}/events` | `viewer` |
-| Hydroponics | `POST /api/hydroponics/zones/{id}/circulation/run`, `/circulation/pause` | `user` |
+| Hydroponics | `POST /api/hydroponics/zones/{id}/circulation/run`, `/circulation/pause`, `/circulation/resume` | `user` |
 | Hydroponics | `PATCH /api/hydroponics/zones/{id}/settings`; `POST /api/hydroponics/zones/{id}/dose`, `/calibrate` | `admin` |
 | Schedules | `GET /api/schedules` | `viewer` |
 | Schedules | `POST /api/schedules`; `PATCH, DELETE /api/schedules/{id}` | `user` (`admin` for `high_power`) |
 | Alerts | `GET /api/alerts` | `viewer` |
 | Alerts | `POST /api/alerts/{id}/ack` | `user` |
-| Admin | `/api/admin/users`, `/devices`, `/zones`, `/alert-rules`, `/event-logs` | `admin` |
+| Admin | `/api/admin/users`, `/devices`, `/zones`, `/alert-rules`, `/event-logs` (and `/event-logs/export`) | `admin` |
+| Admin | `POST /api/admin/users/{id}/reset-password`, `/revoke-sessions`; `/api/admin/devices/{id}/rotate-credentials`; `/api/admin/alert-rules/{id}/test` | `admin` |
 | Admin | `POST /api/admin/devices/{id}/maintenance`, `POST /api/admin/devices/{id}/firmware` | `admin` |
 | Admin | `GET /api/admin/system/health` | `admin` |
 | Liveness | `GET /api/health`, returning status only, with no version or host data | Public |
@@ -703,7 +715,7 @@ Example command and ACK:
 | NFR-SEC-02 | Must | Mosquitto ACLs shall deny by default. A node may publish only its own `status`, `heartbeat`, `telemetry`, `state`, `event` and `ack` topics, and read only its own `cmd` and `config`. | Node A cannot publish or read any topic of node B and cannot publish to its own `cmd`. | T |
 | NFR-SEC-03 | Should | The broker shall support TLS on port 8883. When enabled, nodes shall verify the server certificate. | With TLS enabled, a node refuses a broker with an untrusted certificate. Plain port 1883 can be disabled by configuration. | T |
 | NFR-SEC-04 | Must | Passwords shall be hashed with Argon2id (at least 19 MiB memory, 2 iterations, 1 lane) or bcrypt (cost 12 or higher). | Database inspection confirms parameters. No plain-text password occurs in logs, backups or API responses. | I, T |
-| NFR-SEC-05 | Must | Postgres, Redis, FastAPI and both frontends shall be on an internal Docker network with no published ports. Only Nginx (80, 443) and Mosquitto (1883 or 8883) shall be published. | A port scan from a LAN host finds no other project port, apart from the monitoring exception in NFR-SEC-06. | T |
+| NFR-SEC-05 | Must | Postgres, Redis, FastAPI and the web app shall be on an internal Docker network with no published ports. Only Nginx (80, 443) and Mosquitto (1883 or 8883) shall be published. | A port scan from a LAN host finds no other project port, apart from the monitoring exception in NFR-SEC-06. | T |
 | NFR-SEC-06 | Must | Uptime Kuma and Dozzle shall be reachable only through the Tailscale interface, shall require login, and shall not be started by default. | Both are unreachable from the LAN address. Neither container runs without the `monitoring` profile. | T |
 | NFR-SEC-07 | Must | Only the worker shall have outbound Internet access from the application network, for Telegram. | The backend, Postgres and Redis containers cannot connect to an Internet address. | T |
 | NFR-SEC-08 | Must | All browser traffic shall use HTTPS with TLS 1.2 or higher, on both LAN and Tailscale. HTTP shall redirect to HTTPS. | TLS 1.1 is refused, and HTTP returns 301 or 308. Client devices show no certificate warning after documented setup. | T |
@@ -807,7 +819,7 @@ Each item has a working assumption, used in this version until the owner decides
 
 | ID | Question | Working assumption | Affects |
 | --- | --- | --- | --- |
-| OI-01 | Where will SHF be built? Version 1.0 said this repository held another application, but `backend/`, `frontend-web/` and `frontend-admin/` are empty and `nginx/` does not exist. | In this repository, using the structure in section 2.1 | Repository structure |
+| OI-01 | **Decided 2026-12-17:** where will SHF be built, and as how many web apps? | In this repository, as one web app with an administration area | Repository structure |
 | OI-02 | Young chicks may need about 32 °C to 35 °C in the first week, close to or above the 32 °C ambient fan threshold. Is the threshold right for every flock age? | Fan default 32 °C on the **ambient** sensor; heat lamp controlled by a separate **brooder** probe; thresholds adjustable | FR-POULTRY-04, -08, -09, -14 |
 | OI-03 | If the ambient sensor fails, should the fan run even on a cool night? | Fan ON, configurable, with a `critical` alert | FR-POULTRY-07 |
 | OI-04 | Withdrawn in version 1.1: it concerned soil sensor failure. | Not applicable | None |
