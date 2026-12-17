@@ -1,106 +1,203 @@
+# Smart Home and Farm (SHF-SRS-001). Prepare with: sh scripts/setup.sh   Start with: docker compose up -d --build
+name: shf
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-backend-env: &backend-env
+  TZ: Asia/Phnom_Penh
+  DATABASE_URL: postgresql+asyncpg://shf_app:${APP_DB_PASSWORD:?Run scripts/setup.sh first}@postgres:5432/shf
+  REDIS_URL: redis://redis:6379/0
+  JWT_SECRET: ${JWT_SECRET:?Run scripts/setup.sh first}
+  ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run scripts/setup.sh first}
+  ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Run scripts/setup.sh first}
+  MQTT_USERNAME: shf-backend
+  MQTT_PASSWORD: ${MQTT_PASSWORD:?Run scripts/setup.sh first}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+  TELEGRAM_BOT_NAME: ${TELEGRAM_BOT_NAME:-}
+  TELEGRAM_GROUP_CHAT_IDS: ${TELEGRAM_GROUP_CHAT_IDS:-[]}
+
 services:
   postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
+    <<: *service
+    image: postgres:16.10-alpine
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-shf_prod}
-      POSTGRES_USER: ${POSTGRES_USER:-shf_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_db_password}
       TZ: Asia/Phnom_Penh
-    ports:
-      - "5432:5432"
+      POSTGRES_DB: shf
+      POSTGRES_USER: shf_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/setup.sh first}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      RETENTION_DB_PASSWORD: ${RETENTION_DB_PASSWORD:?Run scripts/setup.sh first}
     volumes:
       - pg_data:/var/lib/postgresql/data
+      - ./postgres/init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks: [internal]
+    mem_limit: 768m
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-shf_app} -d ${POSTGRES_DB:-shf_prod}"]
-      interval: 10s
+      test: [CMD-SHELL, pg_isready -U shf_owner -d shf -h 127.0.0.1]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    <<: *service
+    image: redis:7.4-alpine
+    command: redis-server --save 900 1 --appendonly no --maxmemory 96mb --maxmemory-policy noeviction --loglevel warning
+    environment: { TZ: Asia/Phnom_Penh }
+    volumes: [redis_data:/data]
+    networks: [internal]
+    mem_limit: 160m
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mosquitto:
+    <<: *service
+    image: eclipse-mosquitto:2.0.22
+    command: sh /start.sh
+    environment:
+      TZ: Asia/Phnom_Penh
+      MQTT_USERNAME: shf-backend
+      MQTT_PASSWORD: ${MQTT_PASSWORD}
+    ports: ["1883:1883"]
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/start.sh:/start.sh:ro
+    networks: [internal, edge]
+    mem_limit: 96m
+    healthcheck:
+      test: [CMD-SHELL, 'mosquitto_sub -u "$$MQTT_USERNAME" -P "$$MQTT_PASSWORD" -t "$$SYS/broker/uptime" -C 1 -W 3 >/dev/null']
+      interval: 15s
       timeout: 5s
       retries: 5
 
-  minio:
-    image: bitnamilegacy/minio:latest
-    restart: unless-stopped
+  migrate:
+    <<: *service
+    restart: "no"
+    image: shf-backend:1
+    build: ./backend
+    command: alembic upgrade head
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-shf_minio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change_me_minio_secret}
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio_data:/bitnami/minio/data
+      TZ: Asia/Phnom_Penh
+      DATABASE_URL: postgresql+asyncpg://shf_owner:${POSTGRES_PASSWORD}@postgres:5432/shf
+    networks: [internal]
+    mem_limit: 256m
+    depends_on:
+      postgres: { condition: service_healthy }
 
   backend:
-    build: ./backend
-    restart: unless-stopped
-    command: gunicorn app.main:app -k uvicorn.workers.UvicornWorker -w 1 -b 0.0.0.0:8000
-    environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-shf_app}:${POSTGRES_PASSWORD:-change_me_db_password}@postgres:5432/${POSTGRES_DB:-shf_prod}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change_me_to_a_random_64_char_secret}
-      MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-shf_minio}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-change_me_minio_secret}
-      TZ: Asia/Phnom_Penh
-    ports:
-      - "8000:8000"
-    volumes:
-      - pg_backups:/backups
+    <<: *service
+    image: shf-backend:1
+    environment: *backend-env
+    volumes: [backups:/backups:ro]
+    networks: [internal]
+    mem_limit: 512m
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
 
-  pg_backup:
-    image: postgres:16-alpine
-    restart: unless-stopped
+  worker:
+    <<: *service
+    image: shf-backend:1
+    command: arq app.worker.WorkerSettings
     environment:
-      PGHOST: postgres
-      PGDATABASE: ${POSTGRES_DB:-shf_prod}
-      PGUSER: ${POSTGRES_USER:-shf_app}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-change_me_db_password}
-      TZ: Asia/Phnom_Penh
-    volumes:
-      - pg_backups:/backups
-    entrypoint:
-      - /bin/sh
-      - -c
-      - |
-        mkdir -p /backups
-        while true; do
-          TS=$$(date +%Y%m%d_%H%M%S)
-          pg_dump -Fc | gzip > "/backups/shf_prod_$$TS.dump.gz" || true
-          find /backups -name "shf_prod_*.dump.gz" -mtime +14 -delete || true
-          sleep 86400
-        done
+      <<: *backend-env
+      RETENTION_DATABASE_URL: postgresql+asyncpg://shf_retention:${RETENTION_DB_PASSWORD}@postgres:5432/shf
+    networks: [internal, egress]
+    mem_limit: 256m
     depends_on:
-      postgres:
-        condition: service_healthy
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: [CMD, python, -c, "import redis,sys; sys.exit(not redis.from_url('redis://redis:6379/0').exists('worker:heartbeat'))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
-  frontend:
-    build:
-      context: ./frontend
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
-    restart: unless-stopped
-    environment:
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
-      BACKEND_INTERNAL_URL: http://backend:8000
-      TZ: Asia/Phnom_Penh
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
+  frontend-web:
+    <<: *service
+    image: shf-frontend-web:1
+    build: ./frontend-web
+    environment: { TZ: Asia/Phnom_Penh }
+    networks: [internal]
+    mem_limit: 384m
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:3000/en/login"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   nginx:
-    image: nginx:1.25-alpine
-    restart: unless-stopped
-    ports:
-      - "8080:80"
+    <<: *service
+    image: nginx:1.28-alpine
+    environment: { TZ: Asia/Phnom_Penh }
+    ports: ["80:80", "443:443"]
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+    networks: [internal, edge]
+    mem_limit: 64m
+    depends_on: [backend, frontend-web]
+    healthcheck:
+      test: [CMD, wget, -q, --no-check-certificate, -O, /dev/null, "https://127.0.0.1/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  backup:
+    <<: *service
+    image: postgres:16.10-alpine
+    command: sh /backup.sh
+    environment:
+      TZ: Asia/Phnom_Penh
+      PGHOST: postgres
+      PGDATABASE: shf
+      PGUSER: shf_owner
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - backups:/backups
+      - ./postgres/backup.sh:/backup.sh:ro
+    networks: [internal]
+    mem_limit: 128m
     depends_on:
-      - frontend
-      - backend
+      migrate: { condition: service_completed_successfully }
+
+  # Simulated nodes for tests and demos: docker compose --profile simulator up -d
+  simulator:
+    <<: *service
+    profiles: [simulator]
+    image: shf-backend:1
+    command: python -u -m simulator run --host mosquitto
+    environment: { TZ: Asia/Phnom_Penh }
+    volumes: [./simulator:/app/simulator:ro]
+    networks: [internal]
+    mem_limit: 128m
+    depends_on:
+      mosquitto: { condition: service_healthy }
+
+networks:
+  internal:
+    internal: true # no way out to the Internet (NFR-SEC-07)
+  edge: {} # published ports only
+  egress: {} # worker to Telegram
 
 volumes:
   pg_data:
-  minio_data:
-  pg_backups:
+  redis_data:
+  mosquitto_data:
+  backups:

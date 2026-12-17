@@ -1,22 +1,22 @@
 {
-  "name": "shf-frontend",
+  "name": "shf-frontend-web",
   "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/check-i18n.mjs && next build",
     "start": "next start",
-    "lint": "next lint"
+    "check": "node scripts/check-i18n.mjs && tsc --noEmit"
   },
   "dependencies": {
     "clsx": "^2.1.1",
     "lucide-react": "^0.460.0",
-    "next": "^15.1.0",
+    "next": "^15.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "recharts": "^2.15.0",
     "tailwind-merge": "^2.5.5",
-    "zod": "^3.24.1"
+    "next-intl": "^4.17.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

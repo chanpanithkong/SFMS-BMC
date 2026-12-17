@@ -16,6 +16,11 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def include_object(obj, name, type_, reflected, compare_to):
+    """Weekly partitions are created by shf_maintain_partitions(), not by migrations."""
+    return not (type_ == "table" and name.startswith("sensor_readings_"))
+
+
 def get_url() -> str:
     return get_settings().DATABASE_URL
 
@@ -32,7 +37,7 @@ def run_migrations_offline() -> None:
 
 
 def do_run_migrations(connection: Connection) -> None:
-    context.configure(connection=connection, target_metadata=target_metadata)
+    context.configure(connection=connection, target_metadata=target_metadata, include_object=include_object)
     with context.begin_transaction():
         context.run_migrations()
 

@@ -1,0 +1,121 @@
+"""Shared helpers for the routers: paging, names and the JSON views of zones, devices and nodes."""
+import uuid
+from datetime import timedelta
+from typing import Any, Dict, Iterable, Optional
+
+from fastapi import Query
+from pydantic import BaseModel, Field, field_validator, model_validator
+from sqlalchemy import Select, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError
+from app.models import Device, Zone
+from app.services.clock import clock, iso
+from app.services.hydro import UNITS, load_settings
+from app.services.runtime import runtime
+
+
+class Page:
+    def __init__(self, page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=100)):
+        self.page, self.page_size = page, page_size
+
+    async def run(self, db: AsyncSession, stmt: Select) -> tuple[list, int]:
+        total = await db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery()))
+        rows = (await db.scalars(stmt.offset((self.page - 1) * self.page_size).limit(self.page_size))).all()
+        return list(rows), total or 0
+
+    def wrap(self, items: list, total: int) -> Dict[str, Any]:
+        return {"items": items, "total": total, "page": self.page, "page_size": self.page_size}
+
+
+class Names(BaseModel):
+    name_en: Optional[str] = Field(None, max_length=80)
+    name_km: Optional[str] = Field(None, max_length=80)
+
+    @field_validator("name_en", "name_km")
+    @classmethod
+    def _strip(cls, value: Optional[str]) -> Optional[str]:
+        return (value or "").strip() or None
+
+
+class RequiredNames(Names):
+    @model_validator(mode="after")
+    def _one(self):
+        if not self.name_en and not self.name_km:
+            raise ValueError("Give a name in English or Khmer")
+        return self
+
+
+def names(row: Any) -> Dict[str, Optional[str]]:
+    """If one language is empty the other is shown (FR-I18N-04)."""
+    return {"name_en": row.name_en or row.name_km, "name_km": row.name_km or row.name_en}
+
+
+async def get_zone(db: AsyncSession, zone_id: uuid.UUID, kind: Optional[str] = None) -> Zone:
+    zone = await db.get(Zone, zone_id)
+    if zone is None or zone.removed_at or (kind and zone.type != kind):
+        raise AppError("not_found")
+    return zone
+
+
+async def get_node(db: AsyncSession, device_id: uuid.UUID) -> Device:
+    node = await db.get(Device, device_id)
+    if node is None or node.removed_at or node.parent_id:
+        raise AppError("not_found")
+    return node
+
+
+def zone_out(zone: Zone) -> Dict[str, Any]:
+    return {"id": str(zone.id), **names(zone), "type": zone.type}
+
+
+def device_out(device: Device) -> Dict[str, Any]:
+    return {
+        "id": str(device.id),
+        "parent_id": str(device.parent_id) if device.parent_id else None,
+        "device_uid": device.device_uid,
+        "zone_id": str(device.zone_id),
+        **names(device),
+        "type": device.type,
+        "channel": device.channel,
+        "unit": device.unit,
+        "safety_class": device.safety_class,
+        "max_runtime_sec": device.max_runtime_sec,
+        "is_enabled": device.is_enabled,
+        "config_version": device.config_version,
+        "calibrated_at": iso(device.calibrated_at),
+    }
+
+
+def live_out(device_id: uuid.UUID) -> Dict[str, Any]:
+    """Live values of a node, from memory (NFR-PERF-03)."""
+    node = runtime.by_id(device_id)
+    if node is None:
+        return {"online": False, "last_seen_at": None, "readings": {}, "state": {}, "heartbeat": {}, "applied_version": None}
+    return {
+        "online": node.online,
+        "last_seen_at": iso(node.last_seen),
+        "readings": {m: {**r, "unit": UNITS.get(m, "")} for m, r in node.readings.items()},
+        "state": node.state,
+        "heartbeat": node.heartbeat,
+        "applied_version": node.state.get("config_version"),
+    }
+
+
+def hydro_out(zone: Zone, node: Optional[Device], probes: Iterable[Device]) -> Dict[str, Any]:
+    settings = load_settings(zone.settings)
+    live = live_out(node.id) if node else live_out(uuid.UUID(int=0))
+    level = live["readings"].get("level", {}).get("value")
+    due = clock.now() - timedelta(days=settings.calibration_reminder_days)
+    calibration = {
+        p.type: {"calibrated_at": iso(p.calibrated_at), "due": p.calibrated_at is None or p.calibrated_at <= due}
+        for p in probes if p.type in ("ph", "ec")
+    }
+    return {
+        **zone_out(zone),
+        "node": {**device_out(node), **live} if node else None,
+        "settings": settings.model_dump(),
+        "level_litres": round(level * settings.tank_capacity_l / 100, 1) if level is not None else None,
+        "calibration": calibration,
+        "settings_applied": bool(node) and live["applied_version"] == node.config_version,
+    }

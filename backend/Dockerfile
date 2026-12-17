@@ -1,23 +1,13 @@
-FROM python:3.11-slim
-
+FROM python:3.12-slim-bookworm
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libpq-dev \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
-    libgdk-pixbuf-2.0-0 \
-    libffi-dev \
-    fonts-noto-core \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir weasyprint || true
-
-COPY . .
-
+RUN pip install --no-cache-dir --no-compile -r requirements.txt
+COPY alembic.ini ./
+COPY alembic ./alembic
+COPY app ./app
+RUN useradd --system --uid 10001 shf
+USER shf
 EXPOSE 8000
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# One process only: it is the single consumer of MQTT telemetry (C-05)
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-access-log"]
