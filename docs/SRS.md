@@ -61,7 +61,7 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 | --- | --- | --- |
 | 1 | Sign-in, users, zones, devices, MQTT, live data, alerts, Telegram, hydroponics, administration, node simulator | Built; see `docs/TRACEABILITY.md` |
 | 2 | Poultry and house control, schedules | Not started |
-| 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Not started |
+| 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Firmware of the hydroponic node built, see `docs/HYDRO_NODE.md`; the rest not started |
 
 **Out of scope for version 1**
 
@@ -258,7 +258,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 
 | ID | Constraint |
 | --- | --- |
-| C-01 | Frontends use Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, Lucide Icons, Recharts and `next-intl`. |
+| C-01 | The web app uses Next.js App Router, TypeScript, Tailwind CSS, its own component set (`components/ui.tsx`), Lucide Icons, Recharts and `next-intl`. |
 | C-02 | The backend uses FastAPI; background work uses ARQ; schema changes use Alembic. |
 | C-03 | Nodes are ESP32-based and use MQTT over local Wi-Fi. |
 | C-04 | Core functions shall not depend on a cloud service. |

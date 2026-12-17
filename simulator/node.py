@@ -240,7 +240,7 @@ class HydroNode:
             return "tank_low"
         if not self.pump or not self.flow:
             return "dosing_blocked"
-        if loop and self.readings.get(loop, {}).get("quality") != "good":
+        if loop and (f"{loop}_sensor" in self.faults or self.readings.get(loop, {}).get("quality") != "good"):
             return "sensor_fault"
         return None
 
@@ -461,6 +461,10 @@ class HydroNode:
         ideal = {"ph7": 1500.0, "ph4": 2030.0, "dry": 2.0, "standard": 820.0}
         raw = round((ideal[points[0]] if "same_buffer" in self.faults else ideal[point]) + self.random.uniform(-3, 3), 1)
         store = self.nvs["calibration"].setdefault(probe, {})
+        # The probe is in a test liquid now; its value must not start a dose
+        if self.pulse:
+            return "dosing_lockout", {}
+        self.ab_wait, self.lockout, self.out_count[probe] = None, self.cfg["lockout_min"] * 60.0, 0
         if point == points[0]:
             store["pending"] = raw
             return None, {"point": point, "raw_mv": raw, "complete": False}

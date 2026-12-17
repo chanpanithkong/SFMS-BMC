@@ -1,0 +1,7 @@
+# 4 MB flash. Two application places, so that signed updates (FR-ADMIN-13) can be added without wiping a node.
+nvs,      data, nvs,     0x9000,   0x10000
+otadata,  data, ota,     0x19000,  0x2000
+phy_init, data, phy,     0x1b000,  0x1000
+events,   data, nvs,     0x1c000,  0x24000
+ota_0,    app,  ota_0,   0x40000,  0x1d0000
+ota_1,    app,  ota_1,   0x210000, 0x1d0000

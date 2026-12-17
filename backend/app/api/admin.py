@@ -251,6 +251,8 @@ def check_channels(parts: List[Device]) -> None:
     seen: Dict[str, str] = {}
     errors: Dict[str, str] = {}
     for part in parts:
+        if part.type in ("float", "circulation") and not (part.is_enabled and part.channel):
+            errors[str(part.id)] = f"{part.type} cannot be disabled: the pump needs dry-run protection"  # FR-HYDRO-03
         if not part.is_enabled or not part.channel:
             continue
         kind, number = re.match(r"([a-z]+)(\d+)", part.channel).groups()
@@ -258,7 +260,8 @@ def check_channels(parts: List[Device]) -> None:
             errors[str(part.id)] = f"{part.channel} is already used by {seen[part.channel]}"
         output = part.safety_class != "standard"
         if kind == "gpio":
-            allowed = ADC1_PINS if part.type in ANALOG else OUTPUT_PINS if output else INPUT_PINS
+            # The DS18B20 data line is also driven by the node, so it needs an output pin
+            allowed = ADC1_PINS if part.type in ANALOG else OUTPUT_PINS if output or part.type == "solution_temp" else INPUT_PINS
             if int(number) not in allowed:
                 errors[str(part.id)] = f"{part.channel} cannot be used for {part.type}"
         elif (kind == "adc") != (part.type in ANALOG) or (kind == "exp" and not output) or int(number) > 15:

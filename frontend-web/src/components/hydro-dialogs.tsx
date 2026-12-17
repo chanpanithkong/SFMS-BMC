@@ -140,6 +140,12 @@ export function CalibrationDialog({ zone, onClose, onDone }: { zone: HydroZone; 
             ["ec", msg("EC probe")],
           ]}
         />
+        {current && (zone.settings.auto_ph || zone.settings.auto_ec) && (
+          <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-warning">
+            <TriangleAlert className="size-5 shrink-0" />
+            {tr("Automatic dosing is ON. Turn it off before you take a probe out of the tank, because the test liquid could start a wrong dose.")}
+          </p>
+        )}
         {current ? (
           <>
             <div className="rounded-lg border border-border bg-muted/40 p-4">

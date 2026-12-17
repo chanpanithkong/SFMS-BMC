@@ -1,15 +1,31 @@
-"""FR-HYDRO rules of the node, checked on the simulated node alone (reference for the firmware)."""
+"""FR-HYDRO rules of the node, checked on the simulated node alone.
+
+`make -C firmware/hydro-node/host test` runs the same tests on the C++ logic of the ESP32 firmware as well.
+"""
+import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from simulator.node import DEFAULTS, DOSE_CHANNELS, HydroNode
 
+NODES = [HydroNode]
+if os.environ.get("SFMS_FIRMWARE_LIB"):
+    from firmware_node import FirmwareNode
+
+    NODES.append(FirmwareNode)
+
 START = datetime(2026, 12, 17, 3, 0, tzinfo=timezone.utc)  # 10:00 in Phnom Penh
 
 
+@pytest.fixture(autouse=True, params=NODES, ids=lambda node: node.__name__)
+def node_class(request):
+    global Node
+    Node = request.param
+
+
 def make(**cfg):
-    node = HydroNode("hydro-t", start=START, seed=1)
+    node = Node("hydro-t", start=START, seed=1)
     if cfg:
         config(node, **cfg)
     return node
@@ -68,7 +84,7 @@ def test_interval_programme_and_night_values():
             last = node.pump
     assert [b - a for a, b in zip(changes, changes[1:])][:3] == pytest.approx([600, 300, 600], abs=5)
     for start, valid, expected in ((START + timedelta(hours=12), True, 60), (START + timedelta(hours=12), False, 600)):
-        night = HydroNode("n", start=start, time_valid=valid)
+        night = Node("n", start=start, time_valid=valid)
         config(night, programme_mode="interval", day_on_min=10, night_on_min=1, night_off_min=2)
         seconds = 0
         night.tick(1)
@@ -185,7 +201,7 @@ def test_daily_limit_survives_a_restart():
     run(node, 606)
     assert command(node, "ph_up", "dose", duration_sec=2) == "daily_limit"
     again = node.restart()
-    assert again.lockout == 600 and again.nvs["used_ms"]["ph_up"] == 4000
+    assert again.state()["dosing"]["lockout_sec"] == 600 and again.nvs["used_ms"]["ph_up"] == 4000
     run(again, 605)
     assert command(again, "ph_up", "dose", duration_sec=2) == "daily_limit"
     assert command(again, "ph_up", "dose", duration_sec=1) == "ok"
@@ -208,10 +224,8 @@ def test_each_condition_blocks_and_interrupts_a_dose(fault, reason):
     assert command(node, "ph_up", "dose", duration_sec=10) == "ok"
     run(node, 2)
     node.faults = {fault}
-    node.sample_in = 0
-    run(node, 2)
+    run(node, 1)
     assert node.pulse is None and doses(node)[0]["result"] == "interrupted"
-    node.lockout = 0
     assert command(node, "ph_up", "dose", duration_sec=1) == reason
 
 
@@ -262,6 +276,14 @@ def test_calibration_needs_two_different_points_and_survives_restart():
     assert set(node.restart().nvs["calibration"]["ph"]) == {"ph7_mv", "ph4_mv"}
 
 
+def test_calibration_starts_the_mixing_wait_again():
+    node = past_lockout(auto_ph=True)
+    assert command(node, "ph", "calibrate", point="ph7") == "ok"
+    node.faults = {"ph_high"}  # the probe is still in the pH 7 liquid
+    run(node, 590)
+    assert not doses(node)
+
+
 def test_settings_survive_restart_and_bad_ranges_are_refused():
     node = make(ph_min=5.8)
     assert node.restart().cfg["ph_min"] == 5.8
@@ -279,6 +301,8 @@ def test_sensor_faults_never_stop_circulation():
 
 
 def test_keeps_at_least_100_records_while_offline():
+    if Node is not HydroNode:
+        pytest.skip("covered by test_firmware.py")
     node = make()
     for _ in range(120):
         node._event("fault", {})

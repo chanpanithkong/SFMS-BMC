@@ -31,3 +31,10 @@ simulator/faults.json
 .DS_Store
 Thumbs.db
 *.log
+
+# ESP32 firmware
+firmware/*/build*/
+firmware/*/managed_components/
+firmware/*/sdkconfig
+firmware/*/sdkconfig.old
+firmware/*/host/build/

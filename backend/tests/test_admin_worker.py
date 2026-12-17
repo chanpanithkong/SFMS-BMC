@@ -50,8 +50,11 @@ async def test_channels_are_checked(client, admin, make_zone):
     assert await set_channel("ph", "gpio25") == 422  # not an ADC1 pin
     assert await set_channel("ph_up", "gpio34") == 422  # input only
     assert await set_channel("ph_up", parts["ph_down"]["channel"]) == 422
+    assert await set_channel("solution_temp", "gpio34") == 422  # the node also drives this line
     assert await set_channel("ph_up", "exp3") == 200
     assert await set_channel("ph", "adc0") == 200
+    off = {"parts": [{"id": parts["float"]["id"], "is_enabled": False}]}  # no pump without dry-run protection
+    assert (await client.patch(f"/api/admin/devices/{node}", headers=admin, json=off)).status_code == 422
 
 
 async def test_zone_needs_one_name(client, admin):
