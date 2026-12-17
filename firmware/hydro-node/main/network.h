@@ -20,6 +20,7 @@ struct Incoming {
     std::string* payload;  // the receiver deletes it
 };
 
+void prepare();  // before the control task, which uses the queues from its first step
 void start(const Access& access);
 bool connected();
 bool time_valid();

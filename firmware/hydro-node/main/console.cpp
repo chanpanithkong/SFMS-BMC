@@ -112,7 +112,7 @@ void add(const char* name, const char* help, esp_console_cmd_func_t function) {
 }  // namespace
 
 void console::publish(const hydro::HydroNode& node) {
-    if (!wanted || !lock || xSemaphoreTake(lock, 0) != pdTRUE) return;
+    if (!wanted || xSemaphoreTake(lock, 0) != pdTRUE) return;
     state = node.state_json();
     records = node.stored_events();
     wanted = false;

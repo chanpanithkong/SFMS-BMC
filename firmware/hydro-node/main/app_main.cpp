@@ -126,6 +126,7 @@ void control_task(void*) {
 extern "C" void app_main() {
     ESP_LOGI(TAG, "firmware %s, start: %s", esp_app_get_description()->version, restart_reason());
     storage::start();
+    network::prepare();
     // The control task starts first and alone on its core, so circulation never waits for the network (FR-HYDRO-02)
     xTaskCreatePinnedToCore(control_task, "control", 8192, nullptr, 10, nullptr, 1);
     storage::start_events();

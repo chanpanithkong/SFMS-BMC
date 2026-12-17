@@ -173,8 +173,14 @@ def run(node, line, zone, device):
 
     node.type(f"server 10.0.2.2 {UID} {device['mqtt']['password']}")
     node.wait("Saved.", 10)
-    node.type("restart")
+    for _ in range(3):  # the serial port of the emulator sometimes loses a line
+        since = len(node.log)
+        node.type("restart")
+        if until(lambda: any("start: restart" in line for _, line in node.log[since:]), 20):
+            break
     check("node comes online", until(lambda: live()["online"], 60), "")
+    if not results[-1]:
+        raise SystemExit("\n".join(line for _, line in node.log[-60:]))
     check("configuration is applied", until(lambda: live()["state"].get("config_version") == live()["config_version"], 20), f"version {live()['state'].get('config_version')}")
     check("heartbeat with version and reason", until(lambda: live()["heartbeat"].get("restart_reason") == "restart", 40), live()["heartbeat"])
 

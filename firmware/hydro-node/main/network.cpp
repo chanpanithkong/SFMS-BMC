@@ -232,11 +232,14 @@ bool Access::complete() const {
 #endif
 }
 
+void prepare() {
+    inbox = xQueueCreate(8, sizeof(Incoming));
+    outbox = xQueueCreate(24, sizeof(Outgoing));
+}
+
 void start(const Access& access) {
     login = access;
     prefix = "shf/v1/" + login.uid + "/";
-    inbox = xQueueCreate(8, sizeof(Incoming));
-    outbox = xQueueCreate(24, sizeof(Outgoing));
     if (!login.complete()) {
         ESP_LOGW(TAG, "no login stored: the node works alone. Use `wifi` and `server` on this console.");
         return;
