@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from starlette.exceptions import HTTPException
 
-from app.api import admin, auth, live
+from app.api import admin, auth, farm, live, schedules
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError
@@ -28,6 +28,7 @@ from app.services.health import watch_health
 from app.services.hub import Connection, hub
 from app.services.mqtt import link
 from app.services.runtime import runtime
+from app.services.schedules import take_due
 from app.services.seed import seed
 
 log = logging.getLogger("shf")
@@ -69,6 +70,7 @@ async def lifespan(_: FastAPI):
     tasks = [
         asyncio.create_task(link.run()),
         asyncio.create_task(every(5, runtime.watch, "watchdog")),
+        asyncio.create_task(every(0.5, take_due, "schedules")),
         asyncio.create_task(every(15, runtime.flush, "reading storage")),
         asyncio.create_task(every(30, lambda: watch_health(started), "health watch")),
     ]
@@ -127,7 +129,9 @@ api = APIRouter(prefix="/api")
 api.include_router(auth.router, tags=["auth"])
 api.include_router(live.router, tags=["live"])
 api.include_router(admin.router, tags=["admin"])
-# __MODULE_ROUTERS__  (phase 2: house control, poultry, schedules)
+api.include_router(farm.router, tags=["house and poultry"])
+api.include_router(schedules.router, tags=["schedules"])
+# __MODULE_ROUTERS__
 
 
 @api.get("/health")

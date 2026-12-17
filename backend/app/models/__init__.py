@@ -1,7 +1,7 @@
-"""Entities of SRS section 6.1. `schedules` arrives with phase 2."""
+"""Entities of SRS section 6.1."""
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
@@ -145,6 +145,27 @@ class AlertRule(Base):
     recipients: Mapped[Dict[str, Any]] = mapped_column(JSONType, default=dict)
     is_builtin: Mapped[bool] = mapped_column(Boolean, default=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Schedule(Base):
+    """A timed action on one output. Times are Phnom Penh time; days are 1 = Monday to 7 = Sunday."""
+
+    __tablename__ = "schedules"
+    __table_args__ = (
+        CheckConstraint("action IN ('on','off','auto')", name="ck_schedules_action"),
+        CheckConstraint("duration_sec IS NULL OR duration_sec > 0", name="ck_schedules_duration"),
+    )
+    id: Mapped[uuid.UUID] = pk()
+    device_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("devices.id"), index=True)
+    action: Mapped[str] = mapped_column(String(10))
+    params: Mapped[Dict[str, Any]] = mapped_column(JSONType, default=dict)
+    days_of_week: Mapped[List[int]] = mapped_column(JSONType)
+    time_local: Mapped[str] = mapped_column(String(5))
+    duration_sec: Mapped[Optional[int]] = mapped_column(Integer)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_by: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    changed_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)  # times before the last change never run
 
 
 class EventLog(Base):

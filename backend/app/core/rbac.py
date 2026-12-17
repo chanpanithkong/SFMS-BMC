@@ -2,8 +2,8 @@
 from typing import Dict, FrozenSet
 
 _VIEW = {"view", "profile"}
-_USER = _VIEW | {"control", "circulation", "alerts.ack"}
-_ADMIN = _USER | {"settings", "dose", "calibrate", "maintenance", "admin"}
+_USER = _VIEW | {"control", "circulation", "alerts.ack", "schedules"}
+_ADMIN = _USER | {"settings", "dose", "calibrate", "maintenance", "schedules.high_power", "admin"}
 
 ROLES: Dict[str, FrozenSet[str]] = {
     "admin": frozenset(_ADMIN),

@@ -82,7 +82,7 @@ def test_csv_text_cannot_start_a_formula():
 
 async def test_health_lists_every_item_even_when_redis_is_down(client, admin, monkeypatch):
     data = (await client.get("/api/admin/system/health", headers=admin)).json()
-    assert set(data["host"]) == {"cpu", "cpu_temp", "ram", "disk"} and set(data["services"]) == {"postgres", "redis", "mqtt", "worker"}
+    assert set(data["host"]) == {"cpu", "cpu_temp", "ram", "disk"} and set(data["services"]) == {"postgres", "redis", "mqtt", "worker", "clock"}
     assert data["services"]["worker"]["status"] == "critical" and data["backup"]["status"] == "critical"
 
     async def down(*_a, **_k):

@@ -1,86 +1,21 @@
 // Checks and stores the configuration sent by the server. Limits: HydroSettings in backend/app/services/hydro.py.
-#include <cmath>
-#include <cstdio>
 #include <cstring>
-#include <initializer_list>
 
-#include "cJSON.h"
 #include "hydro_core.h"
+#include "node_json.h"
 
 namespace hydro {
 
 namespace {
 
-enum Kind { ANALOG, INPUT, ONE_WIRE, OUTPUT };
 struct PartInfo {
     const char* name;
-    Kind kind;
+    Pin kind;
 };
 const PartInfo PARTS[PART_COUNT] = {
-    {"ph", ANALOG},      {"ec", ANALOG},     {"battery_voltage", ANALOG}, {"solution_temp", ONE_WIRE}, {"level", INPUT},
-    {"float", INPUT},    {"flow", INPUT},    {"mains", INPUT},            {"circulation", OUTPUT},     {"ph_up", OUTPUT},
-    {"ph_down", OUTPUT}, {"nutrient_a", OUTPUT}, {"nutrient_b", OUTPUT},
-};
-
-// Pins that are free, stay OFF at boot and are not used by the flash or the serial port (IF-HW-01, C-06)
-constexpr uint64_t pins(std::initializer_list<int> list) {
-    uint64_t mask = 0;
-    for (int pin : list) mask |= 1ULL << pin;
-    return mask;
-}
-constexpr uint64_t OUTPUT_PINS = pins({4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33});
-constexpr uint64_t INPUT_PINS = OUTPUT_PINS | pins({34, 35, 36, 39});
-constexpr uint64_t ADC1_PINS = pins({32, 33, 34, 35, 36, 39});
-
-bool pin_allowed(Kind kind, int pin) {
-    uint64_t allowed = kind == ANALOG ? ADC1_PINS : kind == INPUT ? INPUT_PINS : OUTPUT_PINS;
-    return (allowed >> pin) & 1;
-}
-
-// Each reader leaves the value alone when the key is missing and clears `good` when it is wrong.
-struct Reader {
-    const cJSON* object;
-    bool good = true;
-
-    void number(const char* key, double& value, double low, double high) {
-        const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
-        if (!item) return;
-        if (!cJSON_IsNumber(item) || !(item->valuedouble >= low && item->valuedouble <= high)) {
-            good = false;
-            return;
-        }
-        value = item->valuedouble;
-    }
-    void integer(const char* key, int& value, int low, int high) {
-        double number_value = value;
-        number(key, number_value, low, high);
-        if (number_value != std::floor(number_value)) good = false;
-        value = static_cast<int>(number_value);
-    }
-    void optional_integer(const char* key, int& value, int low, int high) {
-        if (cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(object, key))) {
-            value = 0;
-            return;
-        }
-        integer(key, value, low, high);
-    }
-    void boolean(const char* key, bool& value) {
-        const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
-        if (!item) return;
-        if (!cJSON_IsBool(item)) good = false;
-        value = cJSON_IsTrue(item);
-    }
-    void clock(const char* key, int& minutes) {
-        const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
-        if (!item) return;
-        int hour = 0, minute = 0, end = 0;
-        if (!cJSON_IsString(item) || sscanf(item->valuestring, "%2d:%2d%n", &hour, &minute, &end) != 2 || end != 5 || item->valuestring[5] || hour < 0 ||
-            hour > 23 || minute < 0 || minute > 59) {
-            good = false;
-            return;
-        }
-        minutes = hour * 60 + minute;
-    }
+    {"ph", Pin::ANALOG},      {"ec", Pin::ANALOG},     {"battery_voltage", Pin::ANALOG}, {"solution_temp", Pin::OUTPUT}, {"level", Pin::INPUT},
+    {"float", Pin::INPUT},    {"flow", Pin::INPUT},    {"mains", Pin::INPUT},            {"circulation", Pin::OUTPUT},     {"ph_up", Pin::OUTPUT},
+    {"ph_down", Pin::OUTPUT}, {"nutrient_a", Pin::OUTPUT}, {"nutrient_b", Pin::OUTPUT},
 };
 
 bool parse_settings(const cJSON* object, Settings& s) {
@@ -120,21 +55,9 @@ bool parse_channels(const cJSON* object, Channels& channels) {
         const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, PARTS[part].name);
         channels.pin[part] = -1;  // a disabled part is not in the message
         if (!item) continue;
-        int pin = 0, end = 0;
-        // Expander (`expN`) and external ADC (`adcN`) channels are not supported by this firmware.
-        if (!cJSON_IsString(item) || sscanf(item->valuestring, "gpio%2d%n", &pin, &end) != 1 || item->valuestring[end] || pin < 0 || pin > 39 ||
-            !pin_allowed(PARTS[part].kind, pin) || (used >> pin & 1))
-            return false;
-        used |= 1ULL << pin;
-        channels.pin[part] = static_cast<int8_t>(pin);
+        if (!parse_pin(item, PARTS[part].kind, used, channels.pin[part])) return false;
     }
     return channels.has(P_FLOAT) && channels.has(P_CIRCULATION);  // no pump without dry-run protection (FR-HYDRO-03)
-}
-
-std::string clock_text(int minutes) {
-    char text[16];
-    snprintf(text, sizeof text, "%02d:%02d", minutes / 60, minutes % 60);
-    return text;
 }
 
 }  // namespace
@@ -186,15 +109,9 @@ std::string config_json(const Config& config) {
     cJSON* channels = cJSON_AddObjectToObject(body, "channels");
     for (int part = 0; part < PART_COUNT; part++) {
         if (config.channels.pin[part] < 0) continue;
-        char name[16];
-        snprintf(name, sizeof name, "gpio%d", config.channels.pin[part]);
-        cJSON_AddStringToObject(channels, PARTS[part].name, name);
+        cJSON_AddStringToObject(channels, PARTS[part].name, pin_name(config.channels.pin[part]).c_str());
     }
-    char* text = cJSON_PrintUnformatted(body);
-    std::string result = text ? text : "";
-    cJSON_free(text);
-    cJSON_Delete(body);
-    return result;
+    return take(body);
 }
 
 }  // namespace hydro

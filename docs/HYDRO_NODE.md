@@ -1,4 +1,4 @@
-# Hydroponic node: build, wiring and commissioning
+# Hydroponic node: wiring and commissioning
 
 This guide is for one ESP32 node. Each reservoir has its own node (A-02 in the [SRS](SRS.md)). The firmware is in `firmware/hydro-node/`; its messages are described in [MQTT_CONTRACT.md](MQTT_CONTRACT.md).
 
@@ -40,51 +40,13 @@ Relay boards or 74HC595 expanders (`expN`) and external ADCs (`adcN`) are not su
 - Connect the battery lead to the battery itself, before its plug and fuse. Then an unplugged battery reads 0 V and raises the alert, even when the charger is ON.
 - Pins can be changed on the Devices page. The node checks and stores the new pins, then restarts.
 
-## 3. Build and write the firmware
+## 3. Build, write and log in
 
-Docker is enough; ESP-IDF does not have to be installed. Run this in the project folder:
+See [NODE_FIRMWARE.md](NODE_FIRMWARE.md), with `hydro` as the node. The battery divider and the flow switch are in the menu **SFMS hydroponic node** of `idf.py menuconfig`.
 
-```powershell
-docker run --rm -v "${PWD}/firmware/hydro-node:/project" -w /project espressif/idf:v5.5.1 idf.py build
-```
+## 4. Commissioning
 
-Choices such as the battery divider and the flow switch are in the menu **SFMS hydroponic node** of `idf.py menuconfig`, or go in `sdkconfig.defaults`.
-
-Connect the board by USB and find its port in Device Manager (here `COM3`).
-
-```powershell
-pip install esptool
-```
-
-```powershell
-cd firmware/hydro-node/build; python -m esptool --chip esp32 --port COM3 write_flash "@flash_args"
-```
-
-This keeps the settings, the calibration and the dosing totals of a node that is already in use. Do not use `erase_flash` on such a node.
-
-## 4. Log in the node
-
-1. The Pi must give the time to the local network (NFR-REL-06), for example with `chrony` and `allow 192.168.1.0/24`. **Without the time the node controls the tank, but it ignores commands**, because it cannot see whether a command is old.
-2. In the app, open **Devices**, register the node and copy its password. It is shown once.
-3. Open the serial console. Leave it with `Ctrl+]`.
-
-```powershell
-python -m serial.tools.miniterm COM3 115200
-```
-
-| Command | Use |
-| --- | --- |
-| `wifi "<name>" "<password>"` | Store the Wi-Fi login (2.4 GHz, WPA2) |
-| `server <address of the Pi> <device ID> <password>` | Store the server login. A fifth value sets another time server. |
-| `restart` | Apply both |
-| `show` | Connection, clock and full state. Passwords are never shown. |
-| `factory_reset ERASE` | Delete logins, settings, calibration, dosing totals and unsent records |
-
-The logins are stored unencrypted in the flash of the ESP32. Keep the box locked, and make a new password on the Devices page if a board is lost.
-
-## 5. Commissioning
-
-**First, with a bare board and no pumps connected**, prove the watchdog (NFR-REL-12). Write the test build (section 7) to the board, fit the 10 kΩ resistors and measure GPIO 23. Type `stall`: the output must go to 0 V within 10 s, stay there during the restart, and come back ON only with the line `circulation ON`. The emulator cannot show this, because it has no output pins. Then write the normal firmware and use `factory_reset ERASE`.
+**First, with a bare board and no pumps connected**, prove the watchdog ([NODE_FIRMWARE.md](NODE_FIRMWARE.md), section 4) on GPIO 23. The output must come back ON only with the line `circulation ON`.
 
 Do these steps in this order. Leave automatic dosing OFF and the dosing hoses in an empty cup until step 8.
 
@@ -107,7 +69,7 @@ Do these steps in this order. Leave automatic dosing OFF and the dosing hoses in
 
 Before every later calibration, switch automatic dosing OFF first. The node holds back doses only from the first **Measure now** on.
 
-## 6. What the node does in trouble
+## 5. What the node does in trouble
 
 | Situation | Behaviour |
 | --- | --- |
@@ -117,21 +79,3 @@ Before every later calibration, switch automatic dosing OFF first. The node hold
 | Restart or power cut | Circulation starts again; dosing waits for a full mixing time. A dose that was cut off counts completely for the daily limit. |
 | Settings storage cannot be read | Default programme, automatic dosing OFF and no doses for 24 hours |
 | Settings cannot be saved | The change is refused and dosing is blocked until saving works |
-
-## 7. Tests for developers
-
-```text
-firmware/hydro-node/
-  components/hydro_core/   decisions, without hardware code; runs on the ESP32 and on a PC
-  main/                    pins and sensors, storage, Wi-Fi and MQTT, serial console
-  host/                    tests
-```
-
-| Test | Command, in the `espressif/idf:v5.5.1` container with the whole project mounted |
-| --- | --- |
-| Rules, the same tests as for the simulator, plus storage, signals and messages | `pip install pytest`, then `make -C firmware/hydro-node/host test` (or `coverage`) |
-| Whole firmware in the ESP32 emulator (no Wi-Fi, sensors or output pins) against a running development server | Build with `idf.py -B build-bench -DSDKCONFIG=build-bench/sdkconfig -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.bench" build`, make a full 4 MB image with `esptool merge_bin --fill-flash-size 4MB`, then run `host/qemu_test.py` |
-
-The emulator test takes about 15 minutes. Keep the computer awake: standby freezes the emulator, and the node then restarts with the reason `watchdog`.
-
-The test build (`SFMS_BENCH`) takes its inputs from the console. Never write it to a node with a real tank.

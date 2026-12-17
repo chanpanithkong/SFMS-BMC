@@ -55,6 +55,11 @@ async def _worker() -> bool:
     return bool(await get_redis().exists("worker:heartbeat"))
 
 
+async def _clock() -> bool:
+    """The worker reports whether schedules may run (NFR-REL-06)."""
+    return await get_redis().get("worker:clock") == "ok"
+
+
 async def probe(check) -> str:
     try:
         return "ok" if await asyncio.wait_for(check(), 1.5) else "critical"
@@ -74,8 +79,8 @@ def backup() -> Dict[str, Any]:
 
 
 async def system_health() -> Dict[str, Any]:
-    postgres, redis, worker = await asyncio.gather(probe(_postgres), probe(_redis), probe(_worker))
-    services = {"postgres": postgres, "redis": redis, "mqtt": "ok" if runtime.broker_connected else "critical", "worker": worker}
+    postgres, redis, worker, time = await asyncio.gather(probe(_postgres), probe(_redis), probe(_worker), probe(_clock))
+    services = {"postgres": postgres, "redis": redis, "mqtt": "ok" if runtime.broker_connected else "critical", "worker": worker, "clock": time}
     return {
         "host": {name: {"value": value, "status": grade(name, value)} for name, value in host_values().items()},
         "services": {name: {"value": "up" if status == "ok" else "down", "status": status} for name, status in services.items()},
@@ -93,8 +98,10 @@ async def watch_health(started: datetime) -> None:
     age = (clock.now() - started).total_seconds()
     try:
         alive: Optional[bool] = bool(await get_redis().exists("worker:heartbeat"))
+        time = await get_redis().get("worker:clock")
     except RedisError:
-        alive = None
+        alive = time = None
+    await engine.condition("clock_unsynchronised", None if time is None else time != "ok", server)
     await engine.condition("worker_down", None if alive is None or (not alive and age < 90) else not alive, server)
     state = backup()
     bad = state["status"] != "ok"

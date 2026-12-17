@@ -1,11 +1,5 @@
 menu "SFMS hydroponic node"
 
-    config SFMS_OUTPUT_ACTIVE_LOW
-        bool "Outputs are ON at low level"
-        default n
-        help
-            For relay boards that switch ON at 0 V. Every output then needs an external pull-up instead of a pull-down (IF-HW-01).
-
     config SFMS_FLOW_SWITCH
         bool "Flow switch instead of a pulse flow sensor"
         default n
@@ -24,21 +18,5 @@ menu "SFMS hydroponic node"
         default 11000
         help
             11000 fits 100 kOhm to the battery and 10 kOhm to GND.
-
-    config SFMS_UTC_OFFSET_MIN
-        int "Minutes that local time is ahead of UTC"
-        range -720 840
-        default 420
-
-    config SFMS_BENCH
-        bool "Test build: take the inputs from the serial console"
-        default n
-        help
-            Never use this on a real tank: the pump then runs without a float switch.
-
-    config SFMS_QEMU_NETWORK
-        bool "Use the Ethernet port of the QEMU emulator instead of Wi-Fi"
-        depends on SFMS_BENCH
-        default n
 
 endmenu

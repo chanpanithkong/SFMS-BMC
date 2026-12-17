@@ -66,18 +66,19 @@ export function MetricChart({
   const [table, setTable] = useState(false);
 
   const data = useMemo(() => {
-    const out: { t: number; value: number | null }[] = [];
+    const out: { t: number; value: number | null; over: number | null }[] = [];
     for (const p of points) {
       const t = new Date(p.ts).getTime();
       const previous = out[out.length - 1];
-      if (previous && t - previous.t > gapMs) out.push({ t: previous.t + 1, value: null }); // missing data stays visible as a gap
-      out.push({ t, value: p.value });
+      if (previous && t - previous.t > gapMs) out.push({ t: previous.t + 1, value: null, over: null }); // missing data stays visible as a gap
+      out.push({ t, value: p.value, over: limit !== undefined && p.max > limit ? p.max : null });
     }
     return out;
-  }, [points, gapMs]);
+  }, [points, gapMs, limit]);
+  const over = data.filter((d) => d.over !== null).length;
 
   const values = points.map((p) => p.value);
-  const all = [...values, ...(range ?? []), ...(limit === undefined ? [] : [limit])];
+  const all = [...values, ...data.flatMap((d) => d.over ?? []), ...(range ?? []), ...(limit === undefined ? [] : [limit])];
   const ticks = niceScale(Math.min(...all), Math.max(...all), digits);
   const days = to - from > 2 * 86400000;
   const summary = points.length
@@ -162,7 +163,7 @@ export function MetricChart({
                   isAnimationActive={false}
                   cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
                   content={({ active, payload }) => {
-                    const row = payload?.[0]?.payload as { t: number; value: number | null } | undefined;
+                    const row = payload?.[0]?.payload as { t: number; value: number | null; over: number | null } | undefined;
                     if (!active || !row || row.value === null) return null;
                     const near = marks.filter((m) => Math.abs(new Date(m.ts).getTime() - row.t) <= gapMs / 2);
                     return (
@@ -171,6 +172,7 @@ export function MetricChart({
                         <p className="text-sm font-semibold tabular-nums">
                           {row.value.toFixed(digits)} {unit}
                         </p>
+                        {row.over !== null && <p>{tr("Over the limit, highest {value}", { value: row.over.toFixed(digits) })}</p>}
                         {near.slice(0, 5).map((m, i) => (
                           <p key={i}>
                             {format.time(m.ts)} · {m.label}
@@ -181,6 +183,7 @@ export function MetricChart({
                   }}
                 />
                 <Line type="linear" dataKey="value" stroke="var(--chart-1)" strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+                {over > 0 && <Line dataKey="over" stroke="none" dot={{ r: 2.5, fill: "var(--danger)", stroke: "none" }} activeDot={false} isAnimationActive={false} />}
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -195,6 +198,12 @@ export function MetricChart({
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-4 border-t-2 border-dashed border-muted-foreground" aria-hidden />
                 {tr("Warning above {limit}", { limit })}
+              </span>
+            )}
+            {over > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-danger" aria-hidden />
+                {tr("Over the limit (highest value)")}
               </span>
             )}
             {marks.length > 0 && (

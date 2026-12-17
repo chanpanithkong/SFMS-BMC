@@ -20,6 +20,8 @@ export const METRICS: Record<string, string> = {
   level: msg("Tank level"),
   temperature: msg("Air temperature"),
   humidity: msg("Humidity"),
+  brooder_temp: msg("Brooder temperature"),
+  water_temp: msg("Drinking water temperature"),
 };
 
 export const CIRCULATION: Record<string, string> = {
@@ -30,6 +32,56 @@ export const CIRCULATION: Record<string, string> = {
   tank_low: msg("Stopped: tank water low"),
   maintenance: msg("Stopped: maintenance mode"),
   starting: msg("Starting"),
+};
+
+/** Kinds of output that an admin can add to a house node */
+export const OUTPUT_TYPES: Record<string, string> = { lamp: msg("Lamp"), fan: msg("Fan"), appliance: msg("Strong appliance") };
+
+export const PART_TYPES: Record<string, string> = {
+  ...OUTPUT_TYPES,
+  heat_lamp: msg("Heat lamp"),
+  lights: msg("Lights"),
+  temperature: METRICS.temperature,
+  humidity: METRICS.humidity,
+  brooder_temp: METRICS.brooder_temp,
+  water_temp: METRICS.water_temp,
+};
+
+/** Why an output has its state */
+export const SOURCES: Record<string, string> = {
+  auto: msg("Automatic"),
+  override: msg("By hand"),
+  command: msg("Switched from the app or by a schedule"),
+  button: msg("By the push-button"),
+  timer: msg("Timer ended"),
+  boot: msg("Off after a restart"),
+  restored: msg("Last state after a restart"),
+  maintenance: msg("Maintenance mode"),
+  disabled: msg("Disabled"),
+};
+
+/** Rules in the coop node that have priority over every command (FR-POULTRY-06, -09) */
+export const FAILSAFES: Record<string, string> = {
+  hot: msg("The coop is too hot: the fan runs"),
+  fan_hot: msg("The coop is too hot: the fan runs"),
+  air_sensor: msg("The air sensor does not work: the fan follows its fault setting"),
+  brooder_probe: msg("The brooder probe does not work: the heat lamp stays off"),
+  brooder_hot: msg("The brooder is too hot: the heat lamp stays off"),
+  air_hot: msg("The coop is too hot: the heat lamp stays off"),
+  no_time: msg("The device has no valid time: the lights stay off"),
+};
+
+export const ACTIONS: Record<"on" | "off" | "auto", string> = { on: msg("Turn on"), off: msg("Turn off"), auto: msg("Back to automatic") };
+
+export const DAYS = [msg("Mon"), msg("Tue"), msg("Wed"), msg("Thu"), msg("Fri"), msg("Sat"), msg("Sun")];
+
+export const SCHEDULE_RESULTS: Record<string, string> = {
+  success: msg("Done"),
+  skipped: msg("Skipped"),
+  missed: msg("Missed"),
+  rejected: msg("Refused by the device"),
+  timeout: msg("No answer from the device"),
+  device_offline: msg("Device was offline"),
 };
 
 export const DOSING: Record<string, string> = {
@@ -71,6 +123,8 @@ export const REASONS: Record<string, string> = {
   ended: msg("Ended"),
   interrupted: msg("Interrupted"),
   done: msg("Completed"),
+  failsafe_active: msg("Stopped by a safety rule"),
+  disabled: msg("Disabled"),
 };
 
 export const LIQUIDS: Record<string, string> = {
@@ -91,6 +145,15 @@ export const HYDRO_EVENTS: Record<string, string> = {
   settings_changed: msg("Settings changed"),
 };
 
+export const POULTRY_EVENTS: Record<string, string> = {
+  failsafe: msg("Safety rule"),
+  setpoint: msg("Heat lamp target"),
+  maintenance: msg("Maintenance"),
+  fault: msg("Fault"),
+  boot: msg("Node start"),
+  settings_changed: msg("Settings changed"),
+};
+
 export const EVENT_GROUPS: Record<string, string> = {
   auth: msg("Sign-in"),
   user: msg("Users"),
@@ -98,6 +161,9 @@ export const EVENT_GROUPS: Record<string, string> = {
   device: msg("Devices"),
   command: msg("Commands"),
   hydro: msg("Hydroponics"),
+  house: msg("House"),
+  poultry: msg("Poultry"),
+  schedule: msg("Schedules"),
   rule: msg("Alert rules"),
   alert: msg("Alerts"),
   audit: msg("Audit log"),
@@ -112,6 +178,7 @@ export const HEALTH: Record<string, string> = {
   redis: msg("Redis"),
   mqtt: msg("MQTT broker"),
   worker: msg("Background worker"),
+  clock: msg("Server clock"),
 };
 
 export const HEALTH_STATUS: Record<string, string> = { ok: msg("OK"), warning: msg("Warning"), critical: msg("Critical"), unknown: msg("Not available") };

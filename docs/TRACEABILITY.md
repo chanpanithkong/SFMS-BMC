@@ -1,14 +1,14 @@
 # Traceability: requirement to code and test
 
-SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware` and `qemu_test` in `firmware/hydro-node/host`.
+SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `qemu_hydro` and `qemu_farm` in `firmware/host`.
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
-| Done | Built and checked by a test or in the running system | 61 | 58 |
-| Built, not fully verified | Built, but a check named in the note is still open | 19 | 19 |
-| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 27 | 26 |
-| Partly | Part of the requirement is built | 6 | 3 |
-| Deferred | Not built; the reason is in the note | 63 | 46 |
+| Done | Built and checked by a test or in the running system | 81 | 75 |
+| Built, not fully verified | Built, but a check named in the note is still open | 20 | 19 |
+| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 47 | 44 |
+| Partly | Part of the requirement is built | 4 | 2 |
+| Deferred | Not built; the reason is in the note | 24 | 12 |
 
 ## FR-AUTH
 
@@ -29,67 +29,67 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| FR-HOUSE-01 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-02 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-03 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-04 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-05 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-06 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-07 | Could | Deferred |  |  | Phase 2 |
-| FR-HOUSE-08 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-09 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-10 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-11 | Must | Deferred |  |  | Phase 2 |
-| FR-HOUSE-12 | Should | Deferred |  |  | Phase 2 |
-| FR-HOUSE-13 | Should | Deferred |  |  | Phase 2 |
+| FR-HOUSE-01 | Must | Bench tested | `api/farm.py`, `simulator/farm.py`, `firmware/house-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | Also switched live in Docker: 89 ms median, 108 ms longest of 20 commands |
+| FR-HOUSE-02 | Must | Done | `api/common.py`, `components/outputs.tsx` | `test_farm_api` |  |
+| FR-HOUSE-03 | Must | Done | `services/commands.py` | `test_farm_api` | After an error the page loads the reported state again |
+| FR-HOUSE-04 | Must | Done | `services/commands.py` | `test_farm_api` |  |
+| FR-HOUSE-05 | Must | Deferred |  |  | The air conditioner models are not known yet (OI-07) |
+| FR-HOUSE-06 | Must | Deferred |  |  | With FR-HOUSE-05 |
+| FR-HOUSE-07 | Could | Deferred |  |  | With FR-HOUSE-05 |
+| FR-HOUSE-08 | Must | Done | `api/farm.py`, `components/outputs.tsx` | `test_farm_api` | The page asks for the token when the person presses the button in the question, so reading it has no time limit |
+| FR-HOUSE-09 | Must | Bench tested | `simulator/farm.py`, `api/admin.py`, `firmware/house-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | A run with a chosen shorter duration ends without an alert; only the maximum runtime counts as a cut-off |
+| FR-HOUSE-10 | Must | Bench tested | `simulator/farm.py`, `firmware/house-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-HOUSE-11 | Must | Done | `components/outputs.tsx` | `test_farm_api` | Seen in the browser |
+| FR-HOUSE-12 | Should | Bench tested | `simulator/farm.py`, `firmware/house-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | Debounced on the node. The real button is open |
+| FR-HOUSE-13 | Should | Done | `api/farm.py`, `components/farm.tsx` | `test_farm_api` |  |
 
 ## FR-POULTRY
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| FR-POULTRY-01 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-02 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-03 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-04 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-05 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-06 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-07 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-08 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-09 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-10 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-11 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-12 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-13 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-14 | Should | Deferred |  |  | Phase 2 |
-| FR-POULTRY-15 | Must | Deferred |  |  | Phase 2 |
-| FR-POULTRY-16 | Must | Deferred |  |  | Phase 2 |
+| FR-POULTRY-01 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_firmware`, `qemu_farm` | The SHT31 and BME280 drivers compile, and their formulas are tested with the data sheets, but they have not run with a sensor |
+| FR-POULTRY-02 | Must | Bench tested | `simulator/farm.py`, `components/poultry-settings.tsx`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | An admin chooses which address is the brooder probe, and can name both. The DS18B20 driver compiles but has not run with a probe |
+| FR-POULTRY-03 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-POULTRY-04 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-POULTRY-05 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_firmware`, `qemu_farm` | In the emulator the fan ran 13 s after power on without server and clock |
+| FR-POULTRY-06 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | The page shows the reason in both languages |
+| FR-POULTRY-07 | Must | Bench tested | `simulator/farm.py`, `services/rules.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | 63 s in the emulator. The driver adds up to 5 s before it gives up a sensor |
+| FR-POULTRY-08 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-POULTRY-09 | Must | Bench tested | `simulator/farm.py`, `services/rules.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | When no safety rule is active, the heat lamp accepts a manual command with an end time, like the fan and the lights. The node stores which probe is the brooder probe, so the water probe cannot take over after a fault |
+| FR-POULTRY-10 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-POULTRY-11 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` | After a restart without a clock the lights wait; the status LED code has not run on a board |
+| FR-POULTRY-12 | Must | Done | `poultry/[id]/page.tsx`, `components/charts.tsx` | `test_farm_api` | Red dots mark the highest value of each interval above the limit |
+| FR-POULTRY-13 | Must | Bench tested | `api/farm.py`, `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-POULTRY-14 | Should | Bench tested | `services/farm.py`, `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-POULTRY-15 | Must | Bench tested | `api/farm.py`, `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` |  |
+| FR-POULTRY-16 | Must | Bench tested | `simulator/farm.py`, `firmware/poultry-node` | `test_farm_logic`, `test_farm_api`, `test_farm_firmware`, `qemu_farm` |  |
 
 ## FR-HYDRO
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| FR-HYDRO-01 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
-| FR-HYDRO-02 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | 20 power cuts in the emulator: circulation ran again after 11 s at most. After a watchdog restart with the network up: 26 s at most in 6 tries |
-| FR-HYDRO-03 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
+| FR-HYDRO-01 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
+| FR-HYDRO-02 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` | 20 power cuts in the emulator: circulation ran again after 11 s at most. After a watchdog restart with the network up: 26 s at most in 6 tries |
+| FR-HYDRO-03 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
 | FR-HYDRO-04 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `docs/HYDRO_NODE.md` | `test_firmware` | An open contact reads as low water. The wiring itself is open |
-| FR-HYDRO-05 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
+| FR-HYDRO-05 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
 | FR-HYDRO-06 | Must | Done | `services/runtime.py` | `test_hydro_alerts` |  |
-| FR-HYDRO-07 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `services/runtime.py` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_test` | Server side done. The pulse counter input has not run yet |
-| FR-HYDRO-08 | Must | Bench tested | `api/live.py`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_test` | Server and screens done, checked live |
-| FR-HYDRO-25 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `services/runtime.py` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_test` | Server side done. The battery input has not run yet |
-| FR-HYDRO-09 | Must | Bench tested | `services/rules.py`, `firmware/hydro-node/components/hydro_core` | `test_hydro_alerts`, `test_firmware`, `qemu_test` | Alerts done. The DS18B20 driver compiles but has not run with a sensor |
-| FR-HYDRO-10 | Should | Bench tested | `services/hydro.py`, `hydroponics/[id]/page.tsx`, `firmware/hydro-node/components/hydro_core` | `test_hydro_alerts`, `test_firmware`, `qemu_test` | Percent and litres shown. The serial level sensor driver compiles but has not run with a sensor |
+| FR-HYDRO-07 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `services/runtime.py` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server side done. The pulse counter input has not run yet |
+| FR-HYDRO-08 | Must | Bench tested | `api/live.py`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server and screens done, checked live |
+| FR-HYDRO-25 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `services/runtime.py` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server side done. The battery input has not run yet |
+| FR-HYDRO-09 | Must | Bench tested | `services/rules.py`, `firmware/hydro-node/components/hydro_core` | `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Alerts done. The DS18B20 driver compiles but has not run with a sensor |
+| FR-HYDRO-10 | Should | Bench tested | `services/hydro.py`, `hydroponics/[id]/page.tsx`, `firmware/hydro-node/components/hydro_core` | `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Percent and litres shown. The serial level sensor driver compiles but has not run with a sensor |
 | FR-HYDRO-11 | Could | Deferred |  |  | Could: automatic top-up valve |
-| FR-HYDRO-12 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Accuracy needs the real probes and test liquids |
-| FR-HYDRO-13 | Must | Bench tested | `api/live.py`, `components/hydro-dialogs.tsx`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_test` | Server and guided screen done |
-| FR-HYDRO-14 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
+| FR-HYDRO-12 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` | Accuracy needs the real probes and test liquids |
+| FR-HYDRO-13 | Must | Bench tested | `api/live.py`, `components/hydro-dialogs.tsx`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server and guided screen done |
+| FR-HYDRO-14 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
 | FR-HYDRO-15 | Must | Done | `services/rules.py`, `services/alerts.py` | `test_hydro_alerts` |  |
-| FR-HYDRO-16 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
-| FR-HYDRO-17 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
-| FR-HYDRO-18 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
-| FR-HYDRO-19 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` |  |
-| FR-HYDRO-20 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `services/runtime.py` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_test` | Server side done |
-| FR-HYDRO-21 | Must | Bench tested | `api/live.py`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_test` | Server and screens done, checked live |
+| FR-HYDRO-16 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
+| FR-HYDRO-17 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
+| FR-HYDRO-18 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
+| FR-HYDRO-19 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
+| FR-HYDRO-20 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `services/runtime.py` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server side done |
+| FR-HYDRO-21 | Must | Bench tested | `api/live.py`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server and screens done, checked live |
 | FR-HYDRO-22 | Must | Done | `services/runtime.py` | `test_node_logic`, `test_hydro_alerts` | The 100-record buffer runs in the simulator |
 | FR-HYDRO-23 | Must | Done | `hydroponics/[id]/page.tsx`, `components/charts.tsx` |  | Checked in the browser. The 30-day chart was not viewed with 30 days of data |
 | FR-HYDRO-24 | Must | Done | `api/live.py`, `services/commands.py` | `test_node_logic`, `test_hydro_alerts` | Storage in NVS is phase 3 |
@@ -99,18 +99,18 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| FR-SCHED-01 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-02 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-03 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-04 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-05 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-06 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-07 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-08 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-09 | Must | Deferred |  |  | Phase 2 |
-| FR-SCHED-10 | Should | Deferred |  |  | Phase 2 |
-| FR-SCHED-11 | Should | Deferred |  |  | Phase 2 |
-| FR-SCHED-12 | Must | Deferred |  |  | Phase 2 |
+| FR-SCHED-01 | Must | Done | `api/schedules.py`, `schedules/page.tsx` | `test_schedules` |  |
+| FR-SCHED-02 | Must | Done | `api/schedules.py` | `test_schedules` | `params` must be empty until air conditioners are added |
+| FR-SCHED-03 | Must | Done | `api/schedules.py` | `test_schedules` | The duration is needed for ON. OFF has none |
+| FR-SCHED-04 | Must | Done | `services/schedules.py` | `test_schedules` | 100 occurrences in the test. Live in Docker: the result was logged 0.95 s after the set time. The worker finds due schedules and the backend, which holds the MQTT link, sends them |
+| FR-SCHED-05 | Must | Done | `services/schedules.py` | `test_schedules` | Protected twice: a lock in Redis and a unique record in the event log |
+| FR-SCHED-06 | Must | Done | `services/schedules.py` | `test_schedules` |  |
+| FR-SCHED-07 | Must | Done | `services/schedules.py` | `test_schedules` | `skipped` means that the device was disabled or its node was in maintenance mode |
+| FR-SCHED-08 | Must | Bench tested | `simulator/farm.py`, `firmware/house-node`, `firmware/poultry-node` | `test_schedules`, `test_farm_firmware`, `qemu_farm` | Also seen live with the simulated node |
+| FR-SCHED-09 | Must | Done | `services/rules.py` | `test_schedules` | The alert ends when somebody acknowledges it or the next command succeeds |
+| FR-SCHED-10 | Should | Done | `api/schedules.py`, `schedules/page.tsx` | `test_schedules` | Seen in the browser |
+| FR-SCHED-11 | Should | Done | `api/schedules.py` | `test_schedules` |  |
+| FR-SCHED-12 | Must | Done | `api/schedules.py` | `test_schedules` |  |
 
 ## FR-ALERT
 
@@ -128,7 +128,7 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 | FR-ALERT-10 | Must | Done | `services/alerts.py` | `test_hydro_alerts` |  |
 | FR-ALERT-11 | Must | Done | `services/alerts.py` | `test_hydro_alerts` |  |
 | FR-ALERT-12 | Must | Built, not fully verified | `worker.py` | `test_admin_worker` | Tested with a replaced Telegram service. No message was sent with a real bot |
-| FR-ALERT-13 | Must | Partly | `services/rules.py` | `test_hydro_alerts` | Hydroponic and server rules done. Poultry, `high_power` and schedule rules come with phase 2 |
+| FR-ALERT-13 | Must | Done | `services/rules.py` | `test_hydro_alerts`, `test_farm_api`, `test_schedules` |  |
 | FR-ALERT-14 | Should | Done | `services/alerts.py` | `test_hydro_alerts` |  |
 | FR-ALERT-15 | Could | Deferred |  |  | Could: quiet hours |
 
@@ -152,7 +152,7 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 | --- | --- | --- | --- | --- | --- |
 | FR-ADMIN-01 | Must | Done | `api/admin.py`, `services/mqtt.py` | `test_admin_worker` | Registration checked live with the broker; password rotation was not checked live |
 | FR-ADMIN-02 | Must | Done | `api/admin.py`, `services/mqtt.py` | `test_admin_worker` | Registration checked live with the broker; password rotation was not checked live |
-| FR-ADMIN-03 | Must | Partly | `admin/devices/page.tsx` | `test_admin_worker` | Names, channel and on/off. Other output types and safety classes come with phase 2 |
+| FR-ADMIN-03 | Must | Done | `api/admin.py`, `components/node-parts.tsx` | `test_admin_worker`, `test_farm_api` | The kind of output sets its safety class, so an appliance is always `high_power`. Pins of hydroponic and poultry nodes are added at registration |
 | FR-ADMIN-04 | Must | Done | `admin/zones/page.tsx` | `test_admin_worker` |  |
 | FR-ADMIN-05 | Must | Done | `admin/alert-rules/page.tsx` | `test_hydro_alerts`, `test_admin_worker` |  |
 | FR-ADMIN-06 | Must | Done | `admin/users/page.tsx` | `test_auth` |  |
@@ -163,7 +163,7 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 | FR-ADMIN-11 | Must | Done | `services/health.py` | `test_admin_worker` |  |
 | FR-ADMIN-12 | Should | Done | `admin/devices/page.tsx` |  |  |
 | FR-ADMIN-13 | Should | Deferred |  |  | Should, phase 3: firmware update |
-| FR-ADMIN-14 | Must | Bench tested | `components/hydro-dialogs.tsx`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Server and screen done, with the isolator warning |
+| FR-ADMIN-14 | Must | Bench tested | `components/hydro-dialogs.tsx`, `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | Server and screen done, with the isolator warning |
 
 ## IF-UI
 
@@ -226,18 +226,18 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| NFR-REL-01 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Dosing only. 20 power cuts in the emulator, no dosing output ON after any |
-| NFR-REL-02 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic part only |
-| NFR-REL-03 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic part only |
+| NFR-REL-01 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | 20 power cuts in the emulator for each: no dosing output was ON after any, and no strong appliance |
+| NFR-REL-02 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types. 20 power cuts of the house node: only the lamp with "restore last state" came back |
+| NFR-REL-03 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types |
 | NFR-REL-04 | Must | Built, not fully verified | `docker-compose.yml` |  | Containers restart by themselves. Not tested with a Pi power cycle |
-| NFR-REL-05 | Must | Bench tested | `firmware/hydro-node/main/network.cpp` | `test_firmware`, `qemu_test` | Hydroponic node only. Wi-Fi itself cannot run in the emulator |
-| NFR-REL-06 | Must | Deferred |  |  | Schedules are phase 2. Time service on the Pi is described in the README |
+| NFR-REL-05 | Must | Bench tested | `firmware/components/node_platform/network.cpp` | `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types. Wi-Fi itself cannot run in the emulator |
+| NFR-REL-06 | Must | Partly | `services/schedules.py` | `test_schedules` | Schedules wait until the clock is synchronised; `CLOCK_TRUSTED=true` is for a server with an RTC. The time service for the nodes is not set up |
 | NFR-REL-07 | Must | Done | `docker-compose.yml` |  | All services report healthy |
 | NFR-REL-08 | Should | Deferred |  |  | Measure in operation |
 | NFR-REL-09 | Should | Deferred |  |  | Should: off-site monitor |
-| NFR-REL-10 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic part only |
-| NFR-REL-11 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_test` | Hydroponic node only |
-| NFR-REL-12 | Must | Bench tested | `firmware/hydro-node/main/app_main.cpp`, `firmware/hydro-node/sdkconfig.defaults` | `qemu_test` | Hydroponic node only. The chip restarts 5 to 7 s after the stop, 6 of 6 times with the network up. The emulator has no output pins, so the OFF level during the reset must be measured on a real board |
+| NFR-REL-10 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types |
+| NFR-REL-11 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types |
+| NFR-REL-12 | Must | Bench tested | `firmware/components/node_platform`, `firmware/sdkconfig.defaults` | `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types. The chip restarts 5 to 7 s after the stop, 6 of 6 times with the network up. The emulator has no output pins, so the OFF level during the reset must be measured on a real board |
 
 ## NFR-SEC
 
@@ -272,6 +272,6 @@ SRS version 1.6, phases 1 and 3 in part. 176 requirements. Code paths are inside
 | NFR-OPS-07 | Must | Built, not fully verified | `services/runtime.py` | `test_hydro_alerts` | Once per minute in batches. The 24-hour write test was not run |
 | NFR-OPS-08 | Should | Deferred |  |  | Monitoring tools are not included yet |
 | NFR-OPS-09 | Must | Built, not fully verified | `README.md` |  | Not tried by another person on a Pi |
-| NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/hydro-node/host/` | `all` | 85 % of backend code with branches. Node logic: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce |
+| NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/host/` | `all` | 87 % of backend code with branches. Node logic: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce |
 | NFR-OPS-11 | Must | Done | `core/logs.py` |  |  |
-| NFR-OPS-12 | Should | Partly | `simulator/` | `test_node_logic` | Hydroponic nodes with 19 faults. House and poultry nodes come with phase 2. Run with 4 nodes, not 30 |
+| NFR-OPS-12 | Should | Built, not fully verified | `simulator/` | `test_node_logic`, `test_farm_logic` | All three node types, with faults. Run with 6 nodes, not 30 |

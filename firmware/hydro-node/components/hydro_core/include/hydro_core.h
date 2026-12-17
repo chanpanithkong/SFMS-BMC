@@ -6,12 +6,13 @@
 #pragma once
 
 #include <cstdint>
-#include <deque>
 #include <string>
 
-struct cJSON;
+#include "node_core.h"
 
 namespace hydro {
+
+using namespace sfms;
 
 // ---- channels ----
 enum Part { P_PH, P_EC, P_BATTERY, P_TEMP, P_LEVEL, P_FLOAT, P_FLOW, P_MAINS, P_CIRCULATION, P_PH_UP, P_PH_DOWN, P_NUTRIENT_A, P_NUTRIENT_B, PART_COUNT };
@@ -50,11 +51,6 @@ bool parse_config(const cJSON* body, Config& config);
 std::string config_json(const Config& config);
 
 // ---- inputs and outputs ----
-struct Sample {
-    bool ok = false;  // false: the sensor does not answer
-    double value = 0;
-};
-
 struct Inputs {
     bool water = false;  // float contact closed; an open or cut cable reads false (FR-HYDRO-04)
     bool flow = false;
@@ -66,23 +62,6 @@ struct Outputs {
     bool circulation = false;
     Dose dose = NO_DOSE;  // one value, so two dosing outputs can never be ON together (FR-HYDRO-19)
     uint32_t dose_left_ms = 0;
-};
-
-// ---- storage ----
-enum class Load { ok, missing, error };
-
-struct Store {
-    virtual ~Store() = default;
-    virtual Load load(const char* key, std::string& value) = 0;
-    virtual bool save(const char* key, const std::string& value) = 0;  // true only when the value is in flash
-    virtual bool erase(const char* key) = 0;
-};
-
-struct Message {
-    const char* topic;
-    std::string payload;
-    int qos;
-    bool retain;
 };
 
 // Median of the last samples, at least 5 (FR-HYDRO-12)
@@ -109,43 +88,16 @@ private:
 };
 
 constexpr int MAX_PULSE_SEC = 10;  // fixed in firmware (FR-HYDRO-18)
-constexpr int EVENT_SLOTS = 200;   // FR-HYDRO-22 asks for at least 100
 
-class HydroNode {
+class HydroNode : public BaseNode {
 public:
-    // `boot_id` must be new at every start; it makes event IDs unique.
-    HydroNode(Store& settings, Store& events, const std::string& boot_id, const char* boot_reason, const char* firmware, int utc_offset_min = 7 * 60);
-
-    // Reads some of the records left from before the start and returns true after the last one. In small steps, so
-    // that neither circulation nor the control loop waits for the flash (FR-HYDRO-02).
-    bool load_events(int slots);
+    explicit HydroNode(const Start& start);
 
     void tick(uint32_t dt_ms, const Inputs& in);
-    void on_command(const char* payload, size_t length, bool retained);
-    void on_config(const char* payload, size_t length);
-
-    void set_time(int64_t epoch_ms);  // call after every time synchronisation
-    void set_connected(bool connected);
-    void set_health(int rssi, uint32_t free_heap) { rssi_ = rssi, free_heap_ = free_heap; }
-
     Outputs outputs() const;
     const Config& config() const { return config_; }
 
-    // Messages for the broker. Only events are kept while offline.
-    std::deque<Message>& outbox() { return outbox_; }
-    // Oldest stored record. It stays stored until the broker has confirmed it.
-    bool next_event(uint32_t& seq, std::string& payload) const;
-    void confirm_event(uint32_t seq);
-    size_t stored_events() const { return events_.size(); }
-
-    std::string state_json() const;
-
 private:
-    struct Event {
-        std::string boot, type, data;
-        uint32_t seq;
-        int64_t uptime_ms, epoch_ms;  // epoch_ms 0: the clock was not set yet
-    };
     struct Pulse {
         Dose channel = NO_DOSE;
         Dose then = NO_DOSE;
@@ -156,10 +108,7 @@ private:
 
     // storage
     void load();
-    void store_event(const Event& item);
-    bool events_loaded() const { return load_slot_ == EVENT_SLOTS; }
     bool save_dosing(int32_t extra_ms = 0);
-    void event(const char* type, cJSON* data);
 
     // control
     void circulation(uint32_t dt, const Inputs& in);
@@ -182,31 +131,21 @@ private:
     void supply(const Inputs& in);
 
     // messages
-    void send(const char* topic, cJSON* body, int qos, bool retain);
-    void report(uint32_t dt);
-    std::string state_key() const;
+    int config_version() const override { return config_.version; }
+    bool configure(const cJSON* body) override;
+    const char* execute(const std::string& channel, const std::string& action, const cJSON* params, cJSON* data) override;
+    void maintenance_changed() override { override_ = NONE; }
+    std::string broken_sensors() const override;
+    void after_command() override { apply_circulation(programme_on(0)); }
+    void add_state(cJSON* body) const override;
+    std::string state_key() const override;
     void loop_state(Loop loop, const char*& state, const char*& reason) const;
-    const char* execute(const std::string& channel, const std::string& action, const cJSON* params, cJSON* data);
     const char* calibrate(Loop loop, const char* point, cJSON* data);
     int32_t remaining_ms() const;
-    int64_t now_ms() const { return time_offset_ms_ + uptime_ms_; }
-    std::string iso(int64_t epoch_ms) const;
-
-    Store& store_;
-    Store& event_store_;
-    const std::string boot_id_;
-    const char* firmware_;
-    const char* boot_reason_;
-    const int utc_offset_min_;
 
     Config config_;
     bool storage_ok_ = true;
     uint32_t storage_retry_ms_ = 0;
-
-    int64_t uptime_ms_ = 0, time_offset_ms_ = 0;
-    bool time_valid_ = false, connected_ = false;
-    int rssi_ = 0;
-    uint32_t free_heap_ = 0;
 
     // circulation. Everything is OFF at boot (NFR-REL-01).
     bool pump_ = false;
@@ -217,7 +156,7 @@ private:
     bool flow_ = false, flow_fault_ = false;
     uint32_t no_flow_ms_ = 0;
     enum { NONE, RUN, PAUSE } override_ = NONE;
-    int32_t override_ms_ = 0, maintenance_ms_ = 0;
+    int32_t override_ms_ = 0;
     uint32_t phase_ms_ = 0;
     bool phase_on_ = true;
 
@@ -242,19 +181,6 @@ private:
     bool ph_calibrated_ = false, ec_calibrated_ = false;
     double ph7_mv_ = 0, ph4_mv_ = 0, dry_mv_ = 0, standard_mv_ = 0, standard_temp_ = 25;
     double pending_[LOOP_COUNT];  // first calibration point, NAN when not taken
-
-    // messages
-    std::deque<Message> outbox_;
-    std::deque<Event> events_;
-    std::deque<std::string> seen_;
-    uint32_t seq_ = 0;
-    int load_slot_ = 0;
-    std::deque<Event> old_events_;
-    std::string last_key_;
-    int32_t state_in_ms_ = 0, heartbeat_in_ms_ = 0;
 };
-
-// Milliseconds since 1970 from ISO 8601 with `Z` or an offset. Returns false when the text is not a valid time.
-bool parse_time(const char* text, int64_t& epoch_ms);
 
 }  // namespace hydro

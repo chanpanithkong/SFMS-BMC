@@ -1,6 +1,6 @@
 // Navigation: the only file to edit when adding pages to the sidebar (SRS section 4.1).
 import type { LucideIcon } from "lucide-react";
-import { Activity, BellRing, Cpu, Gauge, LayoutDashboard, MapPinned, ScrollText, SlidersHorizontal, Sprout, Users } from "lucide-react";
+import { Activity, BellRing, CalendarClock, Cpu, Egg, Gauge, House, LayoutDashboard, MapPinned, ScrollText, SlidersHorizontal, Sprout, Users } from "lucide-react";
 import { msg } from "@/i18n/key";
 
 export interface NavItem {
@@ -23,8 +23,11 @@ export const NAV_GROUPS: NavGroup[] = [
     capability: "view",
     items: [
       { href: "/", label: msg("Dashboard"), icon: LayoutDashboard },
+      { href: "/house", label: msg("House"), icon: House },
+      { href: "/poultry", label: msg("Poultry"), icon: Egg },
       { href: "/hydroponics", label: msg("Hydroponics"), icon: Sprout },
-      // __MODULE_NAV_ITEMS__  (phase 2: house, poultry, schedules)
+      { href: "/schedules", label: msg("Schedules"), icon: CalendarClock },
+      // __MODULE_NAV_ITEMS__
       { href: "/alerts", label: msg("Alerts"), icon: BellRing },
     ],
   },

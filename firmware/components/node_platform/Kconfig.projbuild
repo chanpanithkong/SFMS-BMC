@@ -1,0 +1,33 @@
+menu "SFMS node"
+
+    config SFMS_OUTPUT_ACTIVE_LOW
+        bool "Outputs are ON at low level"
+        default n
+        help
+            For relay boards that switch ON at 0 V. Every output then needs an external pull-up instead of a pull-down (IF-HW-01).
+
+    config SFMS_STATUS_LED
+        int "GPIO of the status LED, -1 for none"
+        range -1 33
+        default 2
+        help
+            GPIO 2 is the blue LED on most boards. Fast blinking: the clock is not set. Slow: no server. Steady: all is well.
+            Do not use a pin that the Devices page gives to an output.
+
+    config SFMS_UTC_OFFSET_MIN
+        int "Minutes that local time is ahead of UTC"
+        range -720 840
+        default 420
+
+    config SFMS_BENCH
+        bool "Test build: take the inputs from the serial console"
+        default n
+        help
+            Never use this with real loads: the node then does not see its sensors.
+
+    config SFMS_QEMU_NETWORK
+        bool "Use the Ethernet port of the QEMU emulator instead of Wi-Fi"
+        depends on SFMS_BENCH
+        default n
+
+endmenu

@@ -5,7 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 TIME = r"^([01]\d|2[0-3]):[0-5]\d$"
 DOSE_CHANNELS = ("ph_up", "ph_down", "nutrient_a", "nutrient_b")
-UNITS = {"ph": "pH", "ec": "mS/cm", "solution_temp": "°C", "level": "%", "temperature": "°C", "humidity": "%"}
+UNITS = {"ph": "pH", "ec": "mS/cm", "solution_temp": "°C", "level": "%", "temperature": "°C", "humidity": "%",
+         "brooder_temp": "°C", "water_temp": "°C"}
 
 
 class HydroSettings(BaseModel):

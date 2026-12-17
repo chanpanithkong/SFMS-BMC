@@ -60,8 +60,8 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 | Phase | Content | State |
 | --- | --- | --- |
 | 1 | Sign-in, users, zones, devices, MQTT, live data, alerts, Telegram, hydroponics, administration, node simulator | Built; see `docs/TRACEABILITY.md` |
-| 2 | Poultry and house control, schedules | Not started |
-| 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Firmware of the hydroponic node built, see `docs/HYDRO_NODE.md`; the rest not started |
+| 2 | Poultry and house control, schedules | Built with simulated nodes, without air conditioners (OI-07); see `docs/TRACEABILITY.md` |
+| 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Firmware of all three node types built (`docs/NODE_FIRMWARE.md`), not yet run on real hardware; wiring and commissioning not started |
 
 **Out of scope for version 1**
 
@@ -611,12 +611,15 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | Hydroponics | `GET /api/hydroponics/zones/{id}`, `GET /api/hydroponics/zones/{id}/events` | `viewer` |
 | Hydroponics | `POST /api/hydroponics/zones/{id}/circulation/run`, `/circulation/pause`, `/circulation/resume` | `user` |
 | Hydroponics | `PATCH /api/hydroponics/zones/{id}/settings`; `POST /api/hydroponics/zones/{id}/dose`, `/calibrate` | `admin` |
+| Poultry | `GET /api/poultry/zones/{id}`, `GET /api/poultry/zones/{id}/events` | `viewer` |
+| Poultry | `PATCH /api/poultry/zones/{id}/settings` | `admin` |
 | Schedules | `GET /api/schedules` | `viewer` |
 | Schedules | `POST /api/schedules`; `PATCH, DELETE /api/schedules/{id}` | `user` (`admin` for `high_power`) |
 | Alerts | `GET /api/alerts` | `viewer` |
 | Alerts | `POST /api/alerts/{id}/ack` | `user` |
 | Admin | `/api/admin/users`, `/devices`, `/zones`, `/alert-rules`, `/event-logs` (and `/event-logs/export`) | `admin` |
 | Admin | `POST /api/admin/users/{id}/reset-password`, `/revoke-sessions`; `/api/admin/devices/{id}/rotate-credentials`; `/api/admin/alert-rules/{id}/test` | `admin` |
+| Admin | `POST /api/admin/devices/{id}/parts`, `DELETE /api/admin/devices/{id}/parts/{part_id}` | `admin` |
 | Admin | `POST /api/admin/devices/{id}/maintenance`, `POST /api/admin/devices/{id}/firmware` | `admin` |
 | Admin | `GET /api/admin/system/health` | `admin` |
 | Liveness | `GET /api/health`, returning status only, with no version or host data | Public |
@@ -670,6 +673,8 @@ Example command and ACK:
 | `dev:seen:{uid}` | Last message time | None |
 | `alert:cooldown:{rule}:{device}` | Deduplication | Rule cooldown |
 | `sched:done:{schedule}:{time}` | Execute-once lock | 24 h |
+| `sched:queue`, `sched:cursor` | Due schedules on their way from the worker to the backend, and the last checked time | None |
+| `clock:synced`, `worker:clock` | Clock was synchronised since the server started, and its state for the health page | None; 90 s |
 | `worker:heartbeat` | Worker liveness, written every 30 s | 90 s |
 | `arq:*` | ARQ queue data | Managed by ARQ |
 

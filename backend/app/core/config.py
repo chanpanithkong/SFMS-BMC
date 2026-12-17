@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     TELEGRAM_GROUP_CHAT_IDS: List[str] = []
 
     COMMAND_TIMEOUT_SEC: float = 5.0
+    CLOCK_TRUSTED: bool = False  # true on a Pi with a battery-backed clock (NFR-REL-06)
 
     def check(self) -> None:
         """Raise when a required secret is missing, short or still the example value."""

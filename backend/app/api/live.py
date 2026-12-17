@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.api.common import Page, device_out, get_zone, hydro_out, live_out, zone_out
+from app.api.common import Page, device_out, event_page, get_zone, hydro_out, live_out, outputs_out, poultry_out, zone_out
 from app.core.database import get_db
 from app.core.deps import Current, require
 from app.core.errors import AppError
@@ -28,7 +28,7 @@ router = APIRouter()
 async def _zones(db: AsyncSession, kind: Optional[str] = None) -> list:
     stmt = select(Zone).where(Zone.removed_at.is_(None)).order_by(Zone.created_at)
     zones = (await db.scalars(stmt.where(Zone.type == kind) if kind else stmt)).all()
-    devices = (await db.scalars(select(Device).where(Device.removed_at.is_(None)))).all()
+    devices = (await db.scalars(select(Device).where(Device.removed_at.is_(None)).order_by(Device.created_at))).all()
     out = []
     for zone in zones:
         own = [d for d in devices if d.zone_id == zone.id]
@@ -36,6 +36,10 @@ async def _zones(db: AsyncSession, kind: Optional[str] = None) -> list:
         item = {**zone_out(zone), "nodes": [{**device_out(n), **live_out(n.id)} for n in nodes]}
         if zone.type == "hydroponic":
             item["hydro"] = hydro_out(zone, nodes[0] if nodes else None, own)
+        elif zone.type == "poultry":
+            item["poultry"] = poultry_out(zone, nodes[0] if nodes else None, own)
+        else:
+            item["outputs"] = outputs_out(own)
         out.append(item)
     return out
 
@@ -158,14 +162,7 @@ async def hydro_events(
     db: AsyncSession = Depends(get_db),
 ):
     await get_zone(db, zone_id, "hydroponic")
-    stmt = select(EventLog).where(EventLog.zone_id == zone_id, EventLog.event_type == f"hydro.{type}" if type else EventLog.event_type.like("hydro.%"))
-    if from_:
-        stmt = stmt.where(EventLog.ts >= aware(from_))
-    if to:
-        stmt = stmt.where(EventLog.ts < aware(to))
-    rows, total = await page.run(db, stmt.order_by(EventLog.ts.desc()))
-    return page.wrap([{"id": str(r.id), "ts": iso(r.ts), "type": r.event_type.removeprefix("hydro."), "result": r.result, "details": r.details}
-                      for r in rows], total)
+    return await event_page(db, zone_id, "hydro", page, type, aware(from_) if from_ else None, aware(to) if to else None)
 
 
 @router.post("/hydroponics/zones/{zone_id}/circulation/run")
@@ -281,5 +278,5 @@ async def acknowledge(alert_id: uuid.UUID, current: Current = Depends(require("a
     if done is None:
         done = log_event(db, "alert.acked", current=current, ref_id=alert_id, device_id=alert.device_id, zone_id=alert.zone_id)
         await db.commit()
-        engine.acknowledge(alert_id)
+        await engine.acknowledge(alert_id)
     return {"id": str(alert_id), "acked_at": iso(done.ts)}

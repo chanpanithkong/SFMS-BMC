@@ -4,16 +4,15 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "cJSON.h"
 #include "hydro_core.h"
+#include "node_json.h"
 
 namespace hydro {
 
 namespace {
 
-constexpr int32_t SECOND = 1000, MINUTE = 60 * SECOND;
 constexpr uint32_t DAY = 24 * 60 * MINUTE;
-constexpr uint32_t WATER_STEADY = MINUTE, FLOW_FAULT = 30 * SECOND, SAMPLE = 30 * SECOND, REPORT = 30 * SECOND;
+constexpr uint32_t WATER_STEADY = MINUTE, FLOW_FAULT = 30 * SECOND, SAMPLE = 30 * SECOND;
 constexpr uint32_t FLOAT_DEBOUNCE = 200, FIRST_START = SECOND, ADC_INTERVAL = 100, WINDOW_SAVE = 10 * MINUTE;
 constexpr double MIN_EFFECT[LOOP_COUNT] = {0.1, 0.05};
 constexpr double PLAUSIBLE[METRIC_COUNT][2] = {{3, 10}, {0, 5}, {0, 50}, {0, 100}};
@@ -32,66 +31,7 @@ const char* const NO_EFFECT_REASON[LOOP_COUNT] = {"ph_dosing_no_effect", "ec_dos
 
 Loop loop_of(Dose channel) { return channel <= PH_DOWN ? PH : EC; }
 Part part_of(Dose channel) { return static_cast<Part>(P_PH_UP + static_cast<int>(channel)); }
-double rounded(double value, double scale) { return std::round(value * scale) / scale; }
-int seconds(int32_t ms) { return (ms + 999) / 1000; }  // rounded up: 0 only when the time is over
-int32_t sub(int32_t value, uint32_t dt) { return value > static_cast<int32_t>(dt) ? value - static_cast<int32_t>(dt) : 0; }
-
-void add_number(cJSON* object, const char* key, double value) {
-    cJSON_AddItemToObject(object, key, std::isnan(value) ? cJSON_CreateNull() : cJSON_CreateNumber(value));
-}
-void add_text(cJSON* object, const char* key, const char* value) {
-    cJSON_AddItemToObject(object, key, value ? cJSON_CreateString(value) : cJSON_CreateNull());
-}
-std::string take(cJSON* object) {
-    char* text = cJSON_PrintUnformatted(object);
-    std::string result = text ? text : "";
-    cJSON_free(text);
-    cJSON_Delete(object);
-    return result;
-}
-const char* text_of(const cJSON* object, const char* key) {
-    const cJSON* item = cJSON_GetObjectItemCaseSensitive(object, key);
-    return cJSON_IsString(item) ? item->valuestring : "";
-}
-bool version_one(const cJSON* body) {
-    const cJSON* v = cJSON_GetObjectItemCaseSensitive(body, "v");
-    return cJSON_IsNumber(v) && v->valuedouble == 1;
-}
-
-int64_t days_from_civil(int y, int m, int d) {
-    y -= m <= 2;
-    const int era = y / 400, yoe = y - era * 400;
-    const int doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-    return era * 146097LL + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-}
-
-std::string event_key(uint32_t seq) {
-    char key[8];
-    snprintf(key, sizeof key, "e%u", static_cast<unsigned>(seq % EVENT_SLOTS));
-    return key;
-}
-
 }  // namespace
-
-bool parse_time(const char* text, int64_t& epoch_ms) {
-    int y, mo, d, h, mi, s, end = 0;
-    if (sscanf(text, "%4d-%2d-%2dT%2d:%2d:%2d%n", &y, &mo, &d, &h, &mi, &s, &end) != 6) return false;
-    if (y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h < 0 || h > 23 || mi < 0 || mi > 59 || s < 0 || s > 60) return false;
-    const char* p = text + end;
-    int ms = 0;
-    if (*p == '.') {
-        int scale = 100;
-        for (p++; *p >= '0' && *p <= '9'; p++, scale /= 10) ms += (*p - '0') * scale;
-    }
-    int offset = 0;
-    if (strcmp(p, "Z")) {
-        int oh, om;
-        if ((*p != '+' && *p != '-') || sscanf(p + 1, "%2d:%2d%n", &oh, &om, &end) != 2 || p[1 + end]) return false;
-        offset = (oh * 60 + om) * (*p == '-' ? -1 : 1);
-    }
-    epoch_ms = ((days_from_civil(y, mo, d) * 24 + h) * 60 + mi - offset) * 60000LL + s * 1000 + ms;
-    return true;
-}
 
 // ---- median ----
 void Median::add(const Sample& sample) {
@@ -126,15 +66,11 @@ bool DistanceReader::feed(uint8_t byte) {
 }
 
 // ---- start and storage ----
-HydroNode::HydroNode(Store& settings, Store& events, const std::string& boot_id, const char* boot_reason, const char* firmware, int utc_offset_min)
-    : store_(settings), event_store_(events), boot_id_(boot_id), firmware_(firmware), boot_reason_(boot_reason), utc_offset_min_(utc_offset_min) {
+HydroNode::HydroNode(const Start& start) : BaseNode(start) {
     std::fill(reading_, reading_ + METRIC_COUNT, NAN);
     std::fill(pending_, pending_ + LOOP_COUNT, NAN);
     load();
     lockout_ms_ = config_.settings.lockout_min * MINUTE;  // a full lockout at every boot (FR-HYDRO-18)
-    cJSON* data = cJSON_CreateObject();
-    add_text(data, "reason", boot_reason);
-    event("boot", data);
 }
 
 void HydroNode::load() {
@@ -160,39 +96,6 @@ void HydroNode::load() {
     if (store_.load("cal_ec", text) == Load::ok) ec_calibrated_ = sscanf(text.c_str(), "%lf %lf %lf", &dry_mv_, &standard_mv_, &standard_temp_) == 3;
 }
 
-bool HydroNode::load_events(int slots) {
-    if (events_loaded()) return true;
-    for (; slots > 0 && !events_loaded(); slots--) {
-        std::string text;
-        if (event_store_.load(event_key(load_slot_++).c_str(), text) != Load::ok) continue;
-        char boot[24], type[24];
-        unsigned seq;
-        long long uptime, epoch;
-        int end = 0;
-        if (sscanf(text.c_str(), "%23s %u %lld %lld %23s %n", boot, &seq, &uptime, &epoch, type, &end) != 5 || !end) continue;
-        old_events_.push_back({boot, type, text.substr(end), seq, uptime, epoch});
-    }
-    if (!events_loaded()) return false;
-    std::sort(old_events_.begin(), old_events_.end(), [](const Event& a, const Event& b) { return a.seq < b.seq; });
-    seq_ = old_events_.empty() ? 0 : old_events_.back().seq;
-    events_.swap(old_events_);
-    for (Event& item : old_events_) {  // made since the start: they come after the old ones
-        item.seq = ++seq_;
-        if (events_.size() >= EVENT_SLOTS) events_.pop_front();
-        store_event(item);
-        events_.push_back(std::move(item));
-    }
-    old_events_.clear();
-    return true;
-}
-
-void HydroNode::store_event(const Event& item) {
-    char head[112];
-    snprintf(head, sizeof head, "%s %u %lld %lld %s ", item.boot.c_str(), static_cast<unsigned>(item.seq), static_cast<long long>(item.uptime_ms),
-             static_cast<long long>(item.epoch_ms), item.type.c_str());
-    event_store_.save(event_key(item.seq).c_str(), head + item.data);  // after a failure the copy in memory is still sent
-}
-
 // `extra_ms` is added to the running channel, so that a power cut during a pulse counts the whole pulse.
 bool HydroNode::save_dosing(int32_t extra_ms) {
     int used[DOSE_COUNT];
@@ -204,38 +107,9 @@ bool HydroNode::save_dosing(int32_t extra_ms) {
     return storage_ok_;
 }
 
-void HydroNode::event(const char* type, cJSON* data) {
-    if (events_.size() >= EVENT_SLOTS) events_.pop_front();  // its place in flash is used again now
-    Event item{boot_id_, type, take(data), ++seq_, uptime_ms_, time_valid_ ? now_ms() : 0};
-    if (events_loaded()) store_event(item);
-    events_.push_back(std::move(item));
-}
-
-bool HydroNode::next_event(uint32_t& seq, std::string& payload) const {
-    if (events_.empty() || !time_valid_ || !events_loaded()) return false;
-    const Event& item = events_.front();
-    // Without a clock at that time: this boot is calculated back, an earlier boot gets the start of this one
-    int64_t ts = item.epoch_ms ? item.epoch_ms : time_offset_ms_ + (item.boot == boot_id_ ? item.uptime_ms : 0);
-    cJSON* body = cJSON_CreateObject();
-    cJSON_AddNumberToObject(body, "v", 1);
-    cJSON_AddStringToObject(body, "ts", iso(ts).c_str());
-    cJSON_AddStringToObject(body, "event_id", (item.boot + "-" + std::to_string(item.seq)).c_str());
-    cJSON_AddStringToObject(body, "type", item.type.c_str());
-    cJSON_AddRawToObject(body, "data", item.data.c_str());
-    payload = take(body);
-    seq = item.seq;
-    return true;
-}
-
-void HydroNode::confirm_event(uint32_t seq) {
-    if (events_.empty() || events_.front().seq != seq) return;
-    event_store_.erase(event_key(seq).c_str());
-    events_.pop_front();
-}
-
 // ---- main loop ----
 void HydroNode::tick(uint32_t dt, const Inputs& in) {
-    uptime_ms_ += dt;
+    advance(dt);
     window_ms_ += dt;
     if (window_ms_ >= DAY) {
         window_ms_ -= DAY;
@@ -269,8 +143,8 @@ bool HydroNode::programme_on(uint32_t dt) {
         return true;
     }
     bool night = false;
-    if (time_valid_ && s.night_on_min) {  // without valid time the day values apply (FR-HYDRO-01)
-        const int local = static_cast<int>((now_ms() / MINUTE + utc_offset_min_) % 1440);
+    if (time_valid() && s.night_on_min) {  // without valid time the day values apply (FR-HYDRO-01)
+        const int local = static_cast<int>(local_ms() / MINUTE % 1440);
         night = s.day_start < s.night_start ? local < s.day_start || local >= s.night_start : local >= s.night_start && local < s.day_start;
     }
     const int on = night ? s.night_on_min : s.day_on_min, off = night ? s.night_off_min : s.day_off_min;
@@ -284,11 +158,6 @@ bool HydroNode::programme_on(uint32_t dt) {
 
 void HydroNode::circulation(uint32_t dt, const Inputs& in) {
     const bool planned = programme_on(dt);
-    if (maintenance_ms_ > 0 && (maintenance_ms_ = sub(maintenance_ms_, dt)) == 0) {
-        cJSON* data = cJSON_CreateObject();
-        add_text(data, "result", "ended");
-        event("maintenance", data);
-    }
     if (override_ != NONE && (override_ms_ = sub(override_ms_, dt)) == 0) override_ = NONE;
 
     // Small waves must not stop the pump, so a low level counts after 0.2 s (limit of FR-HYDRO-03: 1 s)
@@ -315,7 +184,7 @@ void HydroNode::apply_circulation(bool planned) {
         reason = "tank_low";
     } else if (!started_) {
         reason = "starting";
-    } else if (maintenance_ms_ > 0) {
+    } else if (maintenance()) {
         reason = "maintenance";
     } else if (override_ == PAUSE) {
         reason = "paused";
@@ -436,9 +305,17 @@ void HydroNode::publish_readings() {
     send("telemetry", body, 0, false);
 }
 
+std::string HydroNode::broken_sensors() const {
+    std::string names;
+    for (int m = 0; m < METRIC_COUNT; m++)
+        if (config_.channels.has(METRIC_PART[m]) && std::isnan(reading_[m])) names += std::string(" ") + METRICS[m] + " ";
+    return names;
+}
+
 // ---- dosing ----
 const char* HydroNode::block_reason(int loop) const {
-    if (maintenance_ms_ > 0) return "maintenance_active";
+    if (maintenance()) return "maintenance_active";
+    if (updating()) return "updating";
     if (tank_low_ || water_blocked_) return "tank_low";
     if (!pump_ || !flow_) return "dosing_blocked";
     if (!storage_ok_) return "storage";  // the daily total could not be kept (FR-HYDRO-18)
@@ -558,29 +435,6 @@ void HydroNode::automatic() {
 }
 
 // ---- reports ----
-std::string HydroNode::iso(int64_t epoch_ms) const {
-    int64_t days = epoch_ms / DAY, rest = epoch_ms % DAY;
-    // Civil date from days since 1970 (Howard Hinnant's algorithm, years after 1970 only)
-    days += 719468;
-    const int era = static_cast<int>(days / 146097), doe = static_cast<int>(days - era * 146097LL);
-    const int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365, doy = doe - (365 * yoe + yoe / 4 - yoe / 100), mp = (5 * doy + 2) / 153;
-    const int day = doy - (153 * mp + 2) / 5 + 1, month = mp < 10 ? mp + 3 : mp - 9, year = yoe + era * 400 + (month <= 2);
-    char text[64];
-    snprintf(text, sizeof text, "%04d-%02d-%02dT%02d:%02d:%02d.%03dZ", year, month, day, static_cast<int>(rest / 3600000),
-             static_cast<int>(rest / 60000 % 60), static_cast<int>(rest / 1000 % 60), static_cast<int>(rest % 1000));
-    return text;
-}
-
-void HydroNode::send(const char* topic, cJSON* body, int qos, bool retain) {
-    if (!connected_) {
-        cJSON_Delete(body);
-        return;
-    }
-    cJSON_AddNumberToObject(body, "v", 1);
-    cJSON_AddStringToObject(body, "ts", iso(now_ms()).c_str());
-    outbox_.push_back({topic, take(body), qos, retain});
-}
-
 void HydroNode::loop_state(Loop loop, const char*& state, const char*& reason) const {
     reason = nullptr;
     if (no_effect_[loop] >= NO_EFFECT_LIMIT) {
@@ -596,7 +450,7 @@ void HydroNode::loop_state(Loop loop, const char*& state, const char*& reason) c
 
 int32_t HydroNode::remaining_ms() const {
     if (override_ != NONE) return override_ms_;
-    if (maintenance_ms_ > 0) return maintenance_ms_;
+    if (maintenance()) return maintenance_ms();
     return water_blocked_ && !tank_low_ ? static_cast<int32_t>(WATER_STEADY - steady_ms_) : 0;
 }
 
@@ -606,17 +460,12 @@ std::string HydroNode::state_key() const {
     int limits = 0;
     for (Dose channel : {PH_UP, PH_DOWN, NUTRIENT_A, NUTRIENT_B}) limits |= limited(channel) << channel;
     char key[200];
-    snprintf(key, sizeof key, "%d %d %d %s %d%d%d%d%d%d %s %s %s %s %d %d %d", config_.version, maintenance_ms_ > 0, pump_, reason_, flow_, flow_fault_, tank_low_, mains_,
+    snprintf(key, sizeof key, "%d %s %d%d%d%d%d%d %s %s %s %s %d %d %d", pump_, reason_, flow_, flow_fault_, tank_low_, mains_,
              battery_low_, battery_lost_, state[PH], reason[PH] ? reason[PH] : "", state[EC], reason[EC] ? reason[EC] : "", pulse_.channel, lockout_ms_ > 0, limits);
     return key;
 }
 
-std::string HydroNode::state_json() const {
-    cJSON* body = cJSON_CreateObject();
-    cJSON_AddNumberToObject(body, "v", 1);
-    cJSON_AddStringToObject(body, "ts", iso(now_ms()).c_str());
-    cJSON_AddNumberToObject(body, "config_version", config_.version);
-    cJSON_AddNumberToObject(body, "maintenance_sec", seconds(maintenance_ms_));
+void HydroNode::add_state(cJSON* body) const {
     cJSON* circulation = cJSON_AddObjectToObject(body, "circulation");
     cJSON_AddBoolToObject(circulation, "on", pump_);
     add_text(circulation, "state", reason_);
@@ -645,50 +494,12 @@ std::string HydroNode::state_json() const {
         cJSON_AddNumberToObject(used, DOSES[channel], used_ms_[channel]);
         if (limited(channel)) cJSON_AddItemToArray(limits, cJSON_CreateString(DOSES[channel]));
     }
-    return take(body);
-}
-
-void HydroNode::report(uint32_t dt) {
-    if (!connected_) return;
-    state_in_ms_ -= static_cast<int32_t>(dt);
-    std::string key = state_key();
-    if (state_in_ms_ <= 0 || key != last_key_) {
-        last_key_ = key;
-        state_in_ms_ = REPORT;
-        outbox_.push_back({"state", state_json(), 1, true});
-    }
-    heartbeat_in_ms_ -= static_cast<int32_t>(dt);
-    if (heartbeat_in_ms_ > 0) return;
-    heartbeat_in_ms_ = REPORT;
-    cJSON* body = cJSON_CreateObject();
-    cJSON_AddNumberToObject(body, "rssi", rssi_);
-    cJSON_AddNumberToObject(body, "uptime_sec", static_cast<double>(uptime_ms_ / 1000));
-    cJSON_AddNumberToObject(body, "free_heap", free_heap_);
-    add_text(body, "firmware", firmware_);
-    add_text(body, "restart_reason", boot_reason_);
-    send("heartbeat", body, 0, false);
 }
 
 // ---- messages from the server ----
-void HydroNode::set_time(int64_t epoch_ms) {
-    time_offset_ms_ = epoch_ms - uptime_ms_;
-    time_valid_ = true;
-}
-
-void HydroNode::set_connected(bool connected) {
-    if (connected == connected_) return;
-    connected_ = connected;
-    outbox_.clear();  // values from before the interruption are old; events are stored separately
-    state_in_ms_ = heartbeat_in_ms_ = 0;
-}
-
-void HydroNode::on_config(const char* payload, size_t length) {
-    cJSON* body = cJSON_ParseWithLength(payload, length);
+bool HydroNode::configure(const cJSON* body) {
     Config next = config_;
-    const bool good = version_one(body) && parse_config(body, next);
-    cJSON_Delete(body);
-    // Save first, then apply and report the version (NFR-REL-11)
-    if (!good || next.version == config_.version || !store_.save("config", config_json(next))) return;
+    if (!parse_config(body, next) || next.version == config_.version || !store_.save("config", config_json(next))) return false;
     const Config old = config_;
     config_ = next;
     if (!(old.channels == next.channels)) {  // the outputs are about to move to other pins
@@ -708,33 +519,7 @@ void HydroNode::on_config(const char* payload, size_t length) {
     }
     if (cleared) save_dosing(pulse_.left_ms);
     if (next.settings.daily_limit_sec != old.settings.daily_limit_sec) std::fill(refused_, refused_ + DOSE_COUNT, false);
-    report(0);
-}
-
-// Expired, retained and repeated commands are ignored (IF-MQTT-02)
-void HydroNode::on_command(const char* payload, size_t length, bool retained) {
-    if (retained || !time_valid_) return;  // without a clock the node cannot know whether a command is old
-    cJSON* body = cJSON_ParseWithLength(payload, length);
-    const std::string id = text_of(body, "cmd_id");
-    int64_t expires = 0;
-    if (!version_one(body) || id.empty() || id.size() > 40 || !parse_time(text_of(body, "expires_at"), expires) || expires < now_ms() ||
-        std::find(seen_.begin(), seen_.end(), id) != seen_.end()) {
-        cJSON_Delete(body);
-        return;
-    }
-    seen_.push_back(id);
-    if (seen_.size() > 50) seen_.pop_front();
-    cJSON* data = cJSON_CreateObject();
-    const char* reason = execute(text_of(body, "channel"), text_of(body, "action"), cJSON_GetObjectItemCaseSensitive(body, "params"), data);
-    cJSON_Delete(body);
-    cJSON* answer = cJSON_CreateObject();
-    add_text(answer, "cmd_id", id.c_str());
-    add_text(answer, "result", reason ? "rejected" : "ok");
-    add_text(answer, "reason", reason);
-    cJSON_AddItemToObject(answer, "data", data);
-    send("ack", answer, 1, false);
-    apply_circulation(programme_on(0));
-    report(0);
+    return true;
 }
 
 const char* HydroNode::execute(const std::string& channel, const std::string& action, const cJSON* params, cJSON* data) {
@@ -751,22 +536,10 @@ const char* HydroNode::execute(const std::string& channel, const std::string& ac
         const bool run = action == "run";
         if (!run && action != "pause") return "rejected";
         if (!within(60, run ? 3600 : 1800)) return "duration_out_of_range";
-        if (maintenance_ms_ > 0) return "maintenance_active";
+        if (maintenance()) return "maintenance_active";
         if (run && (tank_low_ || water_blocked_)) return "tank_low";
         override_ = run ? RUN : PAUSE;
         override_ms_ = ms;
-        return nullptr;
-    }
-    if (channel == "node" && action == "maintenance") {
-        if (duration != 0 && !within(300, 7200)) return "duration_out_of_range";
-        if (ms || maintenance_ms_) {
-            cJSON* details = cJSON_CreateObject();
-            add_text(details, "result", ms ? "started" : "ended");
-            add_number(details, "duration_sec", duration);
-            event("maintenance", details);
-        }
-        maintenance_ms_ = ms;
-        override_ = NONE;
         return nullptr;
     }
     for (Loop loop : {PH, EC})

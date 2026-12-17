@@ -1,6 +1,6 @@
 """FR-HYDRO rules of the node, checked on the simulated node alone.
 
-`make -C firmware/hydro-node/host test` runs the same tests on the C++ logic of the ESP32 firmware as well.
+`make -C firmware/host test` runs the same tests on the C++ logic of the ESP32 firmware as well.
 """
 import os
 from datetime import datetime, timedelta, timezone
@@ -11,7 +11,7 @@ from simulator.node import DEFAULTS, DOSE_CHANNELS, HydroNode
 
 NODES = [HydroNode]
 if os.environ.get("SFMS_FIRMWARE_LIB"):
-    from firmware_node import FirmwareNode
+    from hydro_firmware import FirmwareNode
 
     NODES.append(FirmwareNode)
 

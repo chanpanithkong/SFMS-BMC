@@ -36,6 +36,7 @@ from app.services.hub import hub  # noqa: E402
 from app.services.mqtt import link  # noqa: E402
 from app.services.runtime import runtime  # noqa: E402
 from app.services.seed import seed  # noqa: E402
+from simulator.farm import HouseNode, PoultryNode  # noqa: E402
 from simulator.node import HydroNode  # noqa: E402
 
 PASSWORD = "Lettuce-grower-77"
@@ -160,6 +161,35 @@ def make_zone(client, admin, env):
         return await add_zone(client, admin, env, number, online)
 
     return make
+
+
+async def add_farm(client, admin, broker, kind, number):
+    """Register a house or poultry zone with a simulated node. Returns (zone id, node id, simulated node, {output name: id})."""
+    make, prefix = {"house": (HouseNode, "house"), "poultry": (PoultryNode, "coop")}[kind]
+    zone = (await client.post("/api/admin/zones", headers=admin, json={"name_en": f"{kind} {number}", "type": kind})).json()
+    uid = f"{prefix}-{number}"
+    sim = broker.nodes[uid] = make(uid, start=clock.now(), seed=number)
+    answer = await client.post("/api/admin/devices", headers=admin, json={"device_uid": uid, "type": f"{kind}_node", "zone_id": zone["id"], "name_en": f"Node {uid}"})
+    assert answer.status_code == 201, answer.text
+    node = answer.json()
+    if kind == "house":
+        for part in ({"type": "lamp", "name_en": "Lamp", "channel": "gpio23"}, {"type": "fan", "name_en": "Fan", "channel": "gpio25"},
+                     {"type": "appliance", "name_en": "Cooker", "channel": "gpio4", "max_runtime_sec": 1800}):
+            added = await client.post(f"/api/admin/devices/{node['id']}/parts", headers=admin, json=part)
+            assert added.status_code == 201, added.text
+        node = added.json()
+    await broker.advance(35)
+    return zone["id"], node["id"], sim, {c["name_en"]: c["id"] for c in node["children"]}
+
+
+@pytest.fixture
+def make_house(client, admin, env):
+    return lambda number=1: add_farm(client, admin, env, "house", number)
+
+
+@pytest.fixture
+def make_coop(client, admin, env):
+    return lambda number=1: add_farm(client, admin, env, "poultry", number)
 
 
 @pytest.fixture

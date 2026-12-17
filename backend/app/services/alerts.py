@@ -17,8 +17,8 @@ from app.models import AlertRule, EventLog
 from app.services.audit import log_event
 from app.services.clock import clock, iso
 from app.services.hub import hub
-from app.services.hydro import UNITS, ZONE_THRESHOLDS, HydroSettings
-from app.services.rules import BY_CODE
+from app.services.hydro import UNITS, ZONE_THRESHOLDS
+from app.services.rules import BY_CODE, ONE_TIME
 
 log = logging.getLogger("shf.alerts")
 Key = Tuple[uuid.UUID, Optional[uuid.UUID]]
@@ -115,7 +115,7 @@ class AlertEngine:
         if rule is not None and on is not None:
             await self._check(rule, on, subject, since, extra)
 
-    async def reading(self, metric: str, value: float, subject: Subject, settings: Optional[HydroSettings] = None) -> None:
+    async def reading(self, metric: str, value: float, subject: Subject, settings: Any = None) -> None:
         for rule in list(self.rules):
             if rule.metric != metric or rule.operator is None:
                 continue
@@ -243,11 +243,14 @@ class AlertEngine:
                 "device_id": str(active.subject.device_id) if active.subject.device_id else None,
                 "zone_id": str(active.subject.zone_id) if active.subject.zone_id else None}
 
-    def acknowledge(self, alert_id: uuid.UUID) -> None:
-        for active in self.active.values():
-            if active.alert_id == alert_id:
-                active.acked = True
-                hub.broadcast("alert.acked", self._event(active, clock.now()))
+    async def acknowledge(self, alert_id: uuid.UUID) -> None:
+        async with self._lock:
+            for key, active in list(self.active.items()):
+                if active.alert_id == alert_id:
+                    active.acked = True
+                    hub.broadcast("alert.acked", self._event(active, clock.now()))
+                    if active.details.get("code") in ONE_TIME:
+                        await self._clear(key, silent=True, reason="acknowledged")
 
 
 engine = AlertEngine()

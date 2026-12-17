@@ -1,11 +1,12 @@
 "use client";
 
-import { AlertTriangle, Cpu, KeyRound, Pencil, Plus, Trash2, Wrench } from "lucide-react";
+import { AlertTriangle, Cpu, KeyRound, Pencil, Plus, ToggleRight, Trash2, Wrench } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Check, Confirm, Empty, Field, FormButtons, Load, OnlineBadge, useAction } from "@/components/common";
 import { MaintenanceDialog } from "@/components/hydro-dialogs";
 import { useApi, useLive } from "@/components/live";
+import { PartsDialog } from "@/components/node-parts";
 import { Badge, Button, Card, Input, Modal, PageHeader, Select } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { api } from "@/lib/api";
@@ -20,7 +21,7 @@ interface Credentials {
   topic_prefix: string;
 }
 type Zones = Pick<Zone, "id" | "name_en" | "name_km" | "type">[];
-type Action = { kind: "edit" | "rotate" | "remove" | "maintenance"; node: AdminNode };
+type Action = { kind: "edit" | "parts" | "rotate" | "remove" | "maintenance"; node: AdminNode };
 
 const ZONE_OF: Record<string, ZoneType> = { hydroponic_node: "hydroponic", house_node: "house", poultry_node: "poultry" };
 const REJECTED: Record<string, string> = {
@@ -109,6 +110,12 @@ export default function DevicesPage() {
                         <Pencil className="size-4" />
                         {tr("Edit")}
                       </Button>
+                      {n.type !== "hydroponic_node" && (
+                        <Button variant="outline" size="lg" disabled={!connected} onClick={() => setAction({ kind: "parts", node: n })}>
+                          <ToggleRight className="size-4" />
+                          {tr("Sensors and outputs")}
+                        </Button>
+                      )}
                       <Button variant="outline" size="lg" disabled={!connected || !n.online} onClick={() => setAction({ kind: "maintenance", node: n })}>
                         <Wrench className="size-4" />
                         {tr("Maintenance")}
@@ -148,6 +155,7 @@ export default function DevicesPage() {
         />
       )}
       {action?.kind === "edit" && <EditDialog node={action.node} zones={zones.data ?? []} onClose={close} onDone={devices.reload} />}
+      {action?.kind === "parts" && <PartsDialog node={devices.data?.items.find((n) => n.id === action.node.id) ?? action.node} onClose={close} onDone={devices.reload} />}
       {action?.kind === "maintenance" && (
         <MaintenanceDialog
           deviceId={action.node.id}
@@ -323,7 +331,7 @@ function EditDialog({ node, zones, onClose, onDone }: { node: AdminNode; zones: 
             <Check label="Device may connect" checked={enabled} onChange={setEnabled} />
           </div>
         </div>
-        {parts.length > 0 && (
+        {node.type === "hydroponic_node" && parts.length > 0 && (
           <fieldset>
             <legend className="text-base font-semibold">{tr("Sensors and outputs")}</legend>
             <p className="mb-3 text-muted-foreground">{tr("The channel is the pin of the ESP32 (gpio), of the output board (exp) or of the analogue board (adc).")}</p>

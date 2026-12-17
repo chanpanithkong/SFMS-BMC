@@ -31,6 +31,10 @@ export interface NodeState {
   flow_fault?: boolean;
   tank?: "ok" | "low";
   supply?: { mains: boolean; battery: "ok" | "low" | "disconnected"; battery_v: number | null };
+  time_valid?: boolean;
+  failsafes?: string[];
+  setpoint?: number | null;
+  probes?: string[];
   dosing?: { ph: Loop; ec: Loop; active: Channel | null; lockout_sec: number; used_ms: Record<Channel, number>; limited: string[] };
 }
 export interface Live {
@@ -53,6 +57,20 @@ export interface Device extends Named {
   is_enabled: boolean;
   config_version: number;
   calibrated_at: string | null;
+  max_runtime_sec: number | null;
+  restore_last: boolean;
+  button: string | null;
+}
+export type SwitchAction = "on" | "off" | "auto";
+/** A lamp, fan, appliance, heat lamp or coop light with the state that its node reported. */
+export interface Output extends Device {
+  online: boolean;
+  state_ts: string | null;
+  maintenance: boolean;
+  on: boolean | null;
+  source: string | null;
+  remaining_sec: number | null;
+  cutoff: boolean;
 }
 export type Node = Device & Live;
 export interface HydroSettings {
@@ -90,11 +108,57 @@ export interface HydroZone extends Named {
   calibration: Partial<Record<"ph" | "ec", { calibrated_at: string | null; due: boolean }>>;
   settings_applied: boolean;
 }
+export interface PoultrySettings {
+  fan_on: number;
+  fan_off: number;
+  fan_on_fault: boolean;
+  lamp_setpoint: number;
+  lights_on: string;
+  light_hours: number;
+  brooder_probe: string | null;
+  water_probe: string | null;
+  brooding_enabled: boolean;
+  brooding_start: string | null;
+  brooding_steps: { day: number; setpoint: number }[];
+}
+export interface PoultryZone extends Named {
+  id: string;
+  node: Node | null;
+  settings: PoultrySettings;
+  outputs: Output[];
+  sensors: Device[];
+  flock_day: number | null;
+  settings_applied: boolean;
+}
+export interface Schedule {
+  id: string;
+  device_id: string;
+  device: Named;
+  device_type: string;
+  safety_class: string;
+  zone: Named & { id: string; type: ZoneType };
+  action: SwitchAction;
+  days_of_week: number[];
+  time_local: string;
+  duration_sec: number | null;
+  is_enabled: boolean;
+  next: string[];
+  last: { result: string; reason: string | null; due: string } | null;
+}
+export interface ZoneEvent {
+  id: string;
+  ts: string;
+  type: string;
+  result: string | null;
+  details: Record<string, unknown>;
+}
 export interface Zone extends Named {
   id: string;
   type: ZoneType;
   nodes: Node[];
   hydro?: HydroZone;
+  poultry?: PoultryZone;
+  outputs?: Output[];
 }
 export interface Alert {
   id: string;

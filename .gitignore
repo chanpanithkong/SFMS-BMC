@@ -37,4 +37,5 @@ firmware/*/build*/
 firmware/*/managed_components/
 firmware/*/sdkconfig
 firmware/*/sdkconfig.old
-firmware/*/host/build/
+# Private keys that sign the firmware: keep a copy of signing_key.pem in a safe place
+firmware/*.pem

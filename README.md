@@ -2,7 +2,7 @@
 
 Control and monitoring for a home, a poultry coop and NFT hydroponic lettuce. It runs on one Raspberry Pi and works without Internet, in English and Khmer.
 
-**Phase 1 is built:** hydroponics, alerts, users and administration, with simulated nodes for trying it out. The ESP32 firmware of the hydroponic node is built too, but not yet tested on real hardware. House, poultry and schedules come later.
+**Phases 1 and 2 are built:** hydroponics, house, poultry, schedules, alerts, users and administration, with simulated nodes for trying it out. The ESP32 firmware of the three node types is built too, and tested on a PC and in an emulator, but not yet on real hardware. Air conditioners wait until their models are known.
 
 | Document | Content |
 | --- | --- |
@@ -10,7 +10,8 @@ Control and monitoring for a home, a poultry coop and NFT hydroponic lettuce. It
 | [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | State, code and test of each requirement |
 | [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | Phases and open work |
 | [docs/MQTT_CONTRACT.md](docs/MQTT_CONTRACT.md) | Messages between nodes and server, for the firmware |
-| [docs/HYDRO_NODE.md](docs/HYDRO_NODE.md) | Hydroponic node: wiring, firmware and commissioning |
+| [docs/NODE_FIRMWARE.md](docs/NODE_FIRMWARE.md) | ESP32 nodes: build, write, log in and test the firmware |
+| [docs/HYDRO_NODE.md](docs/HYDRO_NODE.md), [HOUSE_NODE.md](docs/HOUSE_NODE.md), [POULTRY_NODE.md](docs/POULTRY_NODE.md) | Wiring and commissioning of each type of node |
 
 ## Start
 
@@ -31,11 +32,12 @@ If another program uses port 80 or 443, change `HTTP_PORT` or `HTTPS_PORT` in `.
 
 ```bash
 export SHF_ADMIN_USERNAME=admin SHF_ADMIN_PASSWORD='your new password'
-python -m simulator setup --zones 4                  # makes 4 demo zones and nodes
-docker compose --profile simulator up -d simulator
+python -m simulator setup --zones 4 --houses 1 --coops 1   # makes demo zones and nodes
+docker compose --profile simulator up -d --force-recreate simulator
 
 python -m simulator fault hydro-1 tank_low           # make a fault
 python -m simulator fault hydro-1 tank_low --clear   # end it
+python -m simulator fault coop-1 hot                 # heat the coop; the fan starts after some minutes
 ```
 
 `python -m simulator fault --help` lists all faults.
@@ -94,6 +96,7 @@ docker compose up -d
 
 - Use a 64-bit system and a USB SSD, and set the time zone to `Asia/Phnom_Penh`.
 - Install `chrony` and let it serve time to the ESP32 nodes.
+- Schedules wait until the clock of the Pi is synchronised. Set `CLOCK_TRUSTED=true` in `.env` only when the Pi has a battery-backed clock (RTC).
 - For access from outside, install Tailscale on the Pi. Do not open ports on the router.
 
 ## Safety

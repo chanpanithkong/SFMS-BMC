@@ -1,0 +1,6 @@
+# Test build: inputs are typed on the serial console, and the network is the Ethernet port of the QEMU emulator.
+CONFIG_SFMS_BENCH=y
+CONFIG_SFMS_QEMU_NETWORK=y
+CONFIG_ETH_USE_OPENETH=y
+# Another key, so that a real node never accepts a test build
+CONFIG_SECURE_BOOT_SIGNING_KEY="../bench_key.pem"

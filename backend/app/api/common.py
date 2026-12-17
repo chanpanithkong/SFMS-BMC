@@ -1,7 +1,7 @@
 """Shared helpers for the routers: paging, names and the JSON views of zones, devices and nodes."""
 import uuid
 from datetime import timedelta
-from typing import Any, Dict, Iterable, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from fastapi import Query
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -9,10 +9,12 @@ from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
-from app.models import Device, Zone
+from app.models import Device, EventLog, Zone
 from app.services.clock import clock, iso
+from app.services.farm import CONTROLS, load_poultry, output_key
 from app.services.hydro import UNITS, load_settings
 from app.services.runtime import runtime
+from app.services.schedules import LOCAL
 
 
 class Page:
@@ -81,6 +83,8 @@ def device_out(device: Device) -> Dict[str, Any]:
         "unit": device.unit,
         "safety_class": device.safety_class,
         "max_runtime_sec": device.max_runtime_sec,
+        "restore_last": bool((device.config or {}).get("restore")),
+        "button": (device.config or {}).get("button"),
         "is_enabled": device.is_enabled,
         "config_version": device.config_version,
         "calibrated_at": iso(device.calibrated_at),
@@ -100,6 +104,49 @@ def live_out(device_id: uuid.UUID) -> Dict[str, Any]:
         "heartbeat": node.heartbeat,
         "applied_version": node.state.get("config_version"),
     }
+
+
+def outputs_out(rows: Iterable[Device]) -> List[Dict[str, Any]]:
+    """The switchable outputs of a house or poultry zone with the state that their node reported (FR-HOUSE-02)."""
+    rows = list(rows)
+    nodes = {d.id: d for d in rows if d.parent_id is None}
+    out = []
+    for part in rows:
+        node = nodes.get(part.parent_id)
+        if node is None or part.type not in CONTROLS.get(node.type, set()):
+            continue
+        live = live_out(node.id)
+        state = (live["state"].get("outputs") or {}).get(output_key(part))
+        out.append({**device_out(part), "online": live["online"], "state_ts": live["state"].get("ts"), "maintenance": bool(live["state"].get("maintenance_sec")),
+                    "on": state["on"] if state else None, "source": state["source"] if state else None,
+                    "remaining_sec": state["remaining_sec"] if state else None, "cutoff": bool(state and state.get("cutoff"))})
+    return out
+
+
+def poultry_out(zone: Zone, node: Optional[Device], rows: Iterable[Device]) -> Dict[str, Any]:
+    settings, live, rows = load_poultry(zone.settings), live_out(node.id if node else uuid.UUID(int=0)), list(rows)
+    day = (clock.now().astimezone(LOCAL).date() - settings.brooding_start).days + 1 if settings.brooding_start else None
+    return {
+        **zone_out(zone),
+        "node": {**device_out(node), **live} if node else None,
+        "settings": settings.model_dump(mode="json"),
+        "outputs": outputs_out(rows),
+        "sensors": [device_out(p) for p in rows if p.parent_id and p.unit],
+        "flock_day": day,
+        "settings_applied": bool(node) and live["applied_version"] == node.config_version,
+    }
+
+
+async def event_page(db: AsyncSession, zone_id: uuid.UUID, section: str, page: Page, kind: Optional[str] = None, start: Any = None, end: Any = None) -> Dict[str, Any]:
+    """Records of one zone, newest first."""
+    stmt = select(EventLog).where(EventLog.zone_id == zone_id, EventLog.event_type == f"{section}.{kind}" if kind else EventLog.event_type.like(f"{section}.%"))
+    if start:
+        stmt = stmt.where(EventLog.ts >= start)
+    if end:
+        stmt = stmt.where(EventLog.ts < end)
+    rows, total = await page.run(db, stmt.order_by(EventLog.ts.desc()))
+    return page.wrap([{"id": str(r.id), "ts": iso(r.ts), "type": r.event_type.removeprefix(f"{section}."), "result": r.result, "details": r.details}
+                      for r in rows], total)
 
 
 def hydro_out(zone: Zone, node: Optional[Device], probes: Iterable[Device]) -> Dict[str, Any]:

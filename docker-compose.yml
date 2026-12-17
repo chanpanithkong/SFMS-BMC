@@ -17,6 +17,7 @@ x-backend-env: &backend-env
   ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?Run scripts/setup.sh first}
   MQTT_USERNAME: shf-backend
   MQTT_PASSWORD: ${MQTT_PASSWORD:?Run scripts/setup.sh first}
+  CLOCK_TRUSTED: ${CLOCK_TRUSTED:-false}
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   TELEGRAM_BOT_NAME: ${TELEGRAM_BOT_NAME:-}
   TELEGRAM_GROUP_CHAT_IDS: ${TELEGRAM_GROUP_CHAT_IDS:-[]}

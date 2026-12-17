@@ -1,8 +1,8 @@
 """Run simulated nodes against a real broker (NFR-OPS-12).
 
-  python -m simulator setup --url https://localhost --zones 4    create demo zones and nodes, save their logins
-  python -m simulator run                                         connect all saved nodes
-  python -m simulator fault hydro-1 tank_low                      start a fault (repeat with --clear to end it)
+  python -m simulator setup --url https://localhost --zones 4 --houses 1 --coops 1    create demo zones and nodes, save their logins
+  python -m simulator run                                                             connect all saved nodes
+  python -m simulator fault hydro-1 tank_low                                          start a fault (repeat with --clear to end it)
 
 `setup` reads SHF_ADMIN_USERNAME and SHF_ADMIN_PASSWORD from the environment.
 Logins are stored in simulator/nodes.json and running faults in simulator/faults.json (both ignored by Git).
@@ -21,10 +21,23 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict
 
+from simulator.farm import HouseNode, PoultryNode
 from simulator.node import FAULTS, HydroNode
 
 HERE = Path(__file__).parent
 NODES, FAULT_FILE = HERE / "nodes.json", HERE / "faults.json"
+CLASSES = {"hydro": HydroNode, "house": HouseNode, "coop": PoultryNode}  # by the first part of the device ID
+KINDS = {  # device ID prefix -> zone type, zone names, node names
+    "hydro": ("hydroponic", "Lettuce tank", "ធុងសាឡាត់", "Tank controller", "ឧបករណ៍បញ្ជាធុង"),
+    "house": ("house", "House", "ផ្ទះ", "House controller", "ឧបករណ៍បញ្ជាផ្ទះ"),
+    "coop": ("poultry", "Chicken coop", "ទ្រុងមាន់", "Coop controller", "ឧបករណ៍បញ្ជាទ្រុង"),
+}
+HOUSE_PARTS = (
+    {"type": "lamp", "name_en": "Living room lamp", "name_km": "អំពូលបន្ទប់ទទួលភ្ញៀវ", "channel": "gpio23", "button": "gpio32"},
+    {"type": "lamp", "name_en": "Porch lamp", "name_km": "អំពូលមុខផ្ទះ", "channel": "gpio25", "restore_last": True},
+    {"type": "fan", "name_en": "Bedroom fan", "name_km": "កង្ហារបន្ទប់គេង", "channel": "gpio26"},
+    {"type": "appliance", "name_en": "Rice cooker", "name_km": "ឆ្នាំងបាយអគ្គិសនី", "channel": "gpio27", "max_runtime_sec": 3600},
+)
 
 
 def read(path: Path) -> Dict[str, Any]:
@@ -35,7 +48,7 @@ def read(path: Path) -> Dict[str, Any]:
 
 
 # ---- setup ----
-def setup(url: str, zones: int) -> None:
+def setup(url: str, counts: Dict[str, int]) -> None:
     context = ssl.create_default_context()
     if url.startswith(("https://localhost", "https://127.0.0.1")):
         context.check_hostname, context.verify_mode = False, ssl.CERT_NONE  # local test certificate only
@@ -53,25 +66,29 @@ def setup(url: str, zones: int) -> None:
     if login["user"]["must_change_password"]:
         sys.exit("Sign in to the web app once and change the first password, then run this again.")
     token, known = login["access_token"], read(NODES)
-    for number in range(1, zones + 1):
-        uid = f"hydro-{number}"
-        if uid in known:
-            continue
-        zone = call("POST", "/api/admin/zones", {"name_en": f"Lettuce tank {number}", "name_km": f"ធុងសាឡាត់ {number}", "type": "hydroponic"}, token)
-        node = call("POST", "/api/admin/devices", {"device_uid": uid, "type": "hydroponic_node", "zone_id": zone["id"], "name_en": f"Tank controller {number}",
-                                                   "name_km": f"ឧបករណ៍បញ្ជាធុង {number}"}, token)
-        known[uid] = node["mqtt"]["password"]
-        NODES.write_text(json.dumps(known, indent=2), encoding="utf-8")
-        print(f"registered {uid}")
+    for prefix, (kind, zone_en, zone_km, node_en, node_km) in KINDS.items():
+        for number in range(1, counts[prefix] + 1):
+            uid = f"{prefix}-{number}"
+            if uid in known:
+                continue
+            zone = call("POST", "/api/admin/zones", {"name_en": f"{zone_en} {number}", "name_km": f"{zone_km} {number}", "type": kind}, token)
+            node = call("POST", "/api/admin/devices", {"device_uid": uid, "type": f"{kind}_node", "zone_id": zone["id"],
+                                                       "name_en": f"{node_en} {number}", "name_km": f"{node_km} {number}"}, token)
+            known[uid] = node["mqtt"]["password"]
+            NODES.write_text(json.dumps(known, indent=2), encoding="utf-8")
+            for part in HOUSE_PARTS if prefix == "house" else ():
+                call("POST", f"/api/admin/devices/{node['id']}/parts", part, token)
+            print(f"registered {uid}")
 
 
 # ---- run ----
 async def run_node(uid: str, password: str, host: str, port: int) -> None:
     import aiomqtt
 
-    node, prefix = HydroNode(uid), f"shf/v1/{uid}/"
+    node, prefix = CLASSES.get(uid.split("-")[0], HydroNode)(uid), f"shf/v1/{uid}/"
     rng = random.Random(uid)
-    node.water.update(ph=rng.uniform(5.7, 6.3), ec=rng.uniform(1.3, 1.7), level=rng.uniform(60, 90))
+    if isinstance(node, HydroNode):
+        node.water.update(ph=rng.uniform(5.7, 6.3), ec=rng.uniform(1.3, 1.7), level=rng.uniform(60, 90))
     connected = asyncio.Event()
     client_box: Dict[str, Any] = {}
 
@@ -151,17 +168,19 @@ def main() -> None:
     sub = parser.add_subparsers(dest="action", required=True)
     one = sub.add_parser("setup")
     one.add_argument("--url", default="https://localhost")
-    one.add_argument("--zones", type=int, default=4)
+    one.add_argument("--zones", type=int, default=4, help="hydroponic zones")
+    one.add_argument("--houses", type=int, default=1)
+    one.add_argument("--coops", type=int, default=1)
     two = sub.add_parser("run")
     two.add_argument("--host", default=os.environ.get("MQTT_HOST", "localhost"))
     two.add_argument("--port", type=int, default=1883)
     three = sub.add_parser("fault")
     three.add_argument("uid")
-    three.add_argument("name", choices=FAULTS)
+    three.add_argument("name", choices=sorted({*FAULTS, *HouseNode.FAULTS, *PoultryNode.FAULTS}))
     three.add_argument("--clear", action="store_true")
     args = parser.parse_args()
     if args.action == "setup":
-        setup(args.url, args.zones)
+        setup(args.url, {"hydro": args.zones, "house": args.houses, "coop": args.coops})
     elif args.action == "run":
         if sys.platform == "win32":
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())

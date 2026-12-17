@@ -21,22 +21,23 @@ Open checks before daily use:
 - [ ] Accessibility scan, and a scan of images and dependencies
 - [ ] A grower confirms the pH, EC and temperature limits (OI-14)
 
-## Phase 2: house, poultry and schedules
+## Phase 2: house, poultry and schedules (built, with simulated nodes)
 
-- [ ] Device control with confirmation and runtime limits for strong appliances (FR-HOUSE)
+- [x] Device control with confirmation and runtime limits for strong appliances (FR-HOUSE)
+- [x] Coop climate, fan, heat lamp and lighting programme (FR-POULTRY)
+- [x] Schedules (FR-SCHED): the worker finds them, the backend sends them
+- [x] House and poultry nodes in the simulator
 - [ ] Air conditioners by infrared, after the models are known (OI-07)
-- [ ] Coop climate, fan, heat lamp and lighting programme (FR-POULTRY)
-- [ ] Schedules in the worker (FR-SCHED)
-- [ ] House and poultry nodes in the simulator
 
-The database already has the zone and node types for these. The `schedules` table is not made yet.
+The rules that keep the birds and the house safe run in the node. `simulator/farm.py` is the model for the firmware, and the same tests check both. Do not connect a real heat lamp or a strong appliance before the steps in the node guide are done.
 
 ## Phase 3: firmware and commissioning
 
 - [x] ESP32 firmware for the hydroponic node, tested on a PC and in the ESP32 emulator
 - [ ] Commissioning of the first hydroponic node with the steps in [HYDRO_NODE.md](HYDRO_NODE.md)
 - [ ] Time service for the local network on the Pi (NFR-REL-06); nodes ignore commands without it
-- [ ] Firmware for house and poultry nodes
+- [x] ESP32 firmware for the house and poultry nodes, tested in the same two ways
+- [ ] Commissioning of the first house node ([HOUSE_NODE.md](HOUSE_NODE.md)) and the first poultry node ([POULTRY_NODE.md](POULTRY_NODE.md))
 - [ ] Signed updates over the local network (FR-ADMIN-13)
 - [ ] Wiring, backup supply test of 4 hours, commissioning (IF-HW)
 

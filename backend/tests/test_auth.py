@@ -135,7 +135,7 @@ def operations():
 
 
 OPEN = {"/api/health", "/api/auth/login", "/api/auth/refresh"}
-USER = {"/circulation/run", "/circulation/pause", "/circulation/resume", "/ack"}
+USER = {"/circulation/run", "/circulation/pause", "/circulation/resume", "/ack", "/confirm", "/commands", "/all-off"}
 ADMIN = {"/settings", "/dose", "/calibrate"}
 
 
@@ -145,11 +145,11 @@ async def test_permission_matrix(client, viewer, user, method, path):
     if path in OPEN:
         return
     url = path
-    for name in ("zone_id", "device_id", "alert_id", "user_id", "rule_id"):
+    for name in ("zone_id", "device_id", "alert_id", "user_id", "rule_id", "part_id", "schedule_id"):
         url = url.replace("{" + name + "}", "00000000-0000-0000-0000-000000000001")
     assert (await client.request(method, url)).status_code == 401
     admin_only = path.startswith("/api/admin") or any(path.endswith(s) for s in ADMIN)
-    user_up = any(path.endswith(s) for s in USER)
+    user_up = any(path.endswith(s) for s in USER) or (path.startswith("/api/schedules") and method != "GET")
     if path == "/api/auth/logout":
         return
     assert ((await client.request(method, url, headers=viewer)).status_code == 403) == (admin_only or user_up)

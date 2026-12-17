@@ -220,7 +220,7 @@ export function MaintenanceDialog({ deviceId, name, active, onClose, onDone }: {
         <TriangleAlert className="mt-0.5 size-5 shrink-0" />
         <p className="font-medium">
           {active
-            ? tr("The pumps can start at once. Make sure that nobody is working on the equipment.")
+            ? tr("Pumps, fans and lamps can start at once. Make sure that nobody is working on the equipment.")
             : tr("This mode does not cut the power. Switch off the manual isolator before you touch any equipment.")}
         </p>
       </div>

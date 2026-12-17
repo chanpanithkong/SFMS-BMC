@@ -1,6 +1,6 @@
 # MQTT contract, version 1
 
-This document is for the node firmware. It describes what the backend accepts, and what `firmware/hydro-node` and `simulator/node.py` do. The rules come from section 4.3 of the [SRS](SRS.md); the models are in `backend/app/services/runtime.py`.
+This document is for the node firmware. It describes what the backend accepts, and what the firmware in `firmware/` and the simulated nodes in `simulator/` do. House and poultry nodes have their own messages under [House and poultry nodes](#house-and-poultry-nodes). The rules come from section 4.3 of the [SRS](SRS.md); the models are in `backend/app/services/runtime.py`.
 
 ## Connection
 
@@ -104,7 +104,7 @@ Outside this range, or when the sensor does not answer, send `"value": null, "qu
 {"v": 1, "ts": "2026-12-17T01:30:00Z", "cmd_id": "b7c1", "result": "rejected", "reason": "tank_low", "data": {}}
 ```
 
-`result` is `ok` or `rejected`. Reasons that the app can translate: `tank_low`, `maintenance_active`, `duration_out_of_range`, `dosing_lockout`, `daily_limit`, `dosing_blocked`, `sensor_fault`, `calibration_order`, `calibration_points_too_close`. Any other reason is shown as a general refusal.
+`result` is `ok` or `rejected`. Reasons that the app can translate: `tank_low`, `maintenance_active`, `duration_out_of_range`, `dosing_lockout`, `daily_limit`, `dosing_blocked`, `sensor_fault`, `calibration_order`, `calibration_points_too_close`, `failsafe_active`. Any other reason is shown as a general refusal.
 
 ## Server to node
 
@@ -144,3 +144,77 @@ The example is shortened. `channels` holds every enabled sensor and output, and 
 3. Only then report its `version` as `config_version` in `state`.
 4. `channels` must hold `float` and `circulation`. The firmware accepts only `gpioN` channels; it refuses `expN` and `adcN`. After a change of channels it restarts.
 5. A higher `ph_reset` or `ec_reset` than the saved one means that an admin has enabled dosing again after `no_effect`.
+
+## House and poultry nodes
+
+Connection, `status`, `heartbeat`, `ack`, the rules for `cmd` and the steps for `config` are the same as above.
+
+### `state`
+
+```json
+{"v": 1, "ts": "2026-12-17T01:30:00Z", "config_version": 3, "maintenance_sec": 0, "time_valid": true,
+ "outputs": {
+   "fan": {"on": true, "source": "hot", "remaining_sec": null},
+   "heat_lamp": {"on": false, "source": "air_hot", "remaining_sec": null},
+   "lights": {"on": false, "source": "override", "remaining_sec": 3540}},
+ "failsafes": ["fan_hot", "air_hot"], "setpoint": 32.0, "probes": ["28ff641e0c160301", "28ff641e0c160302"]}
+```
+
+| Field | Values |
+| --- | --- |
+| `outputs` | One entry for each enabled output. The key is its channel in commands |
+| `outputs.*.source`, house | `boot`, `restored`, `command`, `button`, `timer`, `maintenance` |
+| `outputs.*.source`, poultry | `auto`, `override`, `hot`, `air_sensor`, `brooder_probe`, `brooder_hot`, `air_hot`, `no_time`, `disabled`, `maintenance` |
+| `outputs.*.remaining_sec` | Time until the node switches or returns to automatic control, or `null` |
+| `outputs.*.cutoff` | Only for an appliance: `true` after a stop at its maximum runtime, until the next ON |
+| `failsafes` | Poultry: `fan_hot`, `air_sensor`, `brooder_probe`, `brooder_hot`, `air_hot` |
+| `setpoint` | Poultry: the heat lamp target of today, with the brooding programme |
+| `probes` | Poultry: ROM addresses of the DS18B20 probes that the node has found since its start, 16 small hexadecimal digits |
+
+### `telemetry` of a poultry node
+
+| Metric | Unit | Plausible range |
+| --- | --- | --- |
+| `temperature` | °C | -10 to 60 |
+| `humidity` | % | 0 to 100 |
+| `brooder_temp`, `water_temp` | °C | -10 to 80. The power-on value of 85 °C and -127 °C are faults |
+
+### Extra `event` types
+
+| `type` | `data` |
+| --- | --- |
+| `output` | `channel`, `result` (`on`, `off`), `source` (`button`) |
+| `cutoff` | `channel`, `result` (`off`), `duration_sec`. Raises an alert |
+| `failsafe` | `channel` (a name from `failsafes`), `result` (`started`, `ended`) |
+| `setpoint` | `day`, `from`, `to`: the brooding programme changed the heat lamp target |
+
+### `cmd`
+
+| Node | `channel` | `action` | `params` |
+| --- | --- | --- | --- |
+| House | `lamp_N`, `fan_N` | `on` | `duration_sec` is optional |
+| House | `appliance_N` | `on` | `duration_sec` is optional, at most `max_runtime_sec`. A second ON never extends a run |
+| House | any output | `off` | none |
+| Poultry | `fan`, `heat_lamp`, `lights` | `on`, `off` | `duration_sec` 60 to 43200, always |
+| Poultry | `fan`, `heat_lamp`, `lights` | `auto` | none |
+| Both | `node` | `maintenance` | `duration_sec` 300 to 7200, or 0 to end it |
+
+A poultry node refuses with `failsafe_active`: fan OFF while the coop is too hot, and heat lamp ON while `brooder_probe`, `brooder_hot` or `air_hot` is active.
+
+### `config`
+
+A house node gets `"type": "house_node"` and its outputs. `kind` is `lamp`, `fan` or `appliance`; `restore` and `button` are left out when they are not used:
+
+```json
+{"channels": {"lamp_1": "gpio23", "appliance_2": "gpio27"},
+ "house": {"outputs": {"lamp_1": {"kind": "lamp", "restore": true, "button": "gpio32"},
+                       "appliance_2": {"kind": "appliance", "max_runtime_sec": 3600}}}}
+```
+
+A poultry node gets `"type": "poultry_node"` and all values of `PoultrySettings` in `backend/app/services/farm.py` under `poultry`. `lights_on` and the days of the brooding programme are in Phnom Penh time.
+
+What the firmware does with them:
+
+- A house node applies new outputs and pins without a restart. It refuses the configuration when an output has no `gpioN` channel, when a pin is used twice, or when an appliance has no `max_runtime_sec` from 60 to 7200.
+- A poultry node restarts when a pin changes. `temperature` and `humidity` must be `i2c`, `brooder_temp` and `water_temp` must have the same pin, and `temperature` and `fan` cannot be missing.
+- When `brooder_probe` is `null`, the node takes the first probe and stores this choice. If that probe breaks, the heat lamp stays OFF until an admin chooses another one. The water probe never takes over this job by itself.

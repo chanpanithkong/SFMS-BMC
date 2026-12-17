@@ -18,13 +18,14 @@ from app.core.database import get_db
 from app.core.deps import Current, require
 from app.core.errors import AppError
 from app.core.security import check_password_rules, hash_password
-from app.models import AlertRule, Device, EventLog, User, Zone
+from app.models import AlertRule, Device, EventLog, Schedule, User, Zone
 from app.services.alerts import METRIC_UNITS, engine
 from app.services.audit import log_event
 from app.services.clock import clock, iso
 from app.services.commands import publish_config, send_command
 from app.services.health import system_health
 from app.services.hub import hub
+from app.services.farm import DEFAULT_RUNTIME_SEC, HOUSE_KINDS, MAX_HOUSE_OUTPUTS, ONE_WIRE, OUTPUTS, POULTRY_PARTS
 from app.services.hydro import ANALOG, HYDRO_PARTS, ZONE_THRESHOLDS
 from app.services.mqtt import link
 from app.services.runtime import aware, runtime
@@ -203,12 +204,27 @@ class NodeIn(RequiredNames):
         return value
 
 
+CHANNEL = r"^(gpio\d{1,2}|exp\d{1,2}|adc\d{1,2}|i2c)$"
+
+
+class PartIn(RequiredNames):
+    """A lamp, fan or high-power appliance on a house node. The type sets the safety class (FR-ADMIN-03)."""
+
+    type: Literal["lamp", "fan", "appliance"]
+    channel: str = Field(pattern=CHANNEL)
+    max_runtime_sec: int = Field(DEFAULT_RUNTIME_SEC, ge=60, le=7200, description="Only for an appliance")
+    restore_last: bool = Field(False, description="Lamp or fan: return to the last state after a power cut")
+    button: Optional[str] = Field(None, pattern=r"^gpio\d{1,2}$", description="Lamp or fan: input of a push-button")
+
+
 class PartPatch(Names):
     id: uuid.UUID
-    channel: Optional[str] = Field(None, pattern=r"^(gpio\d{1,2}|exp\d{1,2}|adc\d{1,2})$")
+    channel: Optional[str] = Field(None, pattern=CHANNEL)
+    restore_last: Optional[bool] = None
+    button: Optional[str] = Field(None, pattern=r"^gpio\d{1,2}$")
     unit: Optional[str] = Field(None, max_length=10)
     is_enabled: Optional[bool] = None
-    max_runtime_sec: Optional[int] = Field(None, ge=1, le=7200)
+    max_runtime_sec: Optional[int] = Field(None, ge=60, le=7200)
 
 
 class NodePatch(Names):
@@ -239,7 +255,7 @@ async def _check_zone(db: AsyncSession, node_type: str, zone_id: uuid.UUID, node
     zone = await get_zone(db, zone_id)
     if zone.type != NODE_ZONE[node_type]:
         raise AppError("validation_error", {"zone_id": "The zone type does not match the device type"})
-    if node_type == "hydroponic_node":
+    if node_type != "house_node":  # its settings belong to the zone
         other = await db.scalar(select(Device.id).where(Device.zone_id == zone.id, Device.parent_id.is_(None), Device.removed_at.is_(None)))
         if other and other != node_id:
             raise AppError("zone_has_node")
@@ -250,18 +266,35 @@ def check_channels(parts: List[Device]) -> None:
     """Refuse duplicate and unusable channels on one node (FR-ADMIN-03)."""
     seen: Dict[str, str] = {}
     errors: Dict[str, str] = {}
+    parts = sorted(parts, key=lambda p: p.channel != "i2c")  # so the fixed pins are known first
     for part in parts:
         if part.type in ("float", "circulation") and not (part.is_enabled and part.channel):
             errors[str(part.id)] = f"{part.type} cannot be disabled: the pump needs dry-run protection"  # FR-HYDRO-03
+        if not part.is_enabled and (part.type == "temperature" or (part.type == "fan" and any(p.type == "temperature" for p in parts))):
+            errors[str(part.id)] = f"{part.type} cannot be disabled: it protects the birds from heat"  # FR-POULTRY-04
         if not part.is_enabled or not part.channel:
             continue
+        button = (part.config or {}).get("button")
+        if button:
+            if button in seen or button == part.channel or int(button[4:]) not in INPUT_PINS:
+                errors[str(part.id)] = f"{button} cannot be used for this push-button"
+            seen[button] = "a push-button"
+        if part.type in ("temperature", "humidity") or part.channel == "i2c":
+            if (part.channel == "i2c") != (part.type in ("temperature", "humidity")):
+                errors[str(part.id)] = f"{part.channel} cannot be used for {part.type}"
+            for pin in ("gpio21", "gpio22"):  # fixed I2C pins
+                seen[pin] = "the air sensor"
+            continue
         kind, number = re.match(r"([a-z]+)(\d+)", part.channel).groups()
-        if part.channel in seen:
+        if part.type == "water_temp" and any(p.type == "brooder_temp" and p.is_enabled and p.channel not in (None, part.channel) for p in parts):
+            errors[str(part.id)] = "Both probes must be on the same pin"  # the firmware reads one 1-Wire line
+        shared = part.type in ONE_WIRE and seen.get(part.channel) in ONE_WIRE
+        if part.channel in seen and not shared:
             errors[str(part.id)] = f"{part.channel} is already used by {seen[part.channel]}"
-        output = part.safety_class != "standard"
+        output = part.type in OUTPUTS
         if kind == "gpio":
             # The DS18B20 data line is also driven by the node, so it needs an output pin
-            allowed = ADC1_PINS if part.type in ANALOG else OUTPUT_PINS if output or part.type == "solution_temp" else INPUT_PINS
+            allowed = ADC1_PINS if part.type in ANALOG else OUTPUT_PINS if output or part.type in ONE_WIRE else INPUT_PINS
             if int(number) not in allowed:
                 errors[str(part.id)] = f"{part.channel} cannot be used for {part.type}"
         elif (kind == "adc") != (part.type in ANALOG) or (kind == "exp" and not output) or int(number) > 15:
@@ -298,8 +331,9 @@ async def register_node(body: NodeIn, current: Current = Admin, db: AsyncSession
     db.add(node)
     await db.flush()
     parts = []
-    if body.type == "hydroponic_node":
-        for kind, en, km, channel, unit, safety in HYDRO_PARTS:
+    template = {"hydroponic_node": HYDRO_PARTS, "poultry_node": POULTRY_PARTS}.get(body.type, ())
+    if template:
+        for kind, en, km, channel, unit, safety in template:
             parts.append(Device(id=uuid.uuid4(), parent_id=node.id, zone_id=node.zone_id, name_en=en, name_km=km, type=kind, channel=channel, unit=unit,
                                 safety_class=safety, max_runtime_sec=10 if safety == "dosing" else None, config={}, calibration={}))
         db.add_all(parts)
@@ -331,12 +365,17 @@ async def update_node(device_id: uuid.UUID, body: NodePatch, current: Current = 
         if part is None:
             raise AppError("not_found")
         values = patch.model_dump(exclude_unset=True, exclude={"id"})
-        if part.safety_class == "dosing":
-            values.pop("max_runtime_sec", None)  # the 10 s limit is fixed in the firmware (FR-HYDRO-18)
+        if part.safety_class != "high_power":
+            values.pop("max_runtime_sec", None)  # the 10 s limit of dosing pumps is fixed in the firmware (FR-HYDRO-18)
+        elif not 60 <= values.get("max_runtime_sec", 60) <= 7200:
+            raise AppError("validation_error", {"max_runtime_sec": "60 to 7200"})
+        own = {new: values.pop(name) for name, new in (("restore_last", "restore"), ("button", "button")) if name in values}
+        if own and node.type == "house_node" and part.type in ("lamp", "fan"):
+            part.config = {**part.config, **own}
         for name, value in values.items():
             if value is not None or name in ("name_en", "name_km", "unit"):
                 setattr(part, name, value)
-        changes.setdefault("parts", []).append({"type": part.type, **values})
+        changes.setdefault("parts", []).append({"type": part.type, **values, **own})
     check_channels(parts)
     enable = body.is_enabled if body.is_enabled is not None and body.is_enabled != node.is_enabled else None
     if enable is not None:
@@ -370,13 +409,71 @@ async def remove_node(device_id: uuid.UUID, current: Current = Admin, db: AsyncS
     uid = node.device_uid
     await link.delete_node(uid)
     await link.forget_node(uid)
-    for row in [node, *await _parts(db, node.id)]:
+    parts = await _parts(db, node.id)
+    for row in [node, *parts]:
         row.removed_at, row.is_enabled = clock.now(), False
+    await _drop_schedules(db, current, parts)
     node.config, node.device_uid = {**node.config, "former_uid": uid}, None
     log_event(db, "device.removed", current=current, device_id=node.id, zone_id=node.zone_id, details={"device_uid": uid})
     await db.commit()
-    await engine.drop_device(node.id)
+    for row in [node, *parts]:
+        await engine.drop_device(row.id)
     await runtime.reload()
+
+
+async def _drop_schedules(db: AsyncSession, current: Current, parts: List[Device]) -> None:
+    """A schedule cannot outlive its device."""
+    for schedule in await db.scalars(select(Schedule).where(Schedule.device_id.in_([p.id for p in parts]))):
+        log_event(db, "schedule.deleted", current=current, device_id=schedule.device_id, result="device_removed",
+                  details={"schedule_id": str(schedule.id), "action": schedule.action, "time_local": schedule.time_local})
+        await db.delete(schedule)
+
+
+async def _house_node(db: AsyncSession, device_id: uuid.UUID) -> Device:
+    node = await get_node(db, device_id)
+    if node.type != "house_node":
+        raise AppError("validation_error", {"device_id": "The parts of this device type are fixed"})
+    return node
+
+
+async def _parts_changed(db: AsyncSession, node: Device) -> Dict[str, Any]:
+    node.config_version += 1
+    await db.commit()
+    await runtime.reload()
+    await publish_config(db, node.id)
+    return node_out(node, await _parts(db, node.id))
+
+
+@router.post("/devices/{device_id}/parts", status_code=201)
+async def add_part(device_id: uuid.UUID, body: PartIn, current: Current = Admin, db: AsyncSession = Depends(get_db)):
+    node = await _house_node(db, device_id)
+    parts = await _parts(db, node.id)
+    if len(parts) >= MAX_HOUSE_OUTPUTS:
+        raise AppError("too_many_outputs")
+    number = node.config.get("next_output", 1)  # never used twice, so old records stay clear
+    strong = body.type == "appliance"
+    config = {"key": f"{body.type}_{number}", **({} if strong else {"restore": body.restore_last, "button": body.button})}
+    part = Device(id=uuid.uuid4(), parent_id=node.id, zone_id=node.zone_id, type=body.type, channel=body.channel, safety_class=HOUSE_KINDS[body.type],
+                  max_runtime_sec=body.max_runtime_sec if strong else None, config=config, calibration={}, is_enabled=True, name_en=body.name_en, name_km=body.name_km)
+    check_channels([*parts, part])
+    db.add(part)
+    node.config = {**node.config, "next_output": number + 1}
+    log_event(db, "device.part_added", current=current, device_id=node.id, zone_id=node.zone_id, details=body.model_dump(mode="json"))
+    return await _parts_changed(db, node)
+
+
+@router.delete("/devices/{device_id}/parts/{part_id}")
+async def remove_part(device_id: uuid.UUID, part_id: uuid.UUID, current: Current = Admin, db: AsyncSession = Depends(get_db)):
+    node = await _house_node(db, device_id)
+    part = next((p for p in await _parts(db, node.id) if p.id == part_id), None)
+    if part is None:
+        raise AppError("not_found")
+    part.removed_at, part.is_enabled = clock.now(), False
+    await _drop_schedules(db, current, [part])
+    log_event(db, "device.part_removed", current=current, device_id=part.id, zone_id=node.zone_id, details={"type": part.type, "channel": part.channel})
+    answer = await _parts_changed(db, node)
+    await engine.drop_device(part.id)
+    return answer
 
 
 @router.post("/devices/{device_id}/maintenance")
@@ -397,7 +494,7 @@ class Recipients(BaseModel):
 
 
 class RuleIn(RequiredNames):
-    metric: Literal["ph", "ec", "solution_temp", "level", "temperature", "humidity"]
+    metric: Literal["ph", "ec", "solution_temp", "level", "temperature", "humidity", "brooder_temp", "water_temp"]
     operator: Literal[">", ">=", "<", "<="]
     threshold: float = Field(allow_inf_nan=False)
     clear_margin: float = Field(0, ge=0, le=1000)

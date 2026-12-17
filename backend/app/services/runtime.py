@@ -5,7 +5,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from redis.exceptions import RedisError
@@ -16,8 +16,9 @@ from app.core.redis import get_redis
 from app.models import Device, EventLog, SensorReading, Zone
 from app.services.alerts import Subject, engine
 from app.services.clock import clock, iso
+from app.services.farm import SECTIONS, load_poultry, output_key
 from app.services.hub import hub
-from app.services.hydro import UNITS, HydroSettings, load_settings
+from app.services.hydro import UNITS, load_settings
 
 log = logging.getLogger("shf.runtime")
 MAX_PAYLOAD = 4096
@@ -81,6 +82,13 @@ class Dosing(BaseModel):
     limited: List[str] = Field([], max_length=4)
 
 
+class Output(BaseModel):
+    on: bool
+    source: str = Field("", max_length=20)
+    remaining_sec: Optional[int] = None
+    cutoff: bool = False
+
+
 class StateMsg(Message):
     config_version: int = 0
     maintenance_sec: int = 0
@@ -90,11 +98,17 @@ class StateMsg(Message):
     tank: Optional[Literal["ok", "low"]] = None
     supply: Optional[Supply] = None
     dosing: Optional[Dosing] = None
+    time_valid: Optional[bool] = None
+    outputs: Dict[Annotated[str, Field(max_length=20)], Output] = Field({}, max_length=20)
+    failsafes: List[Annotated[str, Field(max_length=20)]] = Field([], max_length=8)
+    setpoint: Optional[float] = Field(None, allow_inf_nan=False)
+    probes: List[Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]] = Field([], max_length=8)
 
 
 class EventMsg(Message):
     event_id: str = Field(min_length=1, max_length=40)
-    type: Literal["dose", "dosing_blocked", "circulation", "calibration", "maintenance", "fault", "boot"]
+    type: Literal["dose", "dosing_blocked", "circulation", "calibration", "maintenance", "fault", "boot",
+                  "output", "cutoff", "failsafe", "setpoint"]
     data: Dict[str, Any] = {}
 
 
@@ -119,8 +133,9 @@ class Node:
     type: str
     zone_id: uuid.UUID
     names: Dict[str, Any]
-    settings: Optional[HydroSettings]
+    settings: Any  # HydroSettings, PoultrySettings or None
     config_version: int
+    parts: Dict[str, Subject] = field(default_factory=dict)  # sensors and outputs by their MQTT name
     online: bool = False
     offline_since: Optional[datetime] = None
     last_seen: Optional[datetime] = None
@@ -157,13 +172,16 @@ class Runtime:
                     .where(Device.parent_id.is_(None), Device.removed_at.is_(None), Device.is_enabled.is_(True))
                 )
             ).all()
+            parts = (await db.scalars(select(Device).where(Device.parent_id.is_not(None), Device.removed_at.is_(None)))).all()
         found = {}
         for device, zone in rows:
+            in_zone = {"zone_en": zone.name_en or zone.name_km, "zone_km": zone.name_km or zone.name_en}
             fields = dict(
                 id=device.id, uid=device.device_uid, type=device.type, zone_id=zone.id,
-                names={"device_en": device.name_en or device.name_km, "device_km": device.name_km or device.name_en,
-                       "zone_en": zone.name_en or zone.name_km, "zone_km": zone.name_km or zone.name_en},
-                settings=load_settings(zone.settings) if device.type == "hydroponic_node" else None,
+                names={"device_en": device.name_en or device.name_km, "device_km": device.name_km or device.name_en, **in_zone},
+                settings={"hydroponic_node": load_settings, "poultry_node": load_poultry}.get(device.type, lambda _: None)(zone.settings),
+                parts={output_key(p): Subject(p.id, zone.id, {"device_en": p.name_en or p.name_km, "device_km": p.name_km or p.name_en, **in_zone})
+                       for p in parts if p.parent_id == device.id},
                 config_version=device.config_version,
             )
             node = self.nodes.get(device.device_uid)
@@ -266,10 +284,13 @@ class Runtime:
         async with SessionLocal() as db:
             if await db.scalar(select(EventLog.id).where(EventLog.source_event_id == source_id)):
                 return
-            db.add(EventLog(id=uuid.uuid4(), ts=ts, event_type=f"hydro.{message.type}", actor_type="node", device_id=node.id,
+            db.add(EventLog(id=uuid.uuid4(), ts=ts, event_type=f"{SECTIONS[node.type]}.{message.type}", actor_type="node", device_id=node.id,
                             zone_id=node.zone_id, result=str(data.get("result") or data.get("reason") or "")[:40] or None,
                             details=data, source_event_id=source_id))
             await db.commit()
+        part = node.parts.get(str(data.get("channel")))
+        if message.type == "cutoff" and part:
+            await engine.condition("runtime_cutoff", True, part)
         if message.type in ("dose", "dosing_blocked"):
             hub.broadcast("hydro.dose", {"zone_id": str(node.zone_id), "channel": data.get("channel"), "duration_ms": data.get("duration_ms"),
                                          "result": data.get("result") or "blocked", "lockout_sec": data.get("lockout_sec")})
@@ -359,7 +380,9 @@ class Runtime:
         elif self.broker_connected and not node.grouped and not node.held and node.offline_since:
             since = max(node.offline_since, self.broker_up_since or node.offline_since)
             await engine.condition("node_offline", True, subject, since)
-        if node.settings is None:
+        if node.type == "poultry_node":
+            return await self._evaluate_poultry(node)
+        if node.type != "hydroponic_node":
             return
         state = node.state
         circulation, supply, dosing = state.get("circulation") or {}, state.get("supply") or {}, state.get("dosing") or {}
@@ -384,6 +407,22 @@ class Runtime:
             await engine.condition("dosing_limit", bool(dosing.get("limited")), subject, channels=dosing.get("limited"))
             stopped = [k for k in ("ph", "ec") if dosing[k]["state"] == "no_effect"]
             await engine.condition("dosing_no_effect", bool(stopped), subject, metrics=stopped)
+
+    async def _evaluate_poultry(self, node: Node) -> None:
+        if not node.online or not node.state:
+            return
+        active, subject = node.state.get("failsafes") or [], node.subject
+        value = {m: r["value"] for m, r in node.readings.items()}
+        await engine.condition("coop_hot", "fan_hot" in active, subject, value=value.get("temperature"), threshold=node.settings.fan_on,
+                               unit="°C", operator=">")
+        await engine.condition("coop_air_sensor", "air_sensor" in active, subject)
+        await engine.condition("brooder_probe", "brooder_probe" in active, subject)
+        await engine.condition("brooder_hot", "brooder_hot" in active, subject, value=value.get("brooder_temp"), threshold=38, unit="°C", operator=">")
+        await engine.condition("node_time", node.state.get("time_valid") is False, subject)
+        # The air sensor (which also measures humidity) and the brooder probe have their own alerts above
+        faults = {m for m, r in node.readings.items() if r["quality"] == "fault"}
+        faults -= {"brooder_temp", "temperature", *(["humidity"] if "temperature" in faults else [])}
+        await engine.condition("sensor_fault", bool(faults), subject, metrics=sorted(faults))
 
     # ---- storage ----
     async def flush(self, everything: bool = False) -> None:

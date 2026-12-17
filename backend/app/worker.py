@@ -1,4 +1,4 @@
-"""ARQ worker: Telegram, hourly summaries, retention and the worker heartbeat.
+"""ARQ worker: Telegram, schedules, hourly summaries, retention and the worker heartbeat.
 
 It is the only service with Internet access (NFR-SEC-07).
 """
@@ -23,6 +23,7 @@ from app.core.logs import setup_logging
 from app.models import EventLog, SensorHourly, SensorReading, User
 from app.services.audit import log_event
 from app.services.clock import clock
+from app.services.schedules import find_due
 from app.services.telegram import LINK_REPLIES, render, render_both
 
 log = logging.getLogger("shf.worker")
@@ -161,11 +162,21 @@ async def heartbeat(ctx: Dict[str, Any]) -> None:
         await asyncio.sleep(30)
 
 
+async def watch_schedules() -> None:
+    """A task of its own, so that slow Telegram or data jobs never delay a schedule (FR-ALERT-09)."""
+    while True:
+        try:
+            await find_due()
+        except Exception as exc:  # Redis or the database is not ready: the cursor stays, so nothing is lost
+            log.error("schedules: %s", type(exc).__name__)
+        await asyncio.sleep(1)
+
+
 async def startup(ctx: Dict[str, Any]) -> None:
     setup_logging("worker")
     get_settings().check()
     ctx["http"] = httpx.AsyncClient(timeout=httpx.Timeout(35, connect=10))
-    ctx["tasks"] = [asyncio.create_task(heartbeat(ctx))]
+    ctx["tasks"] = [asyncio.create_task(heartbeat(ctx)), asyncio.create_task(watch_schedules())]
     if get_settings().TELEGRAM_BOT_TOKEN:
         ctx["tasks"].append(asyncio.create_task(poll_telegram(ctx)))
     else:
