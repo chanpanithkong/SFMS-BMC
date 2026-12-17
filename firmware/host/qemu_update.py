@@ -49,6 +49,8 @@ def upload(data):
 
 
 def other_key(image):
+    if os.path.exists("/tmp/other.pem"):
+        os.remove("/tmp/other.pem")
     subprocess.run(["python", "-m", "espsecure", "generate_signing_key", "--version", "1", "/tmp/other.pem"], check=True, capture_output=True)
     with open("/tmp/plain.bin", "wb") as file:
         file.write(image[:-68])

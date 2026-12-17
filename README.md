@@ -10,7 +10,7 @@ Control and monitoring for a home, a poultry coop and NFT hydroponic lettuce. It
 | [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | State, code and test of each requirement |
 | [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | Phases and open work |
 | [docs/MQTT_CONTRACT.md](docs/MQTT_CONTRACT.md) | Messages between nodes and server, for the firmware |
-| [docs/NODE_FIRMWARE.md](docs/NODE_FIRMWARE.md) | ESP32 nodes: build, write, log in and test the firmware |
+| [docs/NODE_FIRMWARE.md](docs/NODE_FIRMWARE.md) | ESP32 nodes: build, write, log in, test the firmware, and install new versions over the network |
 | [docs/HYDRO_NODE.md](docs/HYDRO_NODE.md), [HOUSE_NODE.md](docs/HOUSE_NODE.md), [POULTRY_NODE.md](docs/POULTRY_NODE.md) | Wiring and commissioning of each type of node |
 
 ## Start

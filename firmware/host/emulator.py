@@ -2,6 +2,7 @@
 
 Use them on a development server only. Environment: SHF_ADMIN_USERNAME, SHF_ADMIN_PASSWORD, SHF_URL, MQTT_HOST.
 """
+import atexit
 import json
 import os
 import re
@@ -23,6 +24,18 @@ token = ""
 results = []
 clock_on = threading.Event()  # cleared: the time server does not answer
 clock_on.set()
+
+
+def watch_standby():
+    """Standby of the computer freezes the emulator, so the results of that time mean nothing."""
+    while True:
+        before = time.time()
+        time.sleep(1)
+        if time.time() - before > 8:
+            print(f"!!!!  the computer stood still for {time.time() - before:.0f} s: run this test again", flush=True)
+
+
+threading.Thread(target=watch_standby, daemon=True).start()
 
 
 def api(method, path, body=None):
@@ -96,6 +109,7 @@ class Emulator:
         self.flash = f"/tmp/{kind}-flash.bin"
         shutil.copy(f"{FIRMWARE}/{kind}-node/build-bench/flash.bin", self.flash)
         self.process = None
+        atexit.register(self.power_off)
 
     def power_on(self):
         self.log, self.started = [], time.monotonic()
@@ -105,12 +119,17 @@ class Emulator:
         threading.Thread(target=self._read, args=(self.process,), daemon=True).start()
 
     def _read(self, process):
-        for line in process.stdout:
-            self.log.append((time.monotonic(), line.rstrip()))
+        line = ""
+        while char := process.stdout.read(1):
+            line += char
+            if char == "\n" or line.endswith("node>"):  # the prompt has no line end
+                self.log.append((time.monotonic(), line.rstrip()))
+                line = ""
 
     def power_off(self):
-        self.process.kill()
-        self.process.wait()
+        if self.process:
+            self.process.kill()
+            self.process.wait()
 
     def type(self, line):
         for char in line + "\n":
@@ -160,6 +179,15 @@ def connect(node, uid, password):
         node.type("restart")
         if until(lambda: any("start: restart" in line for _, line in node.log[since:]), 20):
             break
+
+
+def clock_is_set(node):
+    def asked():
+        since = len(node.log)
+        node.state()
+        return any("Clock set: yes" in line for _, line in node.log[since:])
+
+    return until(asked, 60, 1)
 
 
 def stall(node):

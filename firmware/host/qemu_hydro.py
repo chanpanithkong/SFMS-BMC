@@ -6,7 +6,7 @@ import threading
 import time
 from datetime import datetime
 
-from emulator import Emulator, Line, api, check, connect, finish, login, results, stall, summary, time_server, until
+from emulator import Emulator, Line, api, check, clock_is_set, connect, finish, login, results, stall, summary, time_server, until
 
 UID = "hydro-qemu"
 
@@ -43,6 +43,7 @@ def run(node, line, zone, device):
     if not results[-1]:
         raise SystemExit("\n".join(line for _, line in node.log[-60:]))
     check("configuration is applied", until(lambda: live()["state"].get("config_version") == live()["config_version"], 20), f"version {live()['state'].get('config_version')}")
+    check("clock is set from the time server", clock_is_set(node))  # before that it ignores commands
     check("heartbeat with version and reason", until(lambda: live()["heartbeat"].get("restart_reason") == "restart", 40), live()["heartbeat"])
 
     check("probe without calibration has no value", until(lambda: live()["readings"].get("ph", {}).get("quality") == "fault", 40), "")
@@ -80,6 +81,7 @@ def run(node, line, zone, device):
     node.power_on()
     node.wait("connected to the broker", 70)
     check("settings and calibration survive a power cut", until(good, 70) and live()["state"]["config_version"] == live()["config_version"])
+    clock_is_set(node)
     until(lambda: node.state()["dosing"]["lockout_sec"] == 0, 310, 2)
     check("dose of 2 s", api("POST", f"{path}/dose", {"channel": "ph_up", "duration_sec": 2, "confirmed": True}).get("result") == "ok")
     dose = until(lambda: events("dose"), 10)
@@ -90,6 +92,7 @@ def run(node, line, zone, device):
     node.power_off()
     node.power_on()
     node.wait("connected to the broker", 70)
+    clock_is_set(node)
     state = node.state()["dosing"]
     check("power cut during a dose: output OFF, whole dose counted", state["active"] is None and state["used_ms"]["ph_up"] == 10000, state["used_ms"])
 
