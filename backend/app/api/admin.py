@@ -27,6 +27,7 @@ from app.services.health import system_health
 from app.services.hub import hub
 from app.services.farm import DEFAULT_RUNTIME_SEC, HOUSE_KINDS, MAX_HOUSE_OUTPUTS, ONE_WIRE, OUTPUTS, POULTRY_PARTS
 from app.services.hydro import ANALOG, HYDRO_PARTS, OPTIONAL_PARTS, ZONE_THRESHOLDS
+from app.services.irrigation import IRRIGATION_KINDS, BedSettings, load_bed, load_irrigation
 from app.services.mqtt import link
 from app.services.runtime import aware, runtime
 
@@ -139,12 +140,15 @@ async def revoke_sessions(user_id: uuid.UUID, current: Current = Admin, db: Asyn
 
 
 # ---- zones ----
+ZONE_TYPES = Literal["house", "poultry", "hydroponic", "irrigation"]
+
+
 class ZoneIn(RequiredNames):
-    type: Literal["house", "poultry", "hydroponic"]
+    type: ZONE_TYPES
 
 
 class ZonePatch(Names):
-    type: Optional[Literal["house", "poultry", "hydroponic"]] = None
+    type: Optional[ZONE_TYPES] = None
 
 
 async def _zone_devices(db: AsyncSession, zone_id: uuid.UUID) -> bool:
@@ -196,7 +200,7 @@ async def delete_zone(zone_id: uuid.UUID, current: Current = Admin, db: AsyncSes
 # ---- devices ----
 class NodeIn(RequiredNames):
     device_uid: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{2,31}$")
-    type: Literal["house_node", "poultry_node", "hydroponic_node"]
+    type: Literal["house_node", "poultry_node", "hydroponic_node", "irrigation_node"]
     zone_id: uuid.UUID
 
     @field_validator("device_uid")
@@ -211,9 +215,10 @@ CHANNEL = r"^(gpio\d{1,2}|exp\d{1,2}|adc\d{1,2}|i2c)$"
 
 
 class PartIn(RequiredNames):
-    """A lamp, fan or high-power appliance on a house node. The type sets the safety class (FR-ADMIN-03)."""
+    """A lamp, fan or high-power appliance on a house node, or a part of an irrigation node (FR-IRR-22).
+    The type sets the safety class (FR-ADMIN-03)."""
 
-    type: Literal["lamp", "fan", "appliance"]
+    type: Literal["lamp", "fan", "appliance", "pump", "main_valve", "bed", "moisture", "float", "flow", "rain"]
     channel: str = Field(pattern=CHANNEL)
     max_runtime_sec: int = Field(DEFAULT_RUNTIME_SEC, ge=60, le=7200, description="Only for an appliance")
     restore_last: bool = Field(False, description="Lamp or fan: return to the last state after a power cut")
@@ -247,7 +252,7 @@ class MaintenanceIn(BaseModel):
         return value
 
 
-NODE_ZONE = {"house_node": "house", "poultry_node": "poultry", "hydroponic_node": "hydroponic"}
+NODE_ZONE = {"house_node": "house", "poultry_node": "poultry", "hydroponic_node": "hydroponic", "irrigation_node": "irrigation"}
 # Output-capable ESP32 pins that are safe at boot, and the ADC1 pins usable while Wi-Fi is on (C-06, IF-HW-01)
 OUTPUT_PINS = {4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33}
 INPUT_PINS = OUTPUT_PINS | {34, 35, 36, 39}
@@ -297,10 +302,10 @@ def check_channels(parts: List[Device]) -> None:
         output = part.type in OUTPUTS
         if kind == "gpio":
             # The DS18B20 data line is also driven by the node, so it needs an output pin
-            allowed = ADC1_PINS if part.type in ANALOG else OUTPUT_PINS if output or part.type in ONE_WIRE else INPUT_PINS
+            allowed = ADC1_PINS if part.type in ANALOG or part.type == "moisture" else OUTPUT_PINS if output or part.type in ONE_WIRE else INPUT_PINS
             if int(number) not in allowed:
                 errors[str(part.id)] = f"{part.channel} cannot be used for {part.type}"
-        elif (kind == "adc") != (part.type in ANALOG) or (kind == "exp" and not output) or int(number) > 15:
+        elif (kind == "adc") != (part.type in ANALOG or part.type == "moisture") or (kind == "exp" and not output) or int(number) > 15:
             errors[str(part.id)] = f"{part.channel} cannot be used for {part.type}"
         seen[part.channel] = part.type
     if errors:
@@ -323,7 +328,7 @@ async def list_nodes(_: Current = Admin, db: AsyncSession = Depends(get_db)):
     # Last news about new firmware of each node (FR-ADMIN-13)
     nodes = [n for n in rows if n.parent_id is None]
     newest = select(EventLog.device_id, func.max(EventLog.ts).label("ts")).where(
-        EventLog.device_id.in_([n.id for n in nodes]), EventLog.event_type.in_([f"{s}.update" for s in ("house", "poultry", "hydro")])).group_by(EventLog.device_id).subquery()
+        EventLog.device_id.in_([n.id for n in nodes]), EventLog.event_type.in_([f"{s}.update" for s in ("house", "poultry", "hydro", "irrigation")])).group_by(EventLog.device_id).subquery()
     news = {e.device_id: {"result": e.result, "version": e.details.get("version"), "reason": e.details.get("reason"), "ts": iso(e.ts)}
             for e in await db.scalars(select(EventLog).join(newest, (EventLog.device_id == newest.c.device_id) & (EventLog.ts == newest.c.ts)).where(EventLog.event_type.like("%.update")))}
     return {"items": [{**node_out(n, [p for p in rows if p.parent_id == n.id]), "last_update": news.get(n.id)} for n in nodes],
@@ -386,6 +391,10 @@ async def update_node(device_id: uuid.UUID, body: NodePatch, current: Current = 
             if value is not None or name in ("name_en", "name_km", "unit"):
                 setattr(part, name, value)
         changes.setdefault("parts", []).append({"type": part.type, **values, **own})
+    if node.type == "irrigation_node" and load_irrigation((await get_zone(db, node.zone_id)).settings).source == "pump":
+        for part in parts:
+            if part.type in ("pump", "float") and not part.is_enabled:
+                raise AppError("validation_error", {str(part.id): "The zone takes its water from the pump, which needs the pump and the float switch"})
     check_channels(parts)
     enable = body.is_enabled if body.is_enabled is not None and body.is_enabled != node.is_enabled else None
     if enable is not None:
@@ -439,11 +448,30 @@ async def _drop_schedules(db: AsyncSession, current: Current, parts: List[Device
         await db.delete(schedule)
 
 
-async def _house_node(db: AsyncSession, device_id: uuid.UUID) -> Device:
+async def _own_parts_node(db: AsyncSession, device_id: uuid.UUID) -> Device:
+    """A node whose parts the admin chooses: a house or irrigation node."""
     node = await get_node(db, device_id)
-    if node.type != "house_node":
+    if node.type not in ("house_node", "irrigation_node"):
         raise AppError("validation_error", {"device_id": "The parts of this device type are fixed"})
     return node
+
+
+def _irrigation_part(node: Device, parts: List[Device], body: PartIn) -> Device:
+    """A pump, valve or sensor of an irrigation node (FR-IRR-22). Beds and probes are numbered; the others are one each."""
+    if body.type not in IRRIGATION_KINDS:
+        raise AppError("validation_error", {"type": "Not a part of an irrigation node"})
+    if sum(p.type == body.type for p in parts) >= IRRIGATION_KINDS[body.type]:
+        raise AppError("too_many_outputs")
+    key, config = body.type, {}
+    if body.type in ("bed", "moisture"):
+        number = node.config.get(f"next_{body.type}", 1)  # never used twice, so old records stay clear
+        node.config = {**node.config, f"next_{body.type}": number + 1}
+        key = f"{body.type}_{number}"
+    if body.type == "bed":
+        config = BedSettings().out()
+    return Device(id=uuid.uuid4(), parent_id=node.id, zone_id=node.zone_id, type=body.type, channel=body.channel, safety_class="standard",
+                  unit="%" if body.type == "moisture" else None, config={"key": key, **config}, calibration={}, is_enabled=True,
+                  name_en=body.name_en, name_km=body.name_km)
 
 
 async def _parts_changed(db: AsyncSession, node: Device) -> Dict[str, Any]:
@@ -456,8 +484,16 @@ async def _parts_changed(db: AsyncSession, node: Device) -> Dict[str, Any]:
 
 @router.post("/devices/{device_id}/parts", status_code=201)
 async def add_part(device_id: uuid.UUID, body: PartIn, current: Current = Admin, db: AsyncSession = Depends(get_db)):
-    node = await _house_node(db, device_id)
+    node = await _own_parts_node(db, device_id)
     parts = await _parts(db, node.id)
+    if node.type == "irrigation_node":
+        part = _irrigation_part(node, parts, body)
+        check_channels([*parts, part])
+        db.add(part)
+        log_event(db, "device.part_added", current=current, device_id=node.id, zone_id=node.zone_id, details=body.model_dump(mode="json"))
+        return await _parts_changed(db, node)
+    if body.type not in HOUSE_KINDS:
+        raise AppError("validation_error", {"type": "Not a part of a house node"})
     if len(parts) >= MAX_HOUSE_OUTPUTS:
         raise AppError("too_many_outputs")
     number = node.config.get("next_output", 1)  # never used twice, so old records stay clear
@@ -474,16 +510,31 @@ async def add_part(device_id: uuid.UUID, body: PartIn, current: Current = Admin,
 
 @router.delete("/devices/{device_id}/parts/{part_id}")
 async def remove_part(device_id: uuid.UUID, part_id: uuid.UUID, current: Current = Admin, db: AsyncSession = Depends(get_db)):
-    node = await _house_node(db, device_id)
-    part = next((p for p in await _parts(db, node.id) if p.id == part_id), None)
+    node = await _own_parts_node(db, device_id)
+    parts = await _parts(db, node.id)
+    part = next((p for p in parts if p.id == part_id), None)
     if part is None:
         raise AppError("not_found")
+    if node.type == "irrigation_node":
+        await _irrigation_part_removed(db, node, parts, part)
     part.removed_at, part.is_enabled = clock.now(), False
     await _drop_schedules(db, current, [part])
     log_event(db, "device.part_removed", current=current, device_id=part.id, zone_id=node.zone_id, details={"type": part.type, "channel": part.channel})
     answer = await _parts_changed(db, node)
     await engine.drop_device(part.id)
     return answer
+
+
+async def _irrigation_part_removed(db: AsyncSession, node: Device, parts: List[Device], part: Device) -> None:
+    """A pump keeps its dry-run protection (FR-IRR-23); a bed that loses its probe falls back to its timer."""
+    zone = await get_zone(db, node.zone_id)
+    if part.type in ("pump", "float") and load_irrigation(zone.settings).source == "pump":
+        raise AppError("validation_error", {"type": "The zone takes its water from the pump. Change the water source to mains first."})
+    if part.type == "moisture":
+        key = part.config.get("key")
+        for bed in parts:
+            if bed.type == "bed" and load_bed(bed).probe == key:
+                bed.config = {**bed.config, "probe": None, "mode": "timer"}
 
 
 @router.post("/devices/{device_id}/maintenance")

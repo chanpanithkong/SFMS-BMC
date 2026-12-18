@@ -167,8 +167,10 @@ async def _run(schedule: Schedule, part: Device, late: float) -> Tuple[str, Opti
     if node.online and node.state.get("maintenance_sec"):
         return "skipped", "maintenance_active", None
     params: Dict[str, Any] = {**schedule.params, **({"duration_sec": schedule.duration_sec} if schedule.duration_sec else {})}
+    if node.type == "irrigation_node" and schedule.action == "on":
+        params["trigger"] = "schedule"  # skipped in rain, and refused when it would pass the daily limit (FR-IRR-38, FR-IRR-41)
     answer = await transmit(node, output_key(part), schedule.action, params)
-    if answer.reason == "maintenance_active":
+    if answer.reason in ("maintenance_active", "rain_hold"):
         return "skipped", answer.reason, answer.cmd_id
     if answer.reason in (None, "timeout", "device_offline"):
         return answer.reason or "success", None, answer.cmd_id

@@ -50,3 +50,11 @@ The rules that keep the birds and the house safe run in the node. `simulator/far
 - [x] MQTT over TLS on port 8883 (NFR-SEC-03); check with a real node open
 - [x] Uptime Kuma and Dozzle under the `monitoring` profile (NFR-SEC-06, NFR-OPS-08); check on the Pi with Tailscale open
 - [x] Encrypted off-site backup copy (NFR-OPS-05) and off-site heartbeat (NFR-REL-09); each needs a second device or an outside account
+
+## Phase 4: soil irrigation (specified in SRS 1.7)
+
+- [ ] Irrigation node firmware (FR-IRR-21 to FR-IRR-45), tested on a PC and in the emulator
+- [ ] Server: irrigation zone type, settings, run and stop, calibration, records and alerts
+- [ ] App: Irrigation page and settings, Khmer texts
+- [ ] Simulator support and tests
+- [ ] Wiring guide and commissioning (IF-HW-09)

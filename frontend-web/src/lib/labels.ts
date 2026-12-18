@@ -3,12 +3,13 @@ import { msg } from "@/i18n/key";
 
 export const ROLE_NAMES: Record<string, string> = { admin: msg("Admin"), user: msg("User"), viewer: msg("Viewer") };
 
-export const ZONE_TYPES: Record<string, string> = { house: msg("House"), poultry: msg("Poultry"), hydroponic: msg("Hydroponic") };
+export const ZONE_TYPES: Record<string, string> = { house: msg("House"), poultry: msg("Poultry"), hydroponic: msg("Hydroponic"), irrigation: msg("Irrigation") };
 
 export const NODE_TYPES: Record<string, string> = {
   hydroponic_node: msg("Hydroponic node"),
   house_node: msg("House node"),
   poultry_node: msg("Poultry node"),
+  irrigation_node: msg("Irrigation node"),
 };
 
 export const SEVERITIES: Record<string, string> = { info: msg("Info"), warning: msg("Warning"), critical: msg("Critical") };
@@ -45,6 +46,56 @@ export const PART_TYPES: Record<string, string> = {
   humidity: METRICS.humidity,
   brooder_temp: METRICS.brooder_temp,
   water_temp: METRICS.water_temp,
+  pump: msg("Water pump"),
+  main_valve: msg("Main valve"),
+  bed: msg("Bed valve"),
+  moisture: msg("Soil moisture probe"),
+  float: msg("Tank float switch"),
+  flow: msg("Flow sensor"),
+  rain: msg("Rain sensor"),
+};
+
+/** Parts that an admin can add to an irrigation node (FR-IRR-22), with the pins they may use */
+export const IRRIGATION_PARTS: Record<string, { label: string; hint: string }> = {
+  bed: { label: msg("Bed valve"), hint: msg("Output pin, for example gpio16. Up to 12 beds.") },
+  moisture: { label: msg("Soil moisture probe"), hint: msg("Analogue pin: gpio32 to gpio36 or gpio39. Up to 6 probes.") },
+  pump: { label: msg("Water pump"), hint: msg("Output pin of the pump relay, for example gpio23.") },
+  main_valve: { label: msg("Main valve"), hint: msg("Output pin, for example gpio22.") },
+  float: { label: msg("Tank float switch"), hint: msg("Input pin, for example gpio33. Needed with a pump.") },
+  flow: { label: msg("Flow sensor"), hint: msg("Input pin, for example gpio26.") },
+  rain: { label: msg("Rain sensor"), hint: msg("Input pin, for example gpio27.") },
+};
+
+export const BED_MODES: Record<string, string> = {
+  timer: msg("By the clock"),
+  moisture: msg("When the soil is dry"),
+  moisture_timer: msg("By the clock, skipped when the soil is wet"),
+};
+
+export const BED_STATES: Record<string, string> = {
+  idle: msg("Idle"),
+  queued: msg("Waiting its turn"),
+  opening: msg("Opening"),
+  watering: msg("Watering"),
+  closing: msg("Closing"),
+  soaking: msg("Soaking"),
+};
+
+export const TRIGGERS: Record<string, string> = {
+  timer: msg("By the clock"),
+  moisture: msg("Dry soil"),
+  manual: msg("By hand"),
+  schedule: msg("Schedule"),
+};
+
+export const IRRIGATION_EVENTS: Record<string, string> = {
+  irrigation: msg("Watering"),
+  calibration: msg("Calibration"),
+  maintenance: msg("Maintenance"),
+  boot: msg("Node start"),
+  settings_changed: msg("Settings changed"),
+  update: msg("Firmware"),
+  fault: msg("Fault"),
 };
 
 /** Why an output has its state */
@@ -123,6 +174,13 @@ export const REASONS: Record<string, string> = {
   ended: msg("Ended"),
   interrupted: msg("Interrupted"),
   done: msg("Completed"),
+  run_limit: msg("Stopped at the run limit"),
+  no_flow: msg("Stopped: no water flow"),
+  skipped: msg("Skipped"),
+  skipped_rain: msg("Skipped: rain"),
+  rain_hold: msg("Waiting after rain"),
+  already_running: msg("Already watering"),
+  settings: msg("Settings changed"),
   failsafe_active: msg("Stopped by a safety rule"),
   disabled: msg("Disabled"),
   updating: msg("Installing new firmware"),
@@ -189,6 +247,7 @@ export const EVENT_GROUPS: Record<string, string> = {
   hydro: msg("Hydroponics"),
   house: msg("House"),
   poultry: msg("Poultry"),
+  irrigation: msg("Irrigation"),
   schedule: msg("Schedules"),
   rule: msg("Alert rules"),
   alert: msg("Alerts"),

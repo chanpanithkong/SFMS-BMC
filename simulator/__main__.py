@@ -1,6 +1,6 @@
 """Run simulated nodes against a real broker (NFR-OPS-12).
 
-  python -m simulator setup --url https://localhost --zones 4 --houses 1 --coops 1    create demo zones and nodes, save their logins
+  python -m simulator setup --url https://localhost --zones 4 --houses 1 --coops 1 --gardens 1    create demo zones and nodes, save their logins
   python -m simulator run                                                             connect all saved nodes
   python -m simulator fault hydro-1 tank_low                                          start a fault (repeat with --clear to end it)
 
@@ -22,16 +22,30 @@ from pathlib import Path
 from typing import Any, Dict
 
 from simulator.farm import HouseNode, PoultryNode
+from simulator.irrigation import IrrigationNode
 from simulator.node import FAULTS, HydroNode
 
 HERE = Path(__file__).parent
 NODES, FAULT_FILE = HERE / "nodes.json", HERE / "faults.json"
-CLASSES = {"hydro": HydroNode, "house": HouseNode, "coop": PoultryNode}  # by the first part of the device ID
+CLASSES = {"hydro": HydroNode, "house": HouseNode, "coop": PoultryNode, "garden": IrrigationNode}  # by the first part of the device ID
 KINDS = {  # device ID prefix -> zone type, zone names, node names
     "hydro": ("hydroponic", "Lettuce tank", "ធុងសាឡាត់", "Tank controller", "ឧបករណ៍បញ្ជាធុង"),
     "house": ("house", "House", "ផ្ទះ", "House controller", "ឧបករណ៍បញ្ជាផ្ទះ"),
     "coop": ("poultry", "Chicken coop", "ទ្រុងមាន់", "Coop controller", "ឧបករណ៍បញ្ជាទ្រុង"),
+    "garden": ("irrigation", "Vegetable garden", "សួនបន្លែ", "Garden controller", "ឧបករណ៍បញ្ជាសួន"),
 }
+GARDEN_PARTS = (
+    {"type": "pump", "name_en": "Well pump", "name_km": "ម៉ូទ័របូមទឹកអណ្តូង", "channel": "gpio23"},
+    {"type": "main_valve", "name_en": "Main valve", "name_km": "វ៉ាល់មេ", "channel": "gpio22"},
+    {"type": "float", "name_en": "Tank float switch", "name_km": "កុងតាក់បណ្តែតធុងទឹក", "channel": "gpio33"},
+    {"type": "flow", "name_en": "Flow sensor", "name_km": "ឧបករណ៍វាស់លំហូរ", "channel": "gpio26"},
+    {"type": "rain", "name_en": "Rain sensor", "name_km": "ឧបករណ៍វាស់ភ្លៀង", "channel": "gpio27"},
+    {"type": "moisture", "name_en": "Tomato probe", "name_km": "ឧបករណ៍វាស់រងប៉េងប៉ោះ", "channel": "gpio34"},
+    {"type": "moisture", "name_en": "Morning glory probe", "name_km": "ឧបករណ៍វាស់រងត្រកួន", "channel": "gpio35"},
+    {"type": "bed", "name_en": "Tomatoes", "name_km": "ប៉េងប៉ោះ", "channel": "gpio16"},
+    {"type": "bed", "name_en": "Morning glory", "name_km": "ត្រកួន", "channel": "gpio17"},
+    {"type": "bed", "name_en": "Herbs", "name_km": "ជីរ", "channel": "gpio18"},
+)
 HOUSE_PARTS = (
     {"type": "lamp", "name_en": "Living room lamp", "name_km": "អំពូលបន្ទប់ទទួលភ្ញៀវ", "channel": "gpio23", "button": "gpio32"},
     {"type": "lamp", "name_en": "Porch lamp", "name_km": "អំពូលមុខផ្ទះ", "channel": "gpio25", "restore_last": True},
@@ -76,8 +90,15 @@ def setup(url: str, counts: Dict[str, int]) -> None:
                                                        "name_en": f"{node_en} {number}", "name_km": f"{node_km} {number}"}, token)
             known[uid] = node["mqtt"]["password"]
             NODES.write_text(json.dumps(known, indent=2), encoding="utf-8")
-            for part in HOUSE_PARTS if prefix == "house" else ():
-                call("POST", f"/api/admin/devices/{node['id']}/parts", part, token)
+            for part in HOUSE_PARTS if prefix == "house" else GARDEN_PARTS if prefix == "garden" else ():
+                node = call("POST", f"/api/admin/devices/{node['id']}/parts", part, token) | {"id": node["id"]}
+            if prefix == "garden":
+                beds = {b["name_en"]: b["id"] for b in node["children"] if b["type"] == "bed"}
+                call("PATCH", f"/api/irrigation/zones/{zone['id']}/settings", {"source": "pump", "beds": {
+                    beds["Tomatoes"]: {"mode": "moisture_timer", "probe": "moisture_1", "times": [{"at": "06:00", "days": [1, 2, 3, 4, 5, 6, 7], "minutes": 15}]},
+                    beds["Morning glory"]: {"mode": "moisture", "probe": "moisture_2", "start_pct": 40, "stop_pct": 60},
+                    beds["Herbs"]: {"times": [{"at": "06:30", "days": [1, 3, 5], "minutes": 10}, {"at": "17:00", "days": [1, 3, 5], "minutes": 5}]},
+                }}, token)
             print(f"registered {uid}")
 
 
@@ -89,6 +110,8 @@ async def run_node(uid: str, password: str, host: str, port: int) -> None:
     rng = random.Random(uid)
     if isinstance(node, HydroNode):
         node.water.update(ph=rng.uniform(5.7, 6.3), ec=rng.uniform(1.3, 1.7), level=rng.uniform(60, 90))
+    if isinstance(node, IrrigationNode):
+        node.soil = {"moisture_1": rng.uniform(40, 55), "moisture_2": rng.uniform(42, 50)}
     connected = asyncio.Event()
     client_box: Dict[str, Any] = {}
 
@@ -171,16 +194,17 @@ def main() -> None:
     one.add_argument("--zones", type=int, default=4, help="hydroponic zones")
     one.add_argument("--houses", type=int, default=1)
     one.add_argument("--coops", type=int, default=1)
+    one.add_argument("--gardens", type=int, default=0, help="irrigation zones")
     two = sub.add_parser("run")
     two.add_argument("--host", default=os.environ.get("MQTT_HOST", "localhost"))
     two.add_argument("--port", type=int, default=1883)
     three = sub.add_parser("fault")
     three.add_argument("uid")
-    three.add_argument("name", choices=sorted({*FAULTS, *HouseNode.FAULTS, *PoultryNode.FAULTS}))
+    three.add_argument("name", choices=sorted({*FAULTS, *HouseNode.FAULTS, *PoultryNode.FAULTS, *IrrigationNode.FAULTS}))
     three.add_argument("--clear", action="store_true")
     args = parser.parse_args()
     if args.action == "setup":
-        setup(args.url, {"hydro": args.zones, "house": args.houses, "coop": args.coops})
+        setup(args.url, {"hydro": args.zones, "house": args.houses, "coop": args.coops, "garden": args.gardens})
     elif args.action == "run":
         if sys.platform == "win32":
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())

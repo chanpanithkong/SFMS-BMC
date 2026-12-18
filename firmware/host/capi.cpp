@@ -6,6 +6,7 @@
 #include "cJSON.h"
 #include "house_core.h"
 #include "hydro_core.h"
+#include "irrigation_core.h"
 #include "poultry_core.h"
 
 using namespace sfms;
@@ -41,6 +42,7 @@ std::string text;  // result of the last call
 hydro::HydroNode* hydro_of(BaseNode* node) { return static_cast<hydro::HydroNode*>(node); }
 house::HouseNode* house_of(BaseNode* node) { return static_cast<house::HouseNode*>(node); }
 poultry::PoultryNode* poultry_of(BaseNode* node) { return static_cast<poultry::PoultryNode*>(node); }
+irrigation::IrrigationNode* irrigation_of(BaseNode* node) { return static_cast<irrigation::IrrigationNode*>(node); }
 }  // namespace
 
 extern "C" {
@@ -180,4 +182,20 @@ int bme280_parse(const uint8_t* low, const uint8_t* high, const uint8_t* raw, do
     out[0] = value.temperature, out[1] = value.humidity;
     return value.ok;
 }
+
+// ---- irrigation ----
+struct CIrrigationInputs {
+    int32_t water, flow, rain;
+    int32_t ok[irrigation::MAX_PROBES];
+    double value[irrigation::MAX_PROBES];
+};
+BaseNode* irrigation_new(Flash* flash, const char* boot_id) { return new irrigation::IrrigationNode(flash->start(boot_id)); }
+void irrigation_tick(BaseNode* node, uint32_t dt_ms, const CIrrigationInputs* in) {
+    irrigation::Inputs inputs;
+    inputs.water = in->water, inputs.flow = in->flow, inputs.rain = in->rain;
+    for (int i = 0; i < irrigation::MAX_PROBES; i++) inputs.probe[i] = {in->ok[i] != 0, in->value[i]};
+    irrigation_of(node)->tick(dt_ms, inputs);
+}
+uint64_t irrigation_pins(BaseNode* node) { return irrigation_of(node)->on_pins(); }
+const char* irrigation_config_json(BaseNode* node) { return (text = irrigation::config_json(irrigation_of(node)->config())).c_str(); }
 }

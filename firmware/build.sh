@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the firmware of the given nodes (hydro, house, poultry), or of all. Runs in the espressif/idf:v5.5.1 container.
+# Builds the firmware of the given nodes (hydro, house, poultry, irrigation), or of all. Runs in the espressif/idf:v5.5.1 container.
 #   build.sh [node ...]            normal firmware, in <node>-node/build
 #   build.sh --bench [node ...]    test build for the emulator, in <node>-node/build-bench, with the image flash.bin
 # VERSION=1.9.0 in front gives another version, in its own folder <node>-node/build...-1.9.0
@@ -26,7 +26,7 @@ if [ -n "$VERSION" ]; then
     build=$build-$VERSION
     options=("-DPROJECT_VER=$VERSION")
 fi
-[ $# -gt 0 ] || set -- hydro house poultry
+[ $# -gt 0 ] || set -- hydro house poultry irrigation
 for node in "$@"; do
     (
         cd "$node-node"

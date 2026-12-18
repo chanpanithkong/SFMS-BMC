@@ -1,6 +1,6 @@
 # Traceability: requirement to code and test
 
-SRS version 1.6, phases 1 to 3. 176 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
+SRS version 1.7, phases 1 to 3 built; phase 4 (soil irrigation) specified only. 202 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
@@ -8,7 +8,7 @@ SRS version 1.6, phases 1 to 3. 176 requirements. Code paths are inside `backend
 | Built, not fully verified | Built, but a check named in the note is still open | 18 | 13 |
 | Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 49 | 44 |
 | Partly | Part of the requirement is built | 2 | 1 |
-| Deferred | Not built; the reason is in the note | 15 | 11 |
+| Deferred | Not built; the reason is in the note | 41 | 33 |
 
 ## FR-AUTH
 
@@ -165,6 +165,36 @@ SRS version 1.6, phases 1 to 3. 176 requirements. Code paths are inside `backend
 | FR-ADMIN-13 | Should | Bench tested | `api/firmware.py`, `components/firmware.tsx`, `firmware/components/node_platform/ota.cpp`, `firmware/components/node_core` | `test_firmware_api`, `test_updates`, `qemu_update` | In the emulator 7 kinds of wrong files were refused, and the node went back to the old version without a server and after a crash |
 | FR-ADMIN-14 | Must | Bench tested | `components/hydro-dialogs.tsx`, `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | Server and screen done, with the isolator warning |
 
+## FR-IRR
+
+| ID | Priority | State | Code | Tests | Note |
+| --- | --- | --- | --- | --- | --- |
+| FR-IRR-21 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-22 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-23 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-24 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-25 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-26 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-27 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-28 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-29 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-30 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-31 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-32 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-33 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-34 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-35 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-36 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-37 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-38 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-39 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-40 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-41 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-42 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-43 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-44 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-45 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+
 ## IF-UI
 
 | ID | Priority | State | Code | Tests | Note |
@@ -185,6 +215,7 @@ SRS version 1.6, phases 1 to 3. 176 requirements. Code paths are inside `backend
 | IF-HW-06 | Must | Deferred |  |  | Phase 3: hardware |
 | IF-HW-07 | Must | Deferred |  |  | Phase 3: hardware |
 | IF-HW-08 | Must | Deferred |  |  | Phase 3: hardware |
+| IF-HW-09 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); hardware |
 
 ## IF-API
 

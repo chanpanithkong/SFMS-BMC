@@ -3,14 +3,14 @@
 #   make coverage   the same, with line and branch coverage of the *_core components
 CJSON ?= $(IDF_PATH)/components/json/cJSON
 BUILD ?= build
-CORES := ../components/node_core ../hydro-node/components/hydro_core ../house-node/components/house_core ../poultry-node/components/poultry_core
+CORES := ../components/node_core ../hydro-node/components/hydro_core ../house-node/components/house_core ../poultry-node/components/poultry_core ../irrigation-node/components/irrigation_core
 FLAGS := -std=gnu++17 -fPIC -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CORES:%=-I%/include) -I$(CJSON)
 SOURCES := $(foreach core,$(CORES),$(wildcard $(core)/*.cpp))
 # hydro_core/config.cpp -> build/hydro_core-config.o, because two cores have a file config.cpp
 object = $(BUILD)/$(notdir $(patsubst %/,%,$(dir $(1))))-$(basename $(notdir $(1))).o
 OBJECTS := $(foreach source,$(SOURCES),$(call object,$(source)))
 ROOT := $(abspath ../..)
-TESTS := $(ROOT)/backend/tests/test_node_logic.py $(ROOT)/backend/tests/test_farm_logic.py $(abspath test_firmware.py) $(abspath test_farm_firmware.py) $(abspath test_updates.py)
+TESTS := $(ROOT)/backend/tests/test_node_logic.py $(ROOT)/backend/tests/test_farm_logic.py $(ROOT)/backend/tests/test_irrigation_logic.py $(abspath test_firmware.py) $(abspath test_farm_firmware.py) $(abspath test_updates.py)
 PYTEST := PYTHONPATH=$(ROOT):$(abspath .) SFMS_FIRMWARE_LIB=$(abspath $(BUILD))/libnodes.so python3 -m pytest -q -p no:cacheprovider --noconftest -c /dev/null
 
 $(BUILD)/libnodes.so: $(SOURCES) capi.cpp $(foreach core,$(CORES),$(wildcard $(core)/include/*.h))

@@ -135,7 +135,7 @@ def operations():
 
 
 OPEN = {"/api/health", "/api/health/{service}", "/api/auth/login", "/api/auth/refresh", "/api/node-firmware/{token}"}  # the last one has its own random link; nginx keeps /api/health/ inside the Pi
-USER = {"/circulation/run", "/circulation/pause", "/circulation/resume", "/ack", "/confirm", "/commands", "/all-off"}
+USER = {"/circulation/run", "/circulation/pause", "/circulation/resume", "/ack", "/confirm", "/commands", "/all-off", "/run", "/stop", "/stop-all"}
 ADMIN = {"/settings", "/dose", "/calibrate", "/totp/setup", "/totp/enable"}  # two-factor sign-in is for admins (FR-AUTH-10)
 
 
@@ -145,7 +145,7 @@ async def test_permission_matrix(client, viewer, user, method, path):
     if path in OPEN:
         return
     url = path
-    for name in ("zone_id", "device_id", "alert_id", "user_id", "rule_id", "part_id", "schedule_id"):
+    for name in ("zone_id", "device_id", "alert_id", "user_id", "rule_id", "part_id", "schedule_id", "bed_id"):
         url = url.replace("{" + name + "}", "00000000-0000-0000-0000-000000000001")
     assert (await client.request(method, url)).status_code == 401
     admin_only = path.startswith("/api/admin") or any(path.endswith(s) for s in ADMIN)

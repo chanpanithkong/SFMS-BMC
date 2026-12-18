@@ -9,6 +9,11 @@ UNITS = {"ph": "pH", "ec": "mS/cm", "solution_temp": "°C", "level": "%", "tempe
          "brooder_temp": "°C", "water_temp": "°C"}
 
 
+def unit_of(metric: str) -> str:
+    """Soil-moisture probes are numbered: moisture_1, moisture_2, ..."""
+    return UNITS.get(metric) or ("%" if metric.startswith("moisture") else "")
+
+
 class HydroSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

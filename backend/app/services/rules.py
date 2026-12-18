@@ -70,7 +70,21 @@ BUILTINS = [
     Builtin("brooder_hot", "Brooder is too hot", "កន្លែងកូនមាន់ក្តៅពេក", "condition", None, None, 0, 0, "critical",
             "The heat lamp is off. Check the chicks and the lamp now.", "អំពូលកម្តៅបានបិទ។ សូមពិនិត្យកូនមាន់ និងអំពូលឥឡូវនេះ។"),
     Builtin("node_time", "Device has no valid time", "ឧបករណ៍គ្មានម៉ោងត្រឹមត្រូវ", "condition", None, None, 0, 120, "warning",
-            "Coop lights stay off until the device gets the time.", "ភ្លើងទ្រុងនៅបិទ រហូតដល់ឧបករណ៍ទទួលបានម៉ោង។"),
+            "Coop lights and timed watering wait until the device gets the time.",
+            "ភ្លើងទ្រុង និងការស្រោចទឹកតាមម៉ោង រង់ចាំរហូតដល់ឧបករណ៍ទទួលបានម៉ោង។"),
+    Builtin("irrigation_no_flow", "No water flow while watering", "គ្មានលំហូរទឹកពេលស្រោចទឹក", "condition", None, None, 0, 0, "critical",
+            "Watering stopped. Check the water supply, the valves and the flow sensor.",
+            "ការស្រោចទឹកបានឈប់។ សូមពិនិត្យប្រភពទឹក វ៉ាល់ និងឧបករណ៍វាស់លំហូរ។"),
+    Builtin("irrigation_daily_limit", "Daily watering limit reached", "ដល់ដែនកំណត់ស្រោចទឹកប្រចាំថ្ងៃ", "condition", None, None, 0, 0, "warning",
+            "This bed gets no more water today. Check its settings if the plants need more.",
+            "រងនេះមិនទទួលទឹកទៀតទេថ្ងៃនេះ។ សូមពិនិត្យការកំណត់ ប្រសិនបើដំណាំត្រូវការទឹកបន្ថែម។"),
+    Builtin("irrigation_no_rise", "Watering did not raise soil moisture", "ការស្រោចទឹកមិនបង្កើនសំណើមដី", "condition", None, None, 0, 0, "warning",
+            "Check the valve, the pipe and the moisture probe of this bed.", "សូមពិនិត្យវ៉ាល់ បំពង់ និងឧបករណ៍វាស់សំណើមរបស់រងនេះ។"),
+    Builtin("irrigation_blocked", "Bed valve or pipe may be blocked", "វ៉ាល់ ឬបំពង់របស់រងអាចស្ទះ", "condition", None, None, 0, 0, "critical",
+            "Moisture did not rise after 3 runs in a row. Check the valve and the pipe now.",
+            "សំណើមមិនកើនឡើងក្រោយការស្រោចទឹក ៣ ដងជាប់គ្នា។ សូមពិនិត្យវ៉ាល់ និងបំពង់ឥឡូវនេះ។"),
+    Builtin("irrigation_interrupted", "Watering was interrupted", "ការស្រោចទឹកត្រូវបានរំខាន", "condition", None, None, 0, 0, "warning",
+            "The device restarted during a run and did not resume it.", "ឧបករណ៍បានចាប់ផ្តើមឡើងវិញពេលកំពុងស្រោចទឹក ហើយមិនបានបន្តទេ។"),
     Builtin("runtime_cutoff", "Appliance stopped at its time limit", "ឧបករណ៍ឈប់ព្រោះដល់ដែនកំណត់ពេល", "condition", None, None, 0, 0, "warning",
             "It ran for its full allowed time and was switched off.", "វាបានដើរពេញរយៈពេលអនុញ្ញាត ហើយត្រូវបានបិទ។"),
     Builtin("schedule_failed", "Scheduled action failed", "សកម្មភាពតាមកាលវិភាគបរាជ័យ", "condition", None, None, 0, 0, "critical",
@@ -88,5 +102,5 @@ BUILTINS = [
     Builtin("backup_failed", "Database backup missing or failed", "ការបម្រុងទុកទិន្នន័យបរាជ័យ", "condition", None, None, 0, 0, "critical"),
 ]
 BY_CODE = {b.code: b for b in BUILTINS}
-ONE_TIME = {"runtime_cutoff", "schedule_failed"}  # about one event, so acknowledgement closes them
+ONE_TIME = {"runtime_cutoff", "schedule_failed", "irrigation_no_flow", "irrigation_daily_limit", "irrigation_interrupted"}  # about one event, so acknowledgement closes them
 SERVER_METRICS = {"cpu_temp", "disk", "ram"}

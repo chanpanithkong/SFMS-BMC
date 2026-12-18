@@ -38,6 +38,12 @@ async def get_output(db: AsyncSession, device_id: uuid.UUID) -> Tuple[Device, De
 
 def check_action(part: Device, node_type: str, action: str, duration: Optional[int]) -> Optional[int]:
     """Check the action and duration for this output, and return the duration to send."""
+    if node_type == "irrigation_node":  # a bed: always with a duration, which the node ends by itself (FR-IRR-40, FR-IRR-41)
+        if action == "off":
+            return None
+        if action != "on" or duration is None or not 60 <= duration <= 3600:
+            raise AppError("validation_error", {"duration_sec": "A bed runs for 60 to 3600 s"})
+        return duration
     poultry = node_type == "poultry_node"
     if action == "auto" and not poultry:
         raise AppError("validation_error", {"action": "auto is only for the poultry coop"})

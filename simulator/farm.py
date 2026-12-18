@@ -80,6 +80,10 @@ class BaseNode:
     def _state(self) -> Dict[str, Any]:
         raise NotImplementedError
 
+    def report_key(self) -> Any:
+        """More of the state whose change is reported at once."""
+        return None
+
     def state(self) -> Dict[str, Any]:
         return {"config_version": self.nvs["version"], "maintenance_sec": ceil(self.maintenance), "time_valid": self.time_valid, **self._state()}
 
@@ -88,7 +92,7 @@ class BaseNode:
         state = self.state()
         # A change is reported at once. Running timers alone are no change: they go out every 30 s.
         key = repr([state["config_version"], self.maintenance > 0, self.time_valid, state.get("failsafes"), state.get("probes"), state.get("setpoint"),
-                    {k: {**v, "remaining_sec": v["remaining_sec"] is not None} for k, v in state["outputs"].items()}])
+                    {k: {**v, "remaining_sec": v["remaining_sec"] is not None} for k, v in state["outputs"].items()}, self.report_key()])
         if key != self.last_key or self.state_in <= 0:
             self.last_key, self.state_in = key, 30.0
             self._send("state", state)

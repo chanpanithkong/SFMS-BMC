@@ -18,7 +18,8 @@ from app.services.alerts import Subject, engine
 from app.services.clock import clock, iso
 from app.services.farm import SECTIONS, load_poultry, output_key
 from app.services.hub import hub
-from app.services.hydro import UNITS, load_settings
+from app.services.hydro import load_settings, unit_of
+from app.services.irrigation import load_irrigation
 
 log = logging.getLogger("shf.runtime")
 MAX_PAYLOAD = 4096
@@ -111,12 +112,13 @@ class StateMsg(Message):
     setpoint: Optional[float] = Field(None, allow_inf_nan=False)
     update: Optional[Literal["downloading", "checking"]] = None
     probes: List[Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]] = Field([], max_length=8)
+    irrigation: Optional[Dict[str, Any]] = None
 
 
 class EventMsg(Message):
     event_id: str = Field(min_length=1, max_length=40)
     type: Literal["dose", "dosing_blocked", "circulation", "calibration", "maintenance", "fault", "boot",
-                  "output", "cutoff", "failsafe", "setpoint", "update", "topup"]
+                  "output", "cutoff", "failsafe", "setpoint", "update", "topup", "irrigation"]
     data: Dict[str, Any] = {}
 
 
@@ -187,7 +189,7 @@ class Runtime:
             fields = dict(
                 id=device.id, uid=device.device_uid, type=device.type, zone_id=zone.id,
                 names={"device_en": device.name_en or device.name_km, "device_km": device.name_km or device.name_en, **in_zone},
-                settings={"hydroponic_node": load_settings, "poultry_node": load_poultry}.get(device.type, lambda _: None)(zone.settings),
+                settings={"hydroponic_node": load_settings, "poultry_node": load_poultry, "irrigation_node": load_irrigation}.get(device.type, lambda _: None)(zone.settings),
                 parts={output_key(p): Subject(p.id, zone.id, {"device_en": p.name_en or p.name_km, "device_km": p.name_km or p.name_en, **in_zone})
                        for p in parts if p.parent_id == device.id},
                 config_version=device.config_version,
@@ -210,8 +212,8 @@ class Runtime:
         node.state, node.readings = json.loads(state or "{}"), json.loads(last or "{}")
         node.last_run = datetime.fromisoformat(run) if run else None
 
-    def by_zone(self, zone_id: uuid.UUID) -> Optional[Node]:
-        return next((n for n in self.nodes.values() if n.zone_id == zone_id and n.type == "hydroponic_node"), None)
+    def by_zone(self, zone_id: uuid.UUID, kind: str = "hydroponic_node") -> Optional[Node]:
+        return next((n for n in self.nodes.values() if n.zone_id == zone_id and n.type == kind), None)
 
     def by_id(self, device_id: uuid.UUID) -> Optional[Node]:
         return next((n for n in self.nodes.values() if n.id == device_id), None)
@@ -260,7 +262,7 @@ class Runtime:
         for item in message.readings:
             good = item.quality == "good" and item.value is not None
             node.readings[item.metric] = {"value": item.value if good else None, "quality": "good" if good else "fault", "ts": iso(ts)}
-            hub.broadcast("sensor.reading", {"device_id": str(node.id), "metric": item.metric, "unit": UNITS.get(item.metric, ""),
+            hub.broadcast("sensor.reading", {"device_id": str(node.id), "metric": item.metric, "unit": unit_of(item.metric),
                                              **node.readings[item.metric]})
             if good:
                 minute = ts.replace(second=0, microsecond=0)
@@ -301,6 +303,8 @@ class Runtime:
             hub.broadcast("device.update", {"device_id": str(node.id), "result": data.get("result"), "version": data.get("version")})
         if message.type == "cutoff" and part:
             await engine.condition("runtime_cutoff", True, part)
+        if message.type == "irrigation":
+            await self._irrigation_run(node, part, data)
         if message.type in ("dose", "dosing_blocked"):
             hub.broadcast("hydro.dose", {"zone_id": str(node.zone_id), "channel": data.get("channel"), "duration_ms": data.get("duration_ms"),
                                          "result": data.get("result") or "blocked", "lockout_sec": data.get("lockout_sec")})
@@ -392,6 +396,8 @@ class Runtime:
             await engine.condition("node_offline", True, subject, since)
         if node.type == "poultry_node":
             return await self._evaluate_poultry(node)
+        if node.type == "irrigation_node":
+            return await self._evaluate_irrigation(node)
         if node.type != "hydroponic_node":
             return
         state = node.state
@@ -435,6 +441,45 @@ class Runtime:
         faults = {m for m, r in node.readings.items() if r["quality"] == "fault"}
         faults -= {"brooder_temp", "temperature", *(["humidity"] if "temperature" in faults else [])}
         await engine.condition("sensor_fault", bool(faults), subject, metrics=sorted(faults))
+
+    async def _evaluate_irrigation(self, node: Node) -> None:
+        if not node.online or not node.state:
+            return
+        state, subject = node.state.get("irrigation") or {}, node.subject
+        await engine.condition("tank_low", state.get("source") == "pump" and state.get("tank") == "low", subject)
+        await engine.condition("node_time", node.state.get("time_valid") is False, subject)
+        faults = sorted(m for m, r in node.readings.items() if r["quality"] == "fault")
+        await engine.condition("sensor_fault", bool(faults), subject, metrics=faults)
+
+    async def _irrigation_run(self, node: Node, part: Optional[Subject], data: Dict[str, Any]) -> None:
+        """A finished or skipped run of one bed: live update, alerts, and the check for moisture that does not rise (FR-IRR-39)."""
+        result = data.get("result")
+        hub.broadcast("irrigation.run", {"zone_id": str(node.zone_id), "bed_id": str(part.device_id) if part else None, "channel": data.get("channel"),
+                                         "trigger": data.get("trigger"), "result": result, "minutes": data.get("minutes"),
+                                         "moisture_before": data.get("moisture_before"), "moisture_after": data.get("moisture_after")})
+        if part is None:
+            return
+        if result == "no_flow":
+            await engine.condition("irrigation_no_flow", True, part)
+        if result == "daily_limit" or data.get("reason") == "daily_limit":
+            await engine.condition("irrigation_daily_limit", True, part)
+        if result == "interrupted":
+            await engine.condition("irrigation_interrupted", True, part)
+        if result not in ("done", "run_limit"):
+            return
+        await engine.condition("irrigation_no_flow", False, part)
+        before, after, minutes, planned = (data.get(k) for k in ("moisture_before", "moisture_after", "minutes", "planned_min"))
+        if None in (before, after, minutes, planned) or minutes < planned - 0.05:
+            return  # no probe, or not a full run
+        async with SessionLocal() as db:
+            bed = await db.get(Device, part.device_id)
+            if bed is None:
+                return
+            count = 0 if after - before >= 2 else (bed.config or {}).get("dry_runs", 0) + 1
+            bed.config = {**(bed.config or {}), "dry_runs": count}
+            await db.commit()
+        await engine.condition("irrigation_no_rise", count >= 1, part, value=round(after - before, 1), unit="%")
+        await engine.condition("irrigation_blocked", count >= 3, part, count=count)
 
     # ---- storage ----
     async def flush(self, everything: bool = False) -> None:

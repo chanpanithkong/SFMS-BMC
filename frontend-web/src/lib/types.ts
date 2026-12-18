@@ -9,7 +9,7 @@ export interface Named {
   name_km: string;
 }
 export type Severity = "info" | "warning" | "critical";
-export type ZoneType = "house" | "poultry" | "hydroponic";
+export type ZoneType = "house" | "poultry" | "hydroponic" | "irrigation";
 export type Channel = "ph_up" | "ph_down" | "nutrient_a" | "nutrient_b";
 
 export interface Reading {
@@ -134,6 +134,64 @@ export interface PoultryZone extends Named {
   flock_day: number | null;
   settings_applied: boolean;
 }
+export type BedMode = "timer" | "moisture" | "moisture_timer";
+export type BedState = "idle" | "queued" | "opening" | "watering" | "closing" | "soaking";
+export interface StartTime {
+  at: string;
+  days: number[];
+  minutes: number;
+}
+/** How one bed is watered (FR-IRR-24) */
+export interface BedSettings {
+  mode: BedMode;
+  probe: string | null;
+  run_limit_min: number;
+  daily_limit_min: number;
+  times: StartTime[];
+  start_pct: number;
+  stop_pct: number;
+  rest_min: number;
+  from: string;
+  to: string;
+  cycle_on_min: number;
+  cycle_off_min: number;
+}
+export interface IrrigationSettings {
+  source: "pump" | "mains";
+  beds_at_once: number;
+  rain_hold_h: number;
+}
+export interface Bed extends Device {
+  key: string;
+  settings: BedSettings;
+  state: BedState | null;
+  trigger: string | null;
+  remaining_sec: number | null;
+  used_sec: number | null;
+  valve_on: boolean | null;
+  moisture: number | null;
+  moisture_fault: boolean;
+  probe: (Device & { key: string }) | null;
+  next: string[];
+  dry_runs: number;
+}
+export interface IrrigationZone extends Named {
+  id: string;
+  node: Node | null;
+  settings: IrrigationSettings;
+  status: {
+    source: "pump" | "mains" | null;
+    pump: boolean | null;
+    main_valve: boolean | null;
+    tank: "ok" | "low" | null;
+    flow: boolean | null;
+    rain: boolean | null;
+    rain_hold_sec: number | null;
+  };
+  beds: Bed[];
+  parts: (Device & { key: string })[];
+  settings_applied: boolean;
+}
 export interface Schedule {
   id: string;
   device_id: string;
@@ -162,6 +220,7 @@ export interface Zone extends Named {
   nodes: Node[];
   hydro?: HydroZone;
   poultry?: PoultryZone;
+  irrigation?: IrrigationZone;
   outputs?: Output[];
 }
 export interface Alert {

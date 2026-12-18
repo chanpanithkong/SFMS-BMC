@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | SHF-SRS-001 |
-| Version | 1.6 (Draft for review) |
-| Date | 2026-12-17 |
+| Version | 1.7 (Draft for review) |
+| Date | 2026-12-18 |
 | Standard | ISO/IEC/IEEE 29148:2018, using the section layout of IEEE 830-1998 |
 | Status | Not yet approved. The open decisions in [Appendix A](#appendix-a--open-issues-and-decisions-needed) need an answer before baseline. |
 
@@ -21,6 +21,7 @@
 | 1.4 | 2026-12-17 | Decision OI-13: backup power for circulation is required. FR-HYDRO-25, IF-HW-08 and OI-15 added; IF-HW-03 now covers isolation of the backup supply. Decision OI-15: the backup runtime is 4 hours. |
 | 1.5 | 2026-12-17 | Decision OI-10: there will be two or more reservoirs. FR-HYDRO-26 added; A-02 now assigns one node to each hydroponic zone; IF-HW-08 allows a shared backup supply. |
 | 1.6 | 2026-12-17 | Owner decisions for building: one web app with an administration area instead of a separate `frontend-admin`, and delivery in phases, hydroponics first (section 1.2). Repository structure, container list, screens and API summary updated to match. OI-01 decided. No requirement was added, withdrawn or changed in meaning. |
+| 1.7 | 2026-12-18 | Decision OI-12 reversed: soil irrigation is in scope again, as section 3.9 (FR-IRR-21 to FR-IRR-45). Water source, number of beds, sensors and watering mode are settings. A-09, IF-HW-09, OI-16 to OI-18, the irrigation screen, API group and defaults added. FR-ADMIN-04, FR-ALERT-13, FR-SCHED-03, section 2.3 and the traceability matrix extended. |
 
 ### Contents
 
@@ -40,7 +41,7 @@
 
 ### 1.1 Purpose
 
-This document specifies the functional, interface, data and quality requirements of a self-hosted system that controls and monitors a house, a poultry coop and a hydroponic lettuce installation. It is the agreed basis for design, implementation, testing and acceptance.
+This document specifies the functional, interface, data and quality requirements of a self-hosted system that controls and monitors a house, a poultry coop, a hydroponic lettuce installation and the irrigation of plant beds in soil. It is the agreed basis for design, implementation, testing and acceptance.
 
 ### 1.2 Scope
 
@@ -51,6 +52,7 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 - Manual and scheduled control of lamps, fans, air conditioners and high-power appliances.
 - Poultry climate and brooder monitoring, exhaust fan, heat lamp and lighting control.
 - Hydroponic lettuce in an NFT system: nutrient circulation, pH, EC, solution temperature and tank monitoring, and automatic dosing of pH and nutrients.
+- Soil irrigation of plant beds through valves, from a pump or from mains pressure, by timer or by soil moisture.
 - Alert rules, offline detection and Telegram notifications in English and Khmer.
 - Administration of users, devices, zones, alert rules, audit log and system health.
 - ESP32 firmware behaviour needed for safe operation without the Pi or Wi-Fi.
@@ -62,13 +64,14 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 | 1 | Sign-in, users, zones, devices, MQTT, live data, alerts, Telegram, hydroponics, administration, node simulator | Built; see `docs/TRACEABILITY.md` |
 | 2 | Poultry and house control, schedules | Built with simulated nodes, without air conditioners (OI-07); see `docs/TRACEABILITY.md` |
 | 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Firmware of all three node types built (`docs/NODE_FIRMWARE.md`), not yet run on real hardware; wiring and commissioning not started |
+| 4 | Soil irrigation (section 3.9): node firmware, server, app, simulator | Specified in version 1.7; not built |
 
 **Out of scope for version 1**
 
 - Native iOS or Android applications, voice assistants and cloud hosting.
 - Cameras, door locks, gas or smoke detection, and intrusion alarms.
 - Feed, egg, flock-health, sales or inventory management.
-- Soil irrigation, cooling of the nutrient solution, and measurement of individual nutrients (N, P, K).
+- Cooling of the nutrient solution, measurement of individual nutrients (N, P, K), fertiliser injection into irrigation water, and weather forecasts.
 - Design or certification of mains electrical installations.
 
 ### 1.3 Definitions and Acronyms
@@ -79,7 +82,9 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 | ACL | Access Control List; per-client MQTT topic permissions in Mosquitto |
 | Actuator | Device output that changes a physical state: relay, contactor, valve, pump, IR emitter |
 | ARQ | Python asynchronous job queue that uses Redis |
+| Cycle and soak | Watering in short runs with pauses between them, so that water sinks in instead of running off |
 | Circulation | Pumping of nutrient solution from the reservoir past the plant roots and back |
+| Bed | Area of soil watered by one irrigation valve, with at most one moisture probe |
 | Assumed state | Last commanded state of a device that gives no feedback, such as an IR-controlled AC |
 | Dosing | Adding a small measured amount of nutrient, acid or base to the reservoir |
 | Dry run | Pump operation without water, which damages the pump |
@@ -168,6 +173,7 @@ flowchart TB
         N1["House nodes - lamps, fans, AC IR, cooker"]
         N2["Poultry node - climate, fan, heat lamp, lights"]
         N3["Hydroponic nodes, one per reservoir - pH, EC, tank, circulation, dosing"]
+        N4["Irrigation nodes, one per water source - pump, valves, soil moisture"]
     end
 
     U -->|"HTTPS and WSS on LAN"| NG
@@ -186,6 +192,7 @@ flowchart TB
     MQ <-->|"MQTT"| N1
     MQ <-->|"MQTT"| N2
     MQ <-->|"MQTT"| N3
+    MQ <-->|"MQTT"| N4
     PI -->|"Time sync"| NTP
     MON -.->|"Health checks"| NG
 ```
@@ -230,11 +237,12 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | Control standard devices | Yes | Yes | No |
 | Control `high_power` devices after confirmation | Yes | Yes | No |
 | Run or pause nutrient circulation for a limited time | Yes | Yes | No |
+| Run or stop an irrigation bed for a limited time | Yes | Yes | No |
 | Acknowledge alerts | Yes | Yes | No |
 | Create, edit and delete schedules | Yes | Yes | No |
 | Create, edit and delete `high_power` schedules | Yes | No | No |
-| Change safety limits, programmes, and poultry or hydroponic thresholds | Yes | No | No |
-| Give a manual dose, calibrate probes, use maintenance mode | Yes | No | No |
+| Change safety limits, programmes, and poultry, hydroponic or irrigation settings | Yes | No | No |
+| Give a manual dose, calibrate probes (including soil-moisture probes), use maintenance mode | Yes | No | No |
 | Manage users, devices, zones and alert rules | Yes | No | No |
 | View audit log and system health | Yes | No | No |
 
@@ -263,7 +271,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | C-03 | Nodes are ESP32-based and use MQTT over local Wi-Fi. |
 | C-04 | Core functions shall not depend on a cloud service. |
 | C-05 | Only one backend process may consume MQTT telemetry, to avoid duplicate readings and alerts. Scaling beyond one process needs a design change. |
-| C-06 | The ESP32 ADC2 pins cannot be used for analog readings while Wi-Fi is active; pH and EC sensors use ADC1 pins or an external ADC. |
+| C-06 | The ESP32 ADC2 pins cannot be used for analog readings while Wi-Fi is active; pH, EC and soil-moisture sensors use ADC1 pins or an external ADC. |
 | C-07 | The HTTP `Secure` cookie and PWA service worker both require HTTPS, including on the LAN. |
 | C-08 | Mains wiring is installed and inspected by a qualified electrician under local rules. |
 | C-09 | The firmware MQTT library shall support publishing at QoS 1, retained messages, LWT and payloads of 4 KB. Libraries that publish only at QoS 0, such as PubSubClient, do not meet section 4.3. |
@@ -279,6 +287,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | A-05 | The Pi, Wi-Fi router and ONT are on a UPS, or the owner accepts loss of remote control during a power cut. |
 | A-06 | A Raspberry Pi 4 has no RTC. After a power cut without Internet, its clock may be wrong until time is synchronised (see NFR-REL-06). |
 | A-07 | Telegram is reachable from the site and each recipient has started a chat with the bot. |
+| A-09 | Each irrigation zone has one water source and its own ESP32 node, which controls the pump, valves and sensors of that source. More beds or probes than one node allows (FR-IRR-22) need a second zone with its own source or a later external ADC (OI-18). |
 | A-08 | During a mains power cut, circulation runs from its backup supply (IF-HW-08) for a limited time. Alerts during the cut also need the Pi, router and ONT to be on a UPS (A-05). |
 
 ---
@@ -436,13 +445,15 @@ flowchart TD
 | FR-IRR-19 | Offline fallback schedule | FR-HYDRO-01 |
 | FR-IRR-20 | Zones sharing one pump | None; one pump per zone |
 
+Soil irrigation returned in version 1.7 with new identifiers: see section 3.9, FR-IRR-21 to FR-IRR-45.
+
 ### 3.5 FR-SCHED – Scheduling
 
 | ID | Priority | Requirement | Acceptance criteria | Ver. |
 | --- | --- | --- | --- | :---: |
 | FR-SCHED-01 | Must | Authorised users shall be able to create, view, edit, enable, disable and delete schedules. | Each operation works in the UI and API under the permissions of section 2.3, and takes effect within 5 s. | T |
 | FR-SCHED-02 | Must | A schedule shall contain device, action, action parameters, one or more days of the week, time (`HH:MM`, GMT+7), optional duration and enabled flag. | Missing or invalid fields return 422 and name the field. A schedule with no day selected is rejected. | T |
-| FR-SCHED-03 | Must | Duration shall be mandatory for `high_power` devices and within the device limit. Circulation pumps, dosing pumps and top-up valves shall not be schedulable, because the node controls them (section 3.4). | Saving without duration, above the limit, or for one of these hydroponic devices returns 422. | T |
+| FR-SCHED-03 | Must | Duration shall be mandatory for `high_power` devices and within the device limit. Circulation pumps, dosing pumps, top-up valves, irrigation pumps and main valves shall not be schedulable, because the node controls them (sections 3.4 and 3.9). Irrigation bed valves follow FR-IRR-41. | Saving without duration, above the limit, or for one of these hydroponic devices returns 422. | T |
 | FR-SCHED-04 | Must | The ARQ worker shall execute each due schedule no later than 5 s after its set time. | Over 100 test occurrences, every command is published between 0 and 5 s after the set time. | T |
 | FR-SCHED-05 | Must | The worker shall execute each occurrence at most once, including after a worker restart or job retry. | Restarting the worker 20 times around due times produces no duplicate command for the same schedule and time. | T |
 | FR-SCHED-06 | Must | An occurrence more than 120 s late shall be recorded as `missed` and not executed. | After a 10-minute worker stop, schedules due in that period are logged as `missed` and no command is sent. | T |
@@ -469,7 +480,7 @@ flowchart TD
 | FR-ALERT-10 | Must | If five or more nodes go offline within 60 s, or the broker connection is lost, the system shall send one combined alert. | Stopping Mosquitto with 10 nodes connected sends one message, not 10. | T |
 | FR-ALERT-11 | Must | The UI shall list active and past alerts and let a `user` or `admin` acknowledge them. Acknowledgement stops repeats until the condition clears. | The name and time of the acknowledging person are stored, and no repeat is sent after the cooldown. | T |
 | FR-ALERT-12 | Must | A user shall link Telegram with a single-use code valid for 10 minutes. The bot shall ignore chats that are not linked. | An expired or used code fails. Messages from an unlinked chat reveal no system data. | T |
-| FR-ALERT-13 | Must | Tank low, circulation stopped, mains loss, low backup battery, pH or EC out of range, dosing limit or dosing without effect, sensor fault, fail-safe activation, `high_power` runtime cut-off and scheduled-command failure shall have built-in alert rules that can be adjusted but not deleted. | Deleting a built-in rule returns 409. Each event raises its alert on a new installation. | T |
+| FR-ALERT-13 | Must | Tank low, circulation stopped, mains loss, low backup battery, pH or EC out of range, dosing limit or dosing without effect, sensor fault, fail-safe activation, `high_power` runtime cut-off, scheduled-command failure and the irrigation events of FR-IRR-45 shall have built-in alert rules that can be adjusted but not deleted. | Deleting a built-in rule returns 409. Each event raises its alert on a new installation. | T |
 | FR-ALERT-14 | Should | Alert evaluation shall continue if Redis is unavailable, without deduplication. | With Redis stopped, the backend still shows a new threshold alert in the UI. Telegram delivery resumes after Redis returns. | T |
 | FR-ALERT-15 | Could | Users shall be able to set quiet hours for `info` and `warning` messages. | During quiet hours only `critical` messages are sent; the others arrive in one summary afterwards. | T |
 
@@ -505,7 +516,7 @@ Reference Khmer terms, subject to the review in FR-I18N-09:
 | FR-ADMIN-01 | Must | An `admin` shall register a node with a unique device UID, type, zone and names. The system shall create unique MQTT credentials and show the password once. | The node can connect within 10 s of registration without a broker restart. The password cannot be retrieved again. | T |
 | FR-ADMIN-02 | Must | An `admin` shall be able to rotate credentials of a node and disable or remove it. | Old credentials are refused and the session is closed within 10 s. History stays available after removal. | T |
 | FR-ADMIN-03 | Must | An `admin` shall configure each device: type, output or input channel (GPIO or relay expander), units, limits, calibration and safety class. | Invalid or duplicate channels on a node return 422. The node reports the applied configuration version. | T |
-| FR-ADMIN-04 | Must | An `admin` shall create, edit and delete zones of type `house`, `poultry` or `hydroponic`. | A zone that still contains devices cannot be deleted (409). | T |
+| FR-ADMIN-04 | Must | An `admin` shall create, edit and delete zones of type `house`, `poultry`, `hydroponic` or `irrigation`. | A zone that still contains devices cannot be deleted (409). | T |
 | FR-ADMIN-05 | Must | An `admin` shall create, edit, enable, disable and delete alert rules, and send a test notification. | The test message arrives in Telegram within 10 s and is marked as a test. | T |
 | FR-ADMIN-06 | Must | An `admin` shall create, edit, disable and reactivate users, assign roles, reset passwords and revoke sessions. | Each operation works, is logged, and follows FR-AUTH-06 and FR-AUTH-09. | T |
 | FR-ADMIN-07 | Must | An `admin` shall view `event_logs` with filters for date, user, device, event type and result, in pages of up to 100 rows. | Filter results match direct database queries. No interface to edit or delete entries exists. | T |
@@ -516,6 +527,81 @@ Reference Khmer terms, subject to the review in FR-I18N-09:
 | FR-ADMIN-12 | Should | The admin console shall show firmware version, Wi-Fi RSSI, uptime and last restart reason of each node. | Values match the latest heartbeat. RSSI below -80 dBm shows a warning. | T |
 | FR-ADMIN-13 | Should | An `admin` shall be able to update node firmware over the local network with signature checking and rollback. The signature shall cover the version, and older versions shall be refused. New firmware shall be confirmed only after it has connected to the broker and passed its sensor and output self-check. | An unsigned image, a changed image and an older signed version are each refused. Firmware that fails to boot or to pass the check within 2 minutes returns to the previous version. Dosing and `high_power` outputs stay OFF during the update. | T |
 | FR-ADMIN-14 | Must | An `admin` shall be able to put a node into maintenance mode for 5 to 120 minutes (default 30). Schedules, manual commands and dosing are then blocked and circulation is paused. The poultry rules in FR-POULTRY-04 and FR-POULTRY-07 to FR-POULTRY-09 stay active. The node shall leave the mode by its own timer. The UI shall state that this mode does not isolate power and that the manual isolator (IF-HW-03) must be used before touching equipment. | With Wi-Fi off, normal operation resumes at the set time (± 5 s). The fan still turns ON above its threshold during maintenance. Start and end are logged. The safety text appears in EN and KM. | T |
+
+### 3.9 FR-IRR – Soil Irrigation
+
+Plants grown in soil, such as vegetables in beds, are watered through normally-closed valves, one per bed. The site decides how the water arrives, how many beds there are, which sensors are fitted and how each bed is watered. These are **settings**, changed by an `admin` in the app without new firmware. The safety rules in this section apply to every combination of settings.
+
+Each irrigation zone has one water source and one ESP32 node (A-09). The node controls the pump, if fitted, the main valve, if fitted, and the bed valves, and keeps its rules without the Pi or Wi-Fi. In soil irrigation the safe state is "everything OFF": a missed watering is a smaller harm than a dry-running pump, a burst pipe or a flooded bed.
+
+FR-IRR-01 to FR-IRR-20 of version 1.0 stay withdrawn ([Withdrawn requirements](#withdrawn-requirements)). Identifiers are never reused, so this section starts at FR-IRR-21.
+
+**Configuration**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-IRR-21 | Must | An `admin` shall be able to create zones of type `irrigation` and register one irrigation node per zone. | A second irrigation node in the same zone is refused (409). An irrigation node cannot be placed in a zone of another type. | T |
+| FR-IRR-22 | Must | An `admin` shall add, change, disable and remove the parts of an irrigation node, each on its own channel: pump, main valve, bed valves (up to 12), soil-moisture probes (up to 6, each linked to one bed), tank float switch, flow sensor and rain sensor. The node shall apply a new configuration without reflashing and report the applied version. | Each part type can be added and removed. A duplicate channel, a moisture probe on a pin that is not ADC1 (C-06), or more parts than allowed returns 422. The Devices page shows when the node has applied the version. | T |
+| FR-IRR-23 | Must | Each zone shall have a **water source** setting: `pump` (from a tank or well) or `mains` (pressure from the supply, valves only). With `pump`, a pump and a tank float switch shall be required. | Saving `pump` without a pump or a float switch returns 422, and the node refuses such a configuration. Changing the source while a bed runs stops the run first. | T |
+| FR-IRR-24 | Must | Each bed shall have names in English and Khmer, one valve, an optional moisture probe, and a **mode**: `timer`, `moisture`, or `moisture_timer` (moisture, with the timer as fallback). A bed without a probe shall allow only `timer`. | Choosing a moisture mode for a bed without a probe returns 422. Each mode works with the settings of Appendix B. | T |
+| FR-IRR-25 | Must | An `admin` shall be able to change zone and bed settings without reflashing. The node shall store them in NVS, apply them within 10 s when online and report the applied version. | A change survives a restart. A start level that is not below the stop level, or a run limit above the daily limit, returns 422. | T |
+
+**Safety in the node**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-IRR-26 | Must | Bed valves and the main valve shall be normally-closed. At power-up, restart and watchdog reset, every irrigation output shall be OFF, and a run that was interrupted shall not resume. | In 20 power cuts during a run, no output turns ON during boot and the interrupted run is recorded as `interrupted`. Removing power during a run closes the valve within 2 s. | T |
+| FR-IRR-27 | Must | The node shall open and close in a fixed order: main valve, then bed valve, then after 2 s the pump; at the end the pump first, then after 2 s the bed valve and the main valve. The pump shall never run while no bed valve is open. | A logic analyser shows the order in 20 runs. Closing every valve by command while the pump runs stops the pump first. | T |
+| FR-IRR-28 | Must | With the `pump` source, only one bed shall run at a time. With `mains`, the number of beds that may run together shall be a setting (default 1, at most 4). Further beds that are due shall wait in a queue in order of their start time. | With `pump`, two beds due at the same time run one after the other. With `mains` and a setting of 2, a third due bed waits. | T |
+| FR-IRR-29 | Must | With the `pump` source, the node shall prevent pump start, and stop a running pump within 1 s, when the float switch reports low water, without needing the Pi. A cut float cable shall read as low water. After a low-water stop, runs shall stay blocked until the float has reported water for 60 s continuously. | Opening the float contact during a run stops the pump within 1 s, closes the valve and raises the tank alert. A float toggled every 10 s never allows a start. | T |
+| FR-IRR-30 | Must | When a flow sensor is fitted and a run shows no flow for 30 s, the node shall stop the run, record `no_flow` and raise a `critical` alert. | Closing a hand valve on the supply during a run stops it within 40 s. Without a flow sensor, no flow check is made and the UI says so. | T |
+| FR-IRR-31 | Must | The node shall enforce, per bed, a maximum run time (default 30 minutes, at most 120) and a maximum total per day (default 60 minutes, at most 240), whatever started the run. A fixed firmware limit of 120 minutes per run shall apply even with damaged settings. | A manual run of 60 minutes on a bed limited to 30 stops at 30 minutes (± 2 s). When the daily total is reached, further runs that day are refused with `daily_limit` and one alert is raised. | T |
+| FR-IRR-32 | Must | Maintenance mode (FR-ADMIN-14) shall stop any run and block all runs until it ends. | A run in progress stops within 2 s of starting maintenance mode. Timer and moisture starts during the mode are recorded as `skipped`. | T |
+
+**Watering**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-IRR-33 | Must | In `timer` mode, a bed shall run at up to 4 start times per day, each with days of the week and minutes, stored in the node. Timer runs shall continue without the Pi or Wi-Fi, but need valid time. | With the Pi off for 24 h, runs start within ± 5 s of their times. A node without valid time starts no timer run and reports `node_time`. | T |
+| FR-IRR-34 | Must | In `moisture` mode, a bed shall start when its moisture has been below the start level for 3 readings in a row, inside the allowed hours, and after the rest time since its last run. It shall stop at the stop level or at the run limit, whichever comes first. | A probe held below the start level starts one run, which stops at the stop level. No second run starts before the rest time ends or outside the allowed hours. | T |
+| FR-IRR-35 | Should | A bed may use **cycle and soak**: water for a set number of minutes, pause for a set number of minutes, and repeat until the stop level or the run limit is reached. The pauses shall not count as run time. | With 5 minutes on and 10 minutes off, the valve log shows that pattern and the daily total counts only the ON time. | T |
+| FR-IRR-36 | Must | A moisture reading shall be marked as a fault when the probe does not answer or reads outside its calibrated range by more than 10 points; a cut cable shall read as a fault, not as dry soil. A bed in `moisture_timer` mode shall then follow its timer. A bed in `moisture` mode shall not water by moisture, and a `warning` shall be raised. | Unplugging a probe raises the warning within 2 minutes. A `moisture_timer` bed keeps its timer runs; a `moisture` bed starts no run until the probe works again. | T |
+| FR-IRR-37 | Must | An `admin` shall calibrate each moisture probe in two steps, dry (in air) and wet (in water), from the zone page. Readings shall be shown in percent between these two values. | Wet and dry values that are less than 10 % of the range apart are refused. After calibration, the probe reads 0 % in air and 100 % in water (± 5 points). | T |
+| FR-IRR-38 | Should | When a rain sensor is fitted and reports rain, timer and moisture runs shall be skipped while it does and for the rain hold time afterwards (default 6 hours). Manual runs shall still be allowed. | A wet rain sensor makes due runs record `skipped_rain`. Runs start again after the hold time. | T |
+| FR-IRR-39 | Should | When a bed with a working probe has run for its full run time and its moisture rose by less than 2 points, the system shall raise a `warning`; after 3 such runs in a row, a `critical` alert that names the bed, because a valve or pipe may be blocked. | Blocking a bed's valve in test raises the warning after the first run and the critical alert after the third. | T |
+
+**Operation**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-IRR-40 | Must | A `user` or `admin` shall be able to run a bed for 1 to 60 minutes, within its limits, stop a running bed, and stop every bed of the zone with one button. Each run command shall include `duration_sec`, and the node shall end the run by its own timer. | Commands without a duration, or outside the range, are refused by backend and firmware. With Wi-Fi removed after a 10-minute run starts, the valve closes at 10 minutes (± 2 s). | T |
+| FR-IRR-41 | Should | A bed valve may be the target of a schedule (FR-SCHED-01) with the action "run" and a mandatory duration. The pump and the main valve shall not be schedulable. Scheduled runs shall count against the bed's daily limit. | A schedule without a duration, or for the pump, returns 422. A scheduled run that would pass the daily limit is refused and recorded as `rejected`. | T |
+| FR-IRR-42 | Must | The node shall record every run with bed, trigger (`timer`, `moisture`, `manual`, `schedule`), start time, minutes, result (`done`, `stopped`, `run_limit`, `daily_limit`, `tank_low`, `no_flow`, `interrupted`, `skipped`, `skipped_rain`), and moisture before and after. Records made offline shall be sent later. | Each result can be produced in test and appears once in the zone history with its own time. | T |
+| FR-IRR-43 | Must | The UI shall show for each irrigation zone: water source and its state (pump, tank, flow, rain), and for each bed: valve state with the reason, moisture with its fault state, mode, next planned run, minutes used today against the daily limit, last calibration, and moisture charts for 24 hours, 7 days and 30 days that mark each run. | Values match stored data. A bed without a probe shows "No probe" instead of a moisture value. | T |
+| FR-IRR-44 | Must | The system shall support at least 4 irrigation zones. A fault, maintenance mode or low tank in one zone shall not affect another zone or any other area of the system. | With 4 simulated zones, a low tank in one zone stops only that zone's runs. | T |
+| FR-IRR-45 | Must | Tank low, no flow, moisture probe fault, daily limit reached, run without moisture increase and an interrupted run shall have built-in alert rules under FR-ALERT-13. | Each event raises its alert on a new installation. Deleting one of these rules returns 409. | T |
+
+Watering decision in the node, for one bed:
+
+```mermaid
+flowchart TD
+    A["Every 10 s"] --> B{"Maintenance mode, rain hold or daily limit reached?"}
+    B -->|"Yes"| X1["No start; record skipped when a run was due"]
+    B -->|"No"| C{"Mode"}
+    C -->|"timer"| T1{"Valid time and a start time is due?"}
+    C -->|"moisture or moisture_timer"| M1{"Probe working?"}
+    M1 -->|"No, moisture_timer"| T1
+    M1 -->|"No, moisture"| X2["No moisture start; warning"]
+    M1 -->|"Yes"| M2{"Below start level 3 times, in allowed hours, rest time over?"}
+    M2 -->|"No"| X3["Wait"]
+    M2 -->|"Yes"| Q
+    T1 -->|"No"| X3
+    T1 -->|"Yes"| Q{"Water available and a run slot free?"}
+    Q -->|"No"| X4["Queue, or stop with tank_low"]
+    Q -->|"Yes"| R["Open valves, start pump after 2 s"]
+    R --> S{"Stop level, run limit, no flow or low tank?"}
+    S -->|"Yes"| E["Stop pump, close valves after 2 s, record the run"]
+```
 
 ---
 
@@ -540,6 +626,7 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | House | Lamps, fans, AC, high-power appliances | `Card`, `Switch`, `Slider`, `ToggleGroup`, `AlertDialog`, `Progress` |
 | Poultry | Readings, fan, heat lamp, light programme, charts | `Card`, `Badge`, `Switch`, `Chart` (Recharts), `Tabs` |
 | Hydroponics | pH, EC, solution temperature, tank, circulation, dosing, history | `Card`, `Progress`, `Badge`, `Dialog`, `AlertDialog`, `Table`, `Chart` |
+| Irrigation | Water source state, beds with valve, moisture, mode, next run and minutes today, run and stop, history, settings and probe calibration for `admin` | `Card`, `Badge`, `Progress`, `Dialog`, `AlertDialog`, `Chart` |
 | Schedules | List and editor | `Table`, `Sheet`, `Form`, `ToggleGroup`, `Switch`, `AlertDialog` |
 | Alerts | Active and past alerts, acknowledgement | `Table`, `Badge`, `Button`, `Sonner` |
 | Profile | Password, language, Telegram link | `Form`, `Select`, `Dialog` |
@@ -569,6 +656,7 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | IF-HW-06 | Must | pH and EC probe circuits shall be electrically isolated from each other and from the pumps, or sampled in a way that prevents interference. | Putting the EC probe in the tank or switching any pump changes the pH reading by at most 0.1. | T |
 | IF-HW-07 | Must | Dosing shall use peristaltic pumps that do not siphon when unpowered. Acid and base shall be kept in labelled, separate, closed containers with spill trays, out of reach of children and animals. | With power off and full containers, no liquid passes in 24 h. Inspection confirms storage and labels. | T, I |
 | IF-HW-08 | Must | Each hydroponic zone shall have a backup supply that takes over without interruption and powers the circulation pump, its node, the float switch and the flow sensor for at least the backup runtime (default 4 hours), with the pump running continuously. Zones may share one supply if it is sized for all their pumps running together and each zone has its own fuse. The battery shall be fused, protected from over-discharge, ventilated and kept dry. | With a fully charged battery and mains removed, circulation runs for the set time without a node restart. The test is repeated every 6 months and after each battery change. Inspection confirms fuse, protection and location. | T, I |
+| IF-HW-09 | Must | Irrigation valves shall be normally-closed solenoid valves (12 V or 24 V DC, or 24 V AC through a relay), each driven through its own MOSFET or relay with suppression (IF-HW-05). An irrigation pump shall be switched as a motor load with a manual isolator (IF-HW-03). Soil-moisture probes shall be capacitive, powered at 3.3 V, on ADC1 pins (C-06), with a pull-down so that a cut cable reads as a fault (FR-IRR-36). Outdoor parts shall meet IF-HW-04. | Removing power closes every valve. Inspection confirms the valve type, suppression, isolator and enclosure. A cut probe cable reads as a fault. | T, I |
 
 | Component | Interface to ESP32 | Notes |
 | --- | --- | --- |
@@ -587,6 +675,9 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | Backup battery and charger (IF-HW-08) | Mains-present digital input; battery voltage on ADC1 through a divider | Input signals limited to 3.3 V |
 | Peristaltic dosing pumps | Output through MOSFET or relay | One output each for pH up, pH down, nutrient A and nutrient B |
 | Relay expander (optional) | 74HC595 or similar | Output-enable pull-up as in IF-HW-01 |
+| Irrigation valve (IF-HW-09) | Output through MOSFET or relay | Normally-closed; flyback diode on DC coils, snubber on AC coils |
+| Capacitive soil-moisture probe (FR-IRR-37) | ADC1 input | At most 6 per node; calibrated dry and wet |
+| Rain sensor (FR-IRR-38) | Digital input with pull-up | Contact closed while wet |
 
 ### 4.3 Software and Communication Interfaces
 
@@ -613,6 +704,9 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | Hydroponics | `PATCH /api/hydroponics/zones/{id}/settings`; `POST /api/hydroponics/zones/{id}/dose`, `/calibrate` | `admin` |
 | Poultry | `GET /api/poultry/zones/{id}`, `GET /api/poultry/zones/{id}/events` | `viewer` |
 | Poultry | `PATCH /api/poultry/zones/{id}/settings` | `admin` |
+| Irrigation | `GET /api/irrigation/zones/{id}`, `GET /api/irrigation/zones/{id}/events` | `viewer` |
+| Irrigation | `POST /api/irrigation/zones/{id}/beds/{bed_id}/run`, `/beds/{bed_id}/stop`, `POST /api/irrigation/zones/{id}/stop-all` | `user` |
+| Irrigation | `PATCH /api/irrigation/zones/{id}/settings`; `POST /api/irrigation/zones/{id}/beds/{bed_id}/calibrate` | `admin` |
 | Schedules | `GET /api/schedules` | `viewer` |
 | Schedules | `POST /api/schedules`; `PATCH, DELETE /api/schedules/{id}` | `user` (`admin` for `high_power`) |
 | Alerts | `GET /api/alerts` | `viewer` |
@@ -635,6 +729,7 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | `command.result` | ACK, rejection or timeout | `cmd_id`, `result`, `reason` |
 | `hydro.circulation` | Circulation starts, stops, pauses or resumes | `zone_id`, `state`, `reason`, `remaining_sec` |
 | `hydro.dose` | Dose ends or dosing is blocked | `zone_id`, `channel`, `duration_ms`, `result`, `lockout_sec` |
+| `irrigation.run` | A bed run starts, ends or is skipped | `zone_id`, `bed_id`, `trigger`, `result`, `minutes`, `moisture_before`, `moisture_after` |
 | `alert.raised`, `alert.cleared`, `alert.acked` | Alert changes | `alert_id`, `severity`, `device_id`, `ts` |
 | `schedule.result` | Occurrence completes | `schedule_id`, `result`, `ts` |
 
@@ -700,7 +795,7 @@ Example command and ACK:
 
 | ID | Priority | Requirement | Acceptance criteria | Ver. |
 | --- | --- | --- | --- | :---: |
-| NFR-REL-01 | Must | Dosing pumps, top-up valves and `high_power` devices shall be OFF after any power recovery or node restart and shall not resume their previous state. | 20 power cuts during operation, with any backup supply disconnected: every such output is OFF after each restart until a new valid command arrives or, for automatic dosing and top-up, the node's own checks and boot lockout have passed. | T |
+| NFR-REL-01 | Must | Dosing pumps, top-up valves, irrigation pumps and valves, and `high_power` devices shall be OFF after any power recovery or node restart and shall not resume their previous state. | 20 power cuts during operation, with any backup supply disconnected: every such output is OFF after each restart until a new valid command arrives or, for automatic dosing and top-up, the node's own checks and boot lockout have passed. | T |
 | NFR-REL-02 | Must | After restart, the poultry fan and heat lamp shall follow local temperature rules, circulation shall follow FR-HYDRO-02, and lamps and house fans shall be OFF unless configured as "restore last state". | Each configured behaviour is verified with and without the Pi. | T |
 | NFR-REL-03 | Must | Loss of the Pi, Wi-Fi, broker or Internet shall not disable any level 1 or level 2 function in section 2.2. | Each failure is simulated for 1 h. Runtime caps, dry-run protection, circulation, dosing limits and temperature rules continue to work. | T |
 | NFR-REL-04 | Must | After a Pi power cycle, all core services shall be healthy within 180 s without manual action. | 10 consecutive power cycles on the reference Pi, with no database repair needed. | T |
@@ -759,7 +854,7 @@ Example command and ACK:
 | Entity | Purpose | Main attributes |
 | --- | --- | --- |
 | `users` | Accounts | `id`, `username`, `password_hash`, `role`, `preferred_lang`, `telegram_chat_id`, `is_active`, `must_change_password`, `created_at` |
-| `zones` | Physical areas | `id`, `name_en`, `name_km`, `type` (`house`, `poultry`, `hydroponic`), `settings` |
+| `zones` | Physical areas | `id`, `name_en`, `name_km`, `type` (`house`, `poultry`, `hydroponic`, `irrigation`), `settings` |
 | `devices` | Nodes and their sensors and actuators | `id`, `parent_id`, `device_uid`, `zone_id`, `name_en`, `name_km`, `type`, `channel`, `safety_class`, `max_runtime_sec`, `config`, `calibration`, `calibrated_at`, `config_version`, `is_enabled`, `last_seen_at` |
 | `schedules` | Timed actions | `id`, `device_id`, `action`, `params`, `days_of_week` (1 = Monday to 7 = Sunday), `time_local`, `duration_sec`, `is_enabled`, `created_by` |
 | `sensor_readings` | Time-series values | `device_id`, `metric`, `ts`, `value`, `quality` |
@@ -817,6 +912,7 @@ erDiagram
 | BG-5 Security | Allow only authorised people and devices, and keep records | FR-AUTH-01 to FR-AUTH-10, FR-ADMIN-01, FR-ADMIN-02, FR-ADMIN-06 to FR-ADMIN-08 | IF-WS-01, IF-MQTT-02, IF-TG-01 | NFR-SEC-01 to NFR-SEC-15 |
 | BG-6 Monitoring | Detect faults early and keep the system maintainable | FR-ALERT-01 to FR-ALERT-15, FR-ADMIN-03 to FR-ADMIN-05, FR-ADMIN-09 to FR-ADMIN-14 | IF-WS-01, IF-TG-01 | NFR-PERF-02 to NFR-PERF-04, NFR-PERF-06, NFR-REL-08, NFR-REL-09, NFR-OPS-01 to NFR-OPS-12 |
 | BG-7 EN/KH | Let every user work in English or Khmer | FR-I18N-01 to FR-I18N-09, FR-ALERT-07, FR-ALERT-08, FR-ADMIN-08 | IF-UI-01, IF-API-01 | NFR-PERF-05 |
+| BG-8 Irrigation | Water plant beds enough, without dry-running the pump, flooding or wasting water | FR-IRR-21 to FR-IRR-45, FR-SCHED-03, FR-ADMIN-04, FR-ALERT-13 | IF-HW-01, IF-HW-03 to IF-HW-05, IF-HW-09, IF-MQTT-01, IF-MQTT-02 | NFR-REL-01 to NFR-REL-03, NFR-REL-10 to NFR-REL-12, NFR-OPS-10 |
 
 ---
 
@@ -837,10 +933,13 @@ Each item has a working assumption, used in this version until the owner decides
 | OI-09 | **Decided 2026-12-17:** is the lettuce grown in soil or hydroponically? | Hydroponically | Section 3.4 |
 | OI-10 | **Decided 2026-12-17:** which hydroponic system is used, and is there more than one reservoir? Still to confirm: the exact number. | NFT with continuous flow and two or more reservoirs. Each reservoir is one zone with its own node, pump and set of probes. The design covers at least 4. | A-02, FR-HYDRO-01, -06, -07, -26 |
 | OI-11 | **Decided 2026-12-17:** will dosing pumps be fitted, or will pH and nutrients be corrected by hand? | Dosing pumps are fitted. Automatic dosing is `Must`, and stays disabled in each zone until an `admin` enables it. | FR-HYDRO-16 to -21, IF-HW-07 |
-| OI-12 | Are there other plants grown in soil that need watering? Version 1.0 covered "lettuce and plant" irrigation. | No; soil irrigation is out of scope | Section 1.2 |
+| OI-12 | **Decided 2026-12-18:** are there other plants grown in soil that need watering? | Yes. Soil irrigation is in scope (section 3.9). The water source, number of beds, sensors and watering mode differ per site and are settings. | Sections 1.2 and 3.9 |
 | OI-13 | **Decided 2026-12-17:** does the circulation pump need a backup supply for power cuts? | Yes | IF-HW-08, FR-HYDRO-25, A-08 |
 | OI-14 | Are the pH, EC and solution temperature limits in Appendix B right for the lettuce variety and local climate? | Defaults are general starting values, to be confirmed by a grower. Warm solution may trigger the temperature alert often. | FR-HYDRO-09, -15 |
 | OI-15 | **Decided 2026-12-17:** how many hours must the backup supply last? | 4 hours | IF-HW-08 |
+| OI-16 | Which valves, pumps and water sources will the first irrigation site use? | 12 V DC normally-closed valves; either a 12 V or 24 V DC pump from a tank with a float switch, or mains pressure without a pump. Both are supported by settings. | IF-HW-09, FR-IRR-23 |
+| OI-17 | Which soil-moisture probe will be used, and at what depth? | Capacitive probe at root depth, about 10 cm, one per bed; resistive probes are not supported because they corrode | FR-IRR-36, FR-IRR-37 |
+| OI-18 | Are more than 6 moisture probes or 12 valves needed on one water source? | No. If yes, a later version adds an external ADC such as the ADS1115 and a relay expander. | A-09, FR-IRR-22 |
 
 ## Appendix B – Default Parameters
 
@@ -872,5 +971,18 @@ Each item has a working assumption, used in this version until the owner decides
 | Offline alert delay | 120 s | 60 to 3,600 s | FR-ALERT-04 |
 | Alert cooldown | 10 minutes `critical`, 30 minutes others | 1 to 1,440 minutes | FR-ALERT-05 |
 | Command timeout | 5 s | 2 to 15 s | FR-HOUSE-03 |
+| Irrigation run limit per bed | 30 minutes | 1 to 120 minutes; 120 minutes fixed in firmware | FR-IRR-31 |
+| Irrigation daily limit per bed | 60 minutes | 1 to 240 minutes, not below the run limit | FR-IRR-31 |
+| Beds running together | 1 | Always 1 with a pump; 1 to 4 with mains pressure | FR-IRR-28 |
+| Timer start times per bed | None | Up to 4 per day, each with days and 1 to 120 minutes | FR-IRR-33 |
+| Moisture start level | 35 % | 10 to 80 % | FR-IRR-34 |
+| Moisture stop level | 55 % | Start level + 5 to 95 % | FR-IRR-34 |
+| Rest time between moisture runs | 120 minutes | 30 to 1,440 minutes | FR-IRR-34 |
+| Allowed hours for moisture runs | 05:00 to 19:00 | Any start and end time; may cross midnight | FR-IRR-34 |
+| Cycle and soak | Off; when on, 5 minutes on and 10 minutes off | 1 to 30 minutes on, 1 to 60 minutes off | FR-IRR-35 |
+| Rain hold time | 6 hours | 0 to 48 hours | FR-IRR-38 |
+| Valve and pump delay | 2 s | Fixed in firmware | FR-IRR-27 |
+| No-flow stop | 30 s | Fixed in firmware | FR-IRR-30 |
+| Low-water release | 60 s of steady water | Fixed in firmware | FR-IRR-29 |
 
 The hydroponic defaults are starting values. Dose size and lockout depend on reservoir volume, pump flow and concentrate strength. Before automatic dosing is enabled, they shall be set on site from measured test doses, with the pH and EC checked by a hand-held meter.

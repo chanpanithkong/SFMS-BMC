@@ -13,7 +13,7 @@ from app.core.errors import AppError
 from app.models import Device, EventLog, Zone
 from app.services.clock import clock, iso
 from app.services.farm import CONTROLS, load_poultry, output_key
-from app.services.hydro import UNITS, load_settings
+from app.services.hydro import load_settings, unit_of
 from app.services.runtime import runtime
 from app.services.schedules import LOCAL
 
@@ -111,7 +111,7 @@ def live_out(device_id: uuid.UUID) -> Dict[str, Any]:
     return {
         "online": node.online,
         "last_seen_at": iso(node.last_seen),
-        "readings": {m: {**r, "unit": UNITS.get(m, "")} for m, r in node.readings.items()},
+        "readings": {m: {**r, "unit": unit_of(m)} for m, r in node.readings.items()},
         "state": node.state,
         "heartbeat": node.heartbeat,
         "applied_version": node.state.get("config_version"),

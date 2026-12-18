@@ -1,0 +1,15 @@
+menu "SFMS irrigation node"
+
+    config SFMS_FLOW_SWITCH
+        bool "Flow switch instead of a pulse flow sensor"
+        default n
+        help
+            A switch must connect the input to GND while water flows.
+
+    config SFMS_FLOW_MIN_PULSES
+        int "Pulses in 2 seconds that count as flow"
+        depends on !SFMS_FLOW_SWITCH
+        range 2 1000
+        default 10
+
+endmenu

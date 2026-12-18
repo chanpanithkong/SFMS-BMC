@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.api.common import Page, device_out, event_page, fast_json, get_zone, hydro_out, live_out, outputs_out, poultry_out, zone_out
+from app.api.irrigation import irrigation_out
 from app.core.database import get_db
 from app.core.deps import Current, require
 from app.core.errors import AppError
@@ -41,6 +42,8 @@ async def _zones(db: AsyncSession, kind: Optional[str] = None) -> list:
             item["hydro"] = hydro_out(zone, nodes[0] if nodes else None, own)
         elif zone.type == "poultry":
             item["poultry"] = poultry_out(zone, nodes[0] if nodes else None, own)
+        elif zone.type == "irrigation":
+            item["irrigation"] = irrigation_out(zone, nodes[0] if nodes else None, own)
         else:
             item["outputs"] = outputs_out(own)
         out.append(item)
@@ -48,7 +51,7 @@ async def _zones(db: AsyncSession, kind: Optional[str] = None) -> list:
 
 
 @router.get("/zones")
-async def zones(type: Optional[Literal["house", "poultry", "hydroponic"]] = None, _: Current = Depends(require("view")),
+async def zones(type: Optional[Literal["house", "poultry", "hydroponic", "irrigation"]] = None, _: Current = Depends(require("view")),
                 db: AsyncSession = Depends(get_db)):
     return fast_json(await _zones(db, type))
 

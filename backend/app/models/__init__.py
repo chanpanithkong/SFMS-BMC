@@ -64,7 +64,7 @@ class User(Base):
 class Zone(Base):
     __tablename__ = "zones"
     __table_args__ = (
-        CheckConstraint("type IN ('house','poultry','hydroponic')", name="ck_zones_type"),
+        CheckConstraint("type IN ('house','poultry','hydroponic','irrigation')", name="ck_zones_type"),
         CheckConstraint(ONE_NAME, name="ck_zones_name"),
     )
     id: Mapped[uuid.UUID] = pk()

@@ -28,7 +28,7 @@ from app.services.runtime import runtime
 
 router = APIRouter()
 Admin = Depends(require("admin"))
-PROJECTS = {"sfms-hydro-node": "hydroponic_node", "sfms-house-node": "house_node", "sfms-poultry-node": "poultry_node"}
+PROJECTS = {"sfms-hydro-node": "hydroponic_node", "sfms-house-node": "house_node", "sfms-poultry-node": "poultry_node", "sfms-irrigation-node": "irrigation_node"}
 MAX_IMAGE = 0x1D0000  # firmware/partitions.csv
 LINK_SEC = 600
 

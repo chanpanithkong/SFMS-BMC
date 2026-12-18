@@ -8,6 +8,10 @@ from typing import Any, Dict, List, Optional
 P, S, I, U64, D = c.c_void_p, c.c_char_p, c.c_int, c.c_uint64, c.c_double
 
 
+class IrrigationInputs(c.Structure):
+    _fields_ = [("water", c.c_int32), ("flow", c.c_int32), ("rain", c.c_int32), ("ok", c.c_int32 * 6), ("value", D * 6)]
+
+
 class HydroInputs(c.Structure):
     _fields_ = [("water", c.c_int32), ("flow", c.c_int32), ("mains", c.c_int32), ("ok", c.c_int32 * 5), ("value", D * 5), ("room", c.c_int32)]
 
@@ -24,6 +28,8 @@ def load() -> c.CDLL:
         ("hydro_new", P, P, S), ("hydro_tick", None, P, c.c_uint32, c.POINTER(HydroInputs)), ("hydro_outputs", I, P), ("hydro_dose_left", I, P), ("hydro_pin", I, P, I),
         ("hydro_config_json", S, P), ("distance_parse", D, S, I),
         ("house_new", P, P, S), ("house_tick", None, P, c.c_uint32, U64), ("house_pins", U64, P), ("house_config_json", S, P),
+        ("irrigation_new", P, P, S), ("irrigation_tick", None, P, c.c_uint32, c.POINTER(IrrigationInputs)), ("irrigation_pins", U64, P),
+        ("irrigation_config_json", S, P),
         ("poultry_new", P, P, S), ("poultry_tick", None, P, c.c_uint32, D, D, c.POINTER(U64), c.POINTER(D), I), ("poultry_outputs", I, P),
         ("poultry_reading", D, P, I), ("poultry_config_json", S, P), ("poultry_pins_differ", I, S, S), ("sht31_parse", I, S, c.POINTER(D)), ("bme280_parse", I, S, S, S, c.POINTER(D)),
     ):

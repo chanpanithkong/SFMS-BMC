@@ -19,6 +19,7 @@ from app.services.clock import clock, iso
 from app.services.farm import house_config, load_poultry, output_key
 from app.services.hub import hub
 from app.services.hydro import load_settings
+from app.services.irrigation import irrigation_config
 from app.services.mqtt import envelope, link
 from app.services.runtime import Node, runtime
 
@@ -94,6 +95,8 @@ async def publish_config(db: AsyncSession, node_id: uuid.UUID) -> bool:
                          "topup_reset": node.config.get("topup_reset", 0)}
     elif node.type == "poultry_node":
         body["poultry"] = load_poultry(zone.settings).model_dump(mode="json")
+    elif node.type == "irrigation_node":
+        body["irrigation"] = irrigation_config(zone, parts, output_key)
     else:
         body["house"] = house_config(parts)
     try:
