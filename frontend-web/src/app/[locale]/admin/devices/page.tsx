@@ -24,7 +24,7 @@ interface Credentials {
 type Zones = Pick<Zone, "id" | "name_en" | "name_km" | "type">[];
 type Action = { kind: "edit" | "parts" | "rotate" | "remove" | "maintenance" | "update"; node: AdminNode };
 
-const ZONE_OF: Record<string, ZoneType> = { hydroponic_node: "hydroponic", house_node: "house", poultry_node: "poultry" };
+const ZONE_OF: Record<string, ZoneType> = { hydroponic_node: "hydroponic", house_node: "house", poultry_node: "poultry", irrigation_node: "irrigation" };
 const REJECTED: Record<string, string> = {
   malformed: msg("Not valid"),
   too_large: msg("Too large"),

@@ -25,7 +25,7 @@ export default function SchedulesPage() {
   const [editing, setEditing] = useState<Schedule | "new" | null>(null);
   const [removing, setRemoving] = useState<Schedule | null>(null);
 
-  const targets: Target[] = (zones.data ?? []).flatMap((zone) => (zone.outputs ?? zone.poultry?.outputs ?? []).filter((o) => o.is_enabled).map((o) => ({ ...o, zone })));
+  const targets: Target[] = (zones.data ?? []).flatMap((zone) => ((zone.outputs ?? zone.poultry?.outputs ?? zone.irrigation?.beds ?? []) as Output[]).filter((o) => o.is_enabled).map((o) => ({ ...o, zone })));
   const may = (s: { safety_class: string }) => can("schedules") && (s.safety_class !== "high_power" || can("schedules.high_power"));
   const reload = () => void schedules.reload();
 
@@ -174,9 +174,11 @@ function Editor({ schedule, targets, onClose, onDone }: { schedule: Schedule | n
 
   const target = targets.find((t) => t.id === form.device_id);
   const poultry = target?.zone.type === "poultry";
+  const bed = target?.zone.type === "irrigation"; // a bed always waters for a set time (FR-IRR-41)
   const strong = target?.safety_class === "high_power" && form.action === "on";
   const timed = form.action !== "auto" && (poultry || form.action === "on");
-  const max = poultry ? 720 : target?.safety_class === "high_power" ? Math.floor((target.max_runtime_sec ?? 3600) / 60) : 1440;
+  const needsTime = target?.safety_class === "high_power" || bed;
+  const max = poultry ? 720 : bed ? 60 : target?.safety_class === "high_power" ? Math.floor((target.max_runtime_sec ?? 3600) / 60) : 1440;
   const set = (patch: Partial<typeof form>) => {
     setForm({ ...form, ...patch });
     setConflict(null); // the answer was about the earlier values
@@ -236,11 +238,11 @@ function Editor({ schedule, targets, onClose, onDone }: { schedule: Schedule | n
           </Field>
           {timed && (
             <div className="grid gap-1.5 sm:col-span-2">
-              <Field label={poultry ? msg("Back to automatic after (minutes)") : msg("Switch off after (minutes)")}>
-                <Input className="h-11" type="number" inputMode="numeric" required={target?.safety_class === "high_power"} min={1} max={max} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+              <Field label={poultry ? msg("Back to automatic after (minutes)") : bed ? msg("Water for (minutes)") : msg("Switch off after (minutes)")}>
+                <Input className="h-11" type="number" inputMode="numeric" required={needsTime} min={1} max={max} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
               </Field>
               <p className="text-xs text-muted-foreground">
-                {target?.safety_class === "high_power"
+                {needsTime
                   ? tr("{min} to {max}", { min: 1, max })
                   : poultry
                     ? tr("{min} to {max}. Empty means 60 minutes.", { min: 1, max })

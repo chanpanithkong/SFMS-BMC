@@ -17,7 +17,7 @@ from app.models import AlertRule, EventLog
 from app.services.audit import log_event
 from app.services.clock import clock, iso
 from app.services.hub import hub
-from app.services.hydro import UNITS, ZONE_THRESHOLDS
+from app.services.hydro import UNITS, ZONE_THRESHOLDS, unit_of
 from app.services.rules import BY_CODE, ONE_TIME
 
 log = logging.getLogger("shf.alerts")
@@ -129,7 +129,7 @@ class AlertEngine:
                 threshold = getattr(settings, name)
             active = (rule.id, subject.device_id or subject.zone_id) in self.active
             on = holds(rule.operator, value, threshold, rule.clear_margin, active)
-            await self._check(rule, on, subject, None, {"value": value, "threshold": threshold, "unit": METRIC_UNITS.get(metric, "")})
+            await self._check(rule, on, subject, None, {"value": value, "threshold": threshold, "unit": METRIC_UNITS.get(metric) or unit_of(metric)})
 
     async def _check(self, rule: AlertRule, on: bool, subject: Subject, since: Optional[datetime], extra: Dict[str, Any]) -> None:
         key = (rule.id, subject.device_id or subject.zone_id)

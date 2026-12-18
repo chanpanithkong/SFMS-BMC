@@ -7,7 +7,7 @@ import { Check, Confirm, Empty, Field, FormButtons, useAction } from "@/componen
 import { useLive } from "@/components/live";
 import { Badge, Button, Input, Modal, Select } from "@/components/ui";
 import { api } from "@/lib/api";
-import { OUTPUT_TYPES, PART_TYPES } from "@/lib/labels";
+import { IRRIGATION_PARTS, OUTPUT_TYPES, PART_TYPES } from "@/lib/labels";
 import type { Device } from "@/lib/types";
 
 interface PartNode {
@@ -18,13 +18,13 @@ interface PartNode {
   children: Device[];
 }
 
-/** Sensors and outputs of a house or coop node: names, pins and limits (FR-ADMIN-03). */
+/** Sensors and outputs of a house, coop or irrigation node: names, pins and limits (FR-ADMIN-03, FR-IRR-22). */
 export function PartsDialog({ node, onClose, onDone }: { node: PartNode; onClose: () => void; onDone: () => void }) {
   const { tr, pick } = useAuth();
   const { busy, run } = useAction();
   const [editing, setEditing] = useState<Device | "new" | null>(null);
   const [removing, setRemoving] = useState<Device | null>(null);
-  const house = node.type === "house_node";
+  const own = node.type === "house_node" || node.type === "irrigation_node"; // the admin chooses the parts
 
   if (editing) return <PartForm node={node} part={editing === "new" ? null : editing} onBack={() => setEditing(null)} onClose={onClose} onDone={onDone} />;
   if (removing)
@@ -65,7 +65,7 @@ export function PartsDialog({ node, onClose, onDone }: { node: PartNode; onClose
                   <Pencil className="size-4" />
                   {tr("Edit")}
                 </Button>
-                {house && (
+                {own && (
                   <Button variant="outline" size="lg" className="text-danger" aria-label={tr("Remove {name}", { name: pick(p) })} onClick={() => setRemoving(p)}>
                     <Trash2 className="size-4" />
                   </Button>
@@ -81,10 +81,10 @@ export function PartsDialog({ node, onClose, onDone }: { node: PartNode; onClose
         <Button variant="outline" size="lg" onClick={onClose}>
           {tr("Close")}
         </Button>
-        {house && (
+        {own && (
           <Button size="lg" onClick={() => setEditing("new")}>
             <Plus className="size-4" />
-            {tr("Add output")}
+            {tr(node.type === "irrigation_node" ? "Add a part" : "Add output")}
           </Button>
         )}
       </FormButtons>
@@ -96,8 +96,9 @@ function PartForm({ node, part, onBack, onClose, onDone }: { node: PartNode; par
   const { tr, errorText } = useAuth();
   const { connected, notify } = useLive();
   const house = node.type === "house_node";
+  const garden = node.type === "irrigation_node";
   const [form, setForm] = useState({
-    type: part?.type ?? "lamp",
+    type: part?.type ?? (garden ? "bed" : "lamp"),
     name_en: part?.name_en ?? "",
     name_km: part?.name_km ?? "",
     channel: part?.channel ?? "",
@@ -137,10 +138,21 @@ function PartForm({ node, part, onBack, onClose, onDone }: { node: PartNode; par
   };
 
   return (
-    <Modal open onClose={onClose} title={part ? "Edit sensor or output" : "Add output"} maxWidth="max-w-xl">
+    <Modal open onClose={onClose} title={part ? "Edit sensor or output" : garden ? "Add a part" : "Add output"} maxWidth="max-w-xl">
       <form onSubmit={submit} className="space-y-4 text-sm">
         <div className="grid gap-4 sm:grid-cols-2">
-          {!part && (
+          {!part && garden && (
+            <Field label="Type" className="sm:col-span-2" hint={IRRIGATION_PARTS[form.type]?.hint}>
+              <Select value={form.type} onChange={(e) => set({ type: e.target.value })}>
+                {Object.entries(IRRIGATION_PARTS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {tr(v.label)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          {!part && !garden && (
             <Field label="Type" className="sm:col-span-2" hint="Choose strong appliance for everything that heats: cooker, kettle, iron.">
               <Select value={form.type} onChange={(e) => set({ type: e.target.value })}>
                 {Object.entries(OUTPUT_TYPES).map(([k, v]) => (

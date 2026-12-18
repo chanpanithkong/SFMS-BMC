@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Empty, Load } from "@/components/common";
 import { CoopCard, HouseZone } from "@/components/farm";
 import { ZoneCard } from "@/components/hydro";
+import { GardenCard } from "@/components/irrigation";
 import { useApi } from "@/components/live";
 import { PageHeader, Section } from "@/components/ui";
 import { msg } from "@/i18n/key";
@@ -15,7 +16,7 @@ import type { Alert, Paged, Zone } from "@/lib/types";
 
 export default function DashboardPage() {
   const { tr } = useAuth();
-  const zones = useApi<Zone[]>("/zones", ["device.", "sensor.", "hydro."]);
+  const zones = useApi<Zone[]>("/zones", ["device.", "sensor.", "hydro.", "irrigation."]);
   const alerts = useApi<Paged<Alert>>("/alerts?page_size=5", ["alert."]);
   return (
     <>
@@ -48,6 +49,7 @@ export default function DashboardPage() {
               {group(msg("House"), all.filter((z) => z.type === "house").map((z) => <HouseZone key={z.id} zone={z} onChange={zones.reload} />))}
               {group(msg("Poultry"), all.flatMap((z) => (z.poultry ? [<CoopCard key={z.id} zone={z.poultry} />] : [])))}
               {group(msg("Hydroponic zones"), all.flatMap((z) => (z.hydro ? [<ZoneCard key={z.id} zone={z.hydro} />] : [])))}
+              {group(msg("Irrigation"), all.flatMap((z) => (z.irrigation ? [<GardenCard key={z.id} zone={z.irrigation} onChange={zones.reload} />] : [])))}
             </>
           );
         }}
