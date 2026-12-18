@@ -216,7 +216,7 @@ services:
     profiles: [monitoring]
     image: louislam/uptime-kuma:2.5.13
     environment: { TZ: Asia/Phnom_Penh }
-    ports: ["${TAILSCALE_IP:-127.0.0.1}:3001:3001"]
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:${KUMA_PORT:-3001}:3001"]
     volumes: [uptime_kuma:/app/data]
     networks: [internal, monitor]
     mem_limit: 256m
@@ -230,7 +230,7 @@ services:
       DOZZLE_AUTH_PROVIDER: simple
       DOZZLE_NO_ANALYTICS: "true"
       DOZZLE_ENABLE_ACTIONS: "false"
-    ports: ["${TAILSCALE_IP:-127.0.0.1}:8080:8080"]
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:${DOZZLE_PORT:-8080}:8080"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./monitoring/dozzle:/data:ro

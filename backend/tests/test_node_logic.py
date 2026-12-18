@@ -405,3 +405,34 @@ def test_topup_does_not_start_in_maintenance_or_without_a_level():
     node.faults = {"level_sensor"}
     run(node, 3700)
     assert fills(node) == []
+
+
+@pytest.mark.parametrize("stop", ["setting", "parts", "maintenance"])
+def test_topup_fill_stops_when_it_is_no_longer_allowed(stop):
+    node = topup_node()
+    node.faults = {"topup_valve"}
+    run(node, 3630)
+    assert node.topup_on
+    if stop == "setting":
+        config(node, auto_topup=False)
+    elif stop == "parts":
+        node.on_config({"v": 1, "version": node.nvs["version"] + 1, "channels": {**CHANNELS, "topup_valve": "gpio21"}, "hydro": {**DEFAULTS, **node.cfg}})
+        assert node.state()["topup"]["state"] == "off"  # a valve without its high-level switch is never used
+    else:
+        assert command(node, "node", "maintenance", duration_sec=300) == "ok"
+    run(node, 2)
+    assert fills(node)[-1]["result"] == "stopped" and not node.topup_on
+
+
+def test_topup_keeps_filling_without_a_level_reading_and_never_starts_with_a_cut_switch():
+    node = topup_node()
+    node.faults = {"topup_valve"}
+    run(node, 3630)
+    node.faults = {"topup_valve", "level_sensor"}
+    run(node, 610)
+    done = fills(node)[-1]
+    assert done["result"] == "timeout" and done["level"] is None
+    node = topup_node()
+    node.faults = {"high_switch_cut"}  # reads "full": the valve stays closed
+    run(node, 3700)
+    assert fills(node) == [] and node.state()["topup"]["state"] == "ready"

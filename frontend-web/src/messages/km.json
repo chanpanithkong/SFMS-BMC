@@ -660,5 +660,13 @@
   "Open in the authenticator app on this phone": "បើកក្នុងកម្មវិធីផ្ទៀងផ្ទាត់នៅលើទូរស័ព្ទនេះ",
   "Set up": "រៀបចំ",
   "If you lose the phone, another admin sets a new password for you, which also turns this off.": "បើអ្នកបាត់ទូរស័ព្ទ អ្នកគ្រប់គ្រងម្នាក់ទៀតកំណត់ពាក្យសម្ងាត់ថ្មីឱ្យអ្នក ដែលបិទមុខងារនេះផងដែរ។",
-  "Turn off two-factor sign-in": "បិទការចូលប្រើពីរជំហាន"
+  "Turn off two-factor sign-in": "បិទការចូលប្រើពីរជំហាន",
+  "Automatic top-up is on.": "ការបំពេញទឹកស្វ័យប្រវត្តិបានបើក។",
+  "Automatic top-up is off.": "ការបំពេញទឹកស្វ័យប្រវត្តិបានបិទ។",
+  "Top-up valve": "វ៉ាល់បំពេញទឹក",
+  "Top-up starts below (%)": "ចាប់ផ្តើមបំពេញទឹកពេលទាបជាង (%)",
+  "Top-up": "បំពេញទឹក",
+  "Waiting: one fill per hour": "កំពុងរង់ចាំ៖ បំពេញម្តងក្នុងមួយម៉ោង",
+  "Filling": "កំពុងបំពេញ",
+  "Stopped: the tank did not fill in 600 s": "បានឈប់៖ ធុងមិនពេញក្នុង ៦០០ វិនាទី"
 }

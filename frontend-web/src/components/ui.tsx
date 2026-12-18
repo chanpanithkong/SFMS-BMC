@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -416,6 +416,7 @@ export function Select({
     ready: false,
   });
 
+  const valueId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -470,6 +471,7 @@ export function Select({
     const raf = window.requestAnimationFrame(() => {
       updatePosition();
       if (showSearch) searchRef.current?.focus();
+      else (menuRef.current?.querySelector<HTMLElement>('[aria-selected="true"]:not(:disabled)') ?? optionButtons()[0])?.focus();
     });
     return () => window.cancelAnimationFrame(raf);
   }, [open, updatePosition, showSearch, filteredOptions.length]);
@@ -505,6 +507,30 @@ export function Select({
     };
   }, [open, updatePosition]);
 
+  // Keyboard: arrows move through the options, Enter or Space picks one, Escape or Tab closes the list (WCAG 2.1.1)
+  function optionButtons() {
+    return Array.from(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)') ?? []);
+  }
+  const onMenuKeyDown = (e: React.KeyboardEvent) => {
+    const all = optionButtons();
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (i: number) => {
+      e.preventDefault();
+      all[Math.max(0, Math.min(all.length - 1, i))]?.focus();
+    };
+    if (e.key === "ArrowDown") go(at + 1);
+    else if (e.key === "ArrowUp") at <= 0 && showSearch ? (e.preventDefault(), searchRef.current?.focus()) : go(at - 1);
+    else if (e.key === "Home" && at >= 0) go(0);
+    else if (e.key === "End" && at >= 0) go(all.length - 1);
+    else if (e.key === "Enter" && at < 0 && all.length > 0) {
+      e.preventDefault();
+      all[0].click();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+      triggerRef.current?.focus();  // the Tab then moves on from the field
+    }
+  };
+
   const handleSelect = (nextVal: string) => {
     if (!isControlled) setInternalVal(nextVal);
     if (onChange) {
@@ -516,6 +542,7 @@ export function Select({
     }
     setOpen(false);
     setSearch("");
+    triggerRef.current?.focus();
   };
 
   const displayLabel = selectedOption ? tr(selectedOption.label) : (options[0] ? tr(options[0].label) : tr("Select..."));
@@ -527,6 +554,7 @@ export function Select({
           <div
             ref={menuRef}
             role="listbox"
+            onKeyDown={onMenuKeyDown}
             aria-label={ariaLabel || name || tr("Options")}
             style={{
               top: coords.top,
@@ -614,10 +642,19 @@ export function Select({
         id={id}
         type="button"
         disabled={disabled}
-        aria-label={ariaLabel}
+        // The name holds the shown value too, so voice control finds the button by what it shows (WCAG 2.5.3).
+        // A <Field> labels it with the label element of that id.
+        aria-label={ariaLabel ? `${ariaLabel}, ${displayLabel}` : undefined}
+        aria-labelledby={!ariaLabel && id ? `${id}-label ${valueId}` : undefined}
         aria-haspopup="listbox"
         aria-expanded={open}
         data-slot="select"
+        onKeyDown={(e) => {
+          if (disabled || open || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+          e.preventDefault();
+          setSearch("");
+          setOpen(true);
+        }}
         onClick={() => {
           if (disabled) return;
           setSearch("");
@@ -631,7 +668,7 @@ export function Select({
         )}
         {...(rest as React.ButtonHTMLAttributes<HTMLButtonElement>)}
       >
-        <span className="min-w-0 flex-1 truncate">{displayLabel}</span>
+        <span id={valueId} className="min-w-0 flex-1 truncate">{displayLabel}</span>
         <ChevronDown
           className={cn(
             "shrink-0 text-muted-foreground transition-transform duration-150",

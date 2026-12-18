@@ -259,6 +259,7 @@ const GROUPS: { title: string; fields: [NumberKey, string, number, number, numbe
       ["tank_depth_cm", msg("Water depth when full (cm)"), 0.1, 500, 0.1],
       ["sensor_gap_cm", msg("Sensor above full level (cm)"), 0, 200, 0.1],
       ["battery_low_v", msg("Low battery voltage (V)"), 3, 60, 0.1],
+      ["topup_start_pct", msg("Top-up starts below (%)"), 20, 90, 1],
     ],
   },
 ];

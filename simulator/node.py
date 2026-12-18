@@ -27,7 +27,7 @@ TOPUP_MAX_SEC, TOPUP_GAP_SEC, TOPUP_FULL_PCT, HIGH_LEVEL_PCT = 600, 3600, 98.0, 
 MIN_EFFECT = {"ph": 0.1, "ec": 0.05}
 FAULTS = ("tank_low", "pump", "flow_sensor", "ph_sensor", "ec_sensor", "temp_sensor", "level_sensor", "mains_loss", "battery_low",
           "battery_disconnected", "dose_no_effect", "same_buffer", "no_ack", "offline", "ph_high", "ph_low", "ec_high", "ec_low", "temp_high",
-          "topup_valve", "high_switch")
+          "topup_valve", "high_switch", "high_switch_cut")
 
 
 def iso(value: datetime) -> str:
@@ -153,7 +153,9 @@ class HydroNode:
 
     @property
     def room(self) -> bool:
-        """High-level contact closed: below the high level. The `high_switch` fault keeps it closed."""
+        """High-level contact closed: below the high level. `high_switch` keeps it closed; a cut cable reads full."""
+        if "high_switch_cut" in self.faults:
+            return False
         return "high_switch" in self.faults or self.water["level"] < HIGH_LEVEL_PCT
 
     def _fill(self, dt: float) -> None:

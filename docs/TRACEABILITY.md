@@ -1,14 +1,14 @@
 # Traceability: requirement to code and test
 
-SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
+SRS version 1.6, phases 1 to 3. 176 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
-| Done | Built and checked by a test or in the running system | 89 | 81 |
-| Built, not fully verified | Built, but a check named in the note is still open | 14 | 14 |
-| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 48 | 44 |
+| Done | Built and checked by a test or in the running system | 92 | 83 |
+| Built, not fully verified | Built, but a check named in the note is still open | 18 | 13 |
+| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 49 | 44 |
 | Partly | Part of the requirement is built | 2 | 1 |
-| Deferred | Not built; the reason is in the note | 23 | 12 |
+| Deferred | Not built; the reason is in the note | 15 | 11 |
 
 ## FR-AUTH
 
@@ -23,7 +23,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | FR-AUTH-07 | Must | Done | `core/security.py` | `test_auth` |  |
 | FR-AUTH-08 | Must | Done | `services/seed.py` | `test_auth` |  |
 | FR-AUTH-09 | Must | Done | `api/admin.py` | `test_auth` |  |
-| FR-AUTH-10 | Could | Deferred |  |  | Could: two-factor sign-in |
+| FR-AUTH-10 | Could | Done | `core/totp.py`, `api/auth.py`, `app/[locale]/profile/page.tsx` | `test_totp` | Admins only. Each code works once; another admin's password reset turns it off |
 
 ## FR-HOUSE
 
@@ -79,7 +79,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | FR-HYDRO-25 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `services/runtime.py` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server side done. The battery input has not run yet |
 | FR-HYDRO-09 | Must | Bench tested | `services/rules.py`, `firmware/hydro-node/components/hydro_core` | `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Alerts done. The DS18B20 driver compiles but has not run with a sensor |
 | FR-HYDRO-10 | Should | Bench tested | `services/hydro.py`, `hydroponics/[id]/page.tsx`, `firmware/hydro-node/components/hydro_core` | `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Percent and litres shown. The serial level sensor driver compiles but has not run with a sensor |
-| FR-HYDRO-11 | Could | Deferred |  |  | Could: automatic top-up valve |
+| FR-HYDRO-11 | Could | Bench tested | `services/hydro.py`, `simulator/node.py`, `firmware/hydro-node` | `test_node_logic`, `test_hydro_alerts` | Valve and high-level switch are disabled until an admin enables both. The 2 s close without power depends on the normally-closed valve |
 | FR-HYDRO-12 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` | Accuracy needs the real probes and test liquids |
 | FR-HYDRO-13 | Must | Bench tested | `api/live.py`, `components/hydro-dialogs.tsx`, `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_hydro_alerts`, `test_firmware`, `qemu_hydro` | Server and guided screen done |
 | FR-HYDRO-14 | Must | Bench tested | `firmware/hydro-node/components/hydro_core` | `test_node_logic`, `test_firmware`, `qemu_hydro` |  |
@@ -130,14 +130,14 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | FR-ALERT-12 | Must | Built, not fully verified | `worker.py` | `test_admin_worker` | Tested with a replaced Telegram service. No message was sent with a real bot |
 | FR-ALERT-13 | Must | Done | `services/rules.py` | `test_hydro_alerts`, `test_farm_api`, `test_schedules` |  |
 | FR-ALERT-14 | Should | Done | `services/alerts.py` | `test_hydro_alerts` |  |
-| FR-ALERT-15 | Could | Deferred |  |  | Could: quiet hours |
+| FR-ALERT-15 | Could | Built, not fully verified | `services/telegram.py`, `worker.py`, `api/auth.py` | `test_admin_worker` | Tested with a replaced Telegram service. No message was sent with a real bot |
 
 ## FR-I18N
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
 | FR-I18N-01 | Must | Done | `middleware.ts`, `i18n/` |  | Checked in the browser |
-| FR-I18N-02 | Must | Built, not fully verified | `components/app-shell.tsx` |  | The switch exists on every page; keeping the page was not tested step by step |
+| FR-I18N-02 | Must | Done | `components/app-shell.tsx` |  | Checked in a browser on 4 pages: one tap, the path is kept, no new sign-in |
 | FR-I18N-03 | Must | Done | `middleware.ts`, `i18n/` |  | Checked in the browser |
 | FR-I18N-04 | Must | Done | `api/admin.py`, `components/auth-provider.tsx` | `test_admin_worker` |  |
 | FR-I18N-05 | Must | Done | `messages/km.json`, `scripts/check-i18n.mjs`, `core/errors.py` | `test_hydro_alerts` | The build fails when a text has no Khmer |
@@ -171,7 +171,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | --- | --- | --- | --- | --- | --- |
 | IF-UI-01 | Must | Done | `components/` |  | All pages at 360, 768, 1280 and 1920 px in EN and KM, 136 combinations |
 | IF-UI-02 | Must | Built, not fully verified | `app/manifest.ts`, `components/live.tsx` |  | Banner and disabled controls within 5 s checked. Installing on a phone not tested |
-| IF-UI-03 | Must | Built, not fully verified | `components/ui.tsx` |  | 44 px controls and keyboard dialogs built; sign-in with the keyboard checked. No accessibility scan was run |
+| IF-UI-03 | Must | Done | `components/ui.tsx`, `components/app-shell.tsx` |  | axe scan with WCAG 2.2 AA rules: no issue on 32 pages in both languages. Keyboard only in a browser: sign in, switch an output, create a schedule with the drop-down lists |
 
 ## IF-HW
 
@@ -234,7 +234,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | NFR-REL-06 | Must | Built, not fully verified | `services/schedules.py`, `scripts/setup-time.sh` | `test_schedules` | The script was tested in a Debian container, not on a Pi. The clock error on the Pi and the nodes is not measured. `CLOCK_TRUSTED=true` is for a server with an RTC |
 | NFR-REL-07 | Must | Done | `docker-compose.yml` |  | All services report healthy |
 | NFR-REL-08 | Should | Deferred |  |  | Measure in operation |
-| NFR-REL-09 | Should | Deferred |  |  | Should: off-site monitor |
+| NFR-REL-09 | Should | Built, not fully verified | `worker.py` | `test_monitoring` | Needs an account with an outside check service; not tried with one |
 | NFR-REL-10 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types |
 | NFR-REL-11 | Must | Bench tested | `firmware/hydro-node/components/hydro_core`, `firmware/house-node`, `firmware/poultry-node` | `test_node_logic`, `test_firmware`, `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types |
 | NFR-REL-12 | Must | Bench tested | `firmware/components/node_platform`, `firmware/sdkconfig.defaults` | `qemu_hydro`, `test_farm_firmware`, `qemu_farm` | All three node types. The chip restarts 5 to 7 s after the stop, 6 of 6 times with the network up. The emulator has no output pins, so the OFF level during the reset must be measured on a real board |
@@ -245,10 +245,10 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | --- | --- | --- | --- | --- | --- |
 | NFR-SEC-01 | Must | Done | `mosquitto/`, `services/mqtt.py` |  | Checked live: anonymous access and topics of other nodes are refused |
 | NFR-SEC-02 | Must | Done | `mosquitto/`, `services/mqtt.py` |  | Checked live: anonymous access and topics of other nodes are refused |
-| NFR-SEC-03 | Should | Deferred |  |  | Should: MQTT over TLS |
+| NFR-SEC-03 | Should | Built, not fully verified | `mosquitto/start.sh`, `firmware/components/node_platform/network.cpp` | | Broker checked live: it accepts the right CA and name and refuses another CA and another name. The TLS firmware is built but has not connected to the broker on a real node |
 | NFR-SEC-04 | Must | Done | `core/security.py` | `test_auth` |  |
 | NFR-SEC-05 | Must | Done | `docker-compose.yml` |  |  |
-| NFR-SEC-06 | Must | Deferred |  |  | Monitoring tools are not included yet |
+| NFR-SEC-06 | Must | Built, not fully verified | `docker-compose.yml`, `scripts/setup-monitoring.sh` | | Checked in Docker: neither starts without the profile, and Dozzle refuses access without sign-in. Binding to the Tailscale address is not checked on the Pi. Uptime Kuma's account must be made at once after start |
 | NFR-SEC-07 | Must | Partly | `docker-compose.yml` |  | Backend, database, Redis and web app have no way out. nginx and Mosquitto need a network for their ports, which Docker also lets out; block this in the Pi firewall |
 | NFR-SEC-08 | Must | Done | `nginx/nginx.conf` |  | Checked live. One HTTP address stays for nodes: signed firmware behind a random link (FR-ADMIN-13). Each phone must trust the local certificate |
 | NFR-SEC-09 | Must | Done | `nginx/nginx.conf` |  | Checked live. Each phone must trust the local certificate |
@@ -267,11 +267,11 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | NFR-OPS-02 | Must | Done | `alembic/` |  | `alembic check` reports no difference |
 | NFR-OPS-03 | Must | Done | `postgres/backup.sh` | rotation test | 70 nights simulated with `postgres/backup.sh`: 14 daily and 8 weekly copies stay, and a failed night removes nothing |
 | NFR-OPS-04 | Must | Done | `README.md` | restore test | Restored with the steps in `README.md` on a development PC: 13.8 million readings, equal row counts, app ready after 2 minutes. Repeat on the Pi |
-| NFR-OPS-05 | Should | Deferred |  |  | Should: copy to a second device |
+| NFR-OPS-05 | Should | Built, not fully verified | `offsite/offsite.sh`, `scripts/setup-offsite.sh`, `services/health.py` | `test_monitoring` | Refuses a remote without encryption. Not run against a real second device |
 | NFR-OPS-06 | Must | Done | `worker.py` | `test_admin_worker` |  |
 | NFR-OPS-07 | Must | Built, not fully verified | `services/runtime.py` | `test_hydro_alerts` | Once per minute in batches. The 24-hour write test was not run |
-| NFR-OPS-08 | Should | Deferred |  |  | Monitoring tools are not included yet |
+| NFR-OPS-08 | Should | Built, not fully verified | `docker-compose.yml`, `main.py`, `scripts/setup-monitoring.sh` | `test_monitoring` | Both started in Docker, and all five check addresses answer from inside Uptime Kuma. The 2-minute state change is not measured |
 | NFR-OPS-09 | Must | Built, not fully verified | `README.md` |  | Not tried by another person on a Pi |
-| NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/host/` | `all` | 87 % of backend code with branches. Node logic: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce |
+| NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/host/` | `all` | 88 % of backend code with branches. Node logic: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce |
 | NFR-OPS-11 | Must | Done | `core/logs.py` |  |  |
 | NFR-OPS-12 | Should | Done | `simulator/` | `test_node_logic`, `test_farm_logic`, `simulator/load.py` | All three node types, with faults. Run with 30 nodes |

@@ -29,12 +29,14 @@ if [ ! -f nginx/certs/server.crt ]; then
     case "$host" in *[!0-9.]*) names="$names,DNS:$host" ;; *) names="$names,IP:$host" ;; esac
   done
   cd nginx/certs
-  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=SHF local CA" -keyout ca.key -out ca.crt \
-    -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" 2>/dev/null
+  # Own minimal settings: with the system's, some OpenSSL versions add basicConstraints twice, and OpenSSL 3
+  # clients such as Mosquitto then refuse the certificate as invalid
+  printf '[req]\ndistinguished_name=dn\nx509_extensions=ca\n[dn]\n[ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n' > ca.cnf
+  openssl req -x509 -config ca.cnf -newkey rsa:2048 -nodes -days 3650 -subj "/CN=SHF local CA" -keyout ca.key -out ca.crt 2>/dev/null
   openssl req -newkey rsa:2048 -nodes -subj "/CN=shf.local" -keyout server.key -out server.csr 2>/dev/null
-  printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\n' "$names" > server.ext
+  printf 'subjectAltName=%s\nextendedKeyUsage=serverAuth\nbasicConstraints=CA:FALSE\nauthorityKeyIdentifier=keyid\n' "$names" > server.ext
   openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 800 -extfile server.ext -out server.crt 2>/dev/null
-  rm -f server.csr server.ext ca.srl
+  rm -f server.csr server.ext ca.srl ca.cnf
   echo "Created nginx/certs/server.crt. Install nginx/certs/ca.crt as a trusted certificate on each phone and computer."
 else
   echo "The certificate exists and was not changed."

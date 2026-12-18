@@ -47,7 +47,9 @@ python -m simulator fault coop-1 hot                 # heat the coop; the fan st
 1. Create a bot with @BotFather and put its token and name in `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_NAME` in `.env`.
 2. For a group, add its chat ID to `TELEGRAM_GROUP_CHAT_IDS`.
 3. Run `docker compose up -d`.
-4. Each person links their account in **My profile**.
+4. Each person links their account in **My profile**. There they can also set quiet hours: only critical alerts arrive during them, the others in one message afterwards.
+
+Admins can turn on two-factor sign-in in **My profile**. If an admin loses the phone, another admin sets a new password for them, which also turns it off.
 
 ## Development
 
@@ -105,6 +107,10 @@ docker compose up -d
 
 - Schedules wait until the clock of the Pi is synchronised. Set `CLOCK_TRUSTED=true` in `.env` only when the Pi has a battery-backed clock (RTC).
 - For access from outside, install Tailscale on the Pi. Do not open ports on the router.
+- Monitoring (optional): `sh scripts/setup-monitoring.sh` after Tailscale is set up. Uptime Kuma (port 3001) and Dozzle (port 8080) then listen only on the Tailscale address and need a sign-in. The script prints the checks to add in Uptime Kuma.
+- Off-site copy (optional): `sh scripts/setup-offsite.sh` sends an encrypted copy of the backups to a second computer, NAS or cloud store every night at 03:00. Keep the encryption password outside the Pi.
+- Off-site monitor (optional): put a check address, for example from healthchecks.io with a 1-minute period and a 5-minute grace time, in `HEARTBEAT_URL` in `.env`. That service tells you when the Pi stops calling it, also after a power cut.
+- MQTT over TLS (optional): see section 1 of `docs/NODE_FIRMWARE.md`.
 
 ## Safety
 

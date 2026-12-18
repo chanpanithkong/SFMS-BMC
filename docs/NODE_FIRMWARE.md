@@ -30,6 +30,8 @@ cd firmware/poultry-node/build; python -m esptool --chip esp32 --port COM3 write
 
 The first build makes `firmware/signing_key.pem`. **Keep a copy of this file in a safe place, and never put it on the Pi or in Git.** Nodes install new firmware over the network only when it is signed with this key. If the key is lost, every node needs USB once for firmware with a new key.
 
+**With TLS** (NFR-SEC-03): run `scripts/setup.sh` with the Pi's address first, so that it is in the certificate. Then build with `TLS=1` in front, for example `bash -c "TLS=1 bash build.sh hydro"`, and write `build-tls` instead of `build`. Set `MQTT_LAN_PORT=8883` in `.env` and run `docker compose up -d` when every node has the TLS firmware; until then keep 1883. A node with TLS firmware refuses a broker whose certificate is not signed by `nginx/certs/ca.crt`. If you make a new certificate authority, every node needs new firmware.
+
 This keeps the settings of a node that is already in use. Do not use `erase_flash` on such a node.
 
 Choices such as relay boards that switch ON at 0 V (`SFMS_OUTPUT_ACTIVE_LOW`) and the pin of the status LED are in the menu **SFMS node** of `idf.py menuconfig`. To keep a choice, write it in `firmware/sdkconfig.defaults` (all nodes).

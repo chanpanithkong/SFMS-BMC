@@ -13,7 +13,7 @@ import { Badge, Button, Card, PageHeader, PaginationBar, Section, Select } from 
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
 import { api } from "@/lib/api";
-import { DOSING, HYDRO_EVENTS, LIQUIDS, METRICS, REASONS } from "@/lib/labels";
+import { DOSING, HYDRO_EVENTS, LIQUIDS, METRICS, REASONS, TOPUP } from "@/lib/labels";
 import type { Channel, HydroZone, Loop, Paged } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
 
@@ -26,6 +26,7 @@ interface HydroEvent {
 }
 type Dialog = "run" | "pause" | "dose" | "calibrate" | "maintenance" | "settings";
 
+const TOPUP_TONES = { off: "slate", ready: "emerald", waiting: "slate", filling: "blue", fault: "rose" } as const;
 const DAY = 86400000;
 const RANGES = { "24h": [DAY, "5m", 15 * 60000], "7d": [7 * DAY, "1h", 2.5 * 3600000], "30d": [30 * DAY, "1h", 2.5 * 3600000] } as const;
 
@@ -46,6 +47,9 @@ function ZoneView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
   const usable = !!node?.online && connected;
   const overridden = ["paused", "manual_run"].includes(state.circulation?.state ?? "");
   const close = () => setDialog(null);
+  // Turning it on again also opens the valve after a fill that stopped at its time limit (FR-HYDRO-11)
+  const topup = (on: boolean) =>
+    run(() => api(`/hydroponics/zones/${zone.id}/settings`, "PATCH", { auto_topup: on }).then(reload), on ? tr("Automatic top-up is on.") : tr("Automatic top-up is off."));
 
   return (
     <>
@@ -100,6 +104,25 @@ function ZoneView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
             <dd>{!node?.online ? "–" : state.flow ? tr("Water is flowing") : tr("No flow")}</dd>
             <dt className="text-muted-foreground">{tr("Tank")}</dt>
             <dd>{!node?.online ? "–" : state.tank === "low" ? <Badge tone="rose">{tr("Water low")}</Badge> : tr("Enough water")}</dd>
+            <dt className="text-muted-foreground">{tr("Top-up valve")}</dt>
+            <dd className="flex flex-wrap items-center gap-2">
+              {node?.online && state.topup ? (
+                <Badge tone={TOPUP_TONES[state.topup.state]} className="whitespace-normal">
+                  {tr(TOPUP[state.topup.state])}
+                </Badge>
+              ) : (
+                "–"
+              )}
+              {can("settings") && (zone.settings.auto_topup && state.topup?.state !== "fault" ? (
+                <Button variant="outline" disabled={busy || !usable} onClick={() => void topup(false)}>
+                  {tr("Turn off")}
+                </Button>
+              ) : (
+                <Button variant="outline" disabled={busy || !usable} onClick={() => void topup(true)}>
+                  {tr("Turn on")}
+                </Button>
+              ))}
+            </dd>
             <dt className="text-muted-foreground">{tr("Supply")}</dt>
             <dd className="flex flex-wrap items-center gap-2">
               {node?.online ? <SupplyBadge supply={state.supply} /> : "–"}

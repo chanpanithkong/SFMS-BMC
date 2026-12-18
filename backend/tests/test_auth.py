@@ -136,7 +136,7 @@ def operations():
 
 OPEN = {"/api/health", "/api/health/{service}", "/api/auth/login", "/api/auth/refresh", "/api/node-firmware/{token}"}  # the last one has its own random link; nginx keeps /api/health/ inside the Pi
 USER = {"/circulation/run", "/circulation/pause", "/circulation/resume", "/ack", "/confirm", "/commands", "/all-off"}
-ADMIN = {"/settings", "/dose", "/calibrate"}
+ADMIN = {"/settings", "/dose", "/calibrate", "/totp/setup", "/totp/enable"}  # two-factor sign-in is for admins (FR-AUTH-10)
 
 
 @pytest.mark.parametrize("method,path", sorted(operations()))

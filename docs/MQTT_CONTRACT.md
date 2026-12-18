@@ -6,7 +6,7 @@ This document is for the node firmware. It describes what the backend accepts, a
 
 | Item | Value |
 | --- | --- |
-| Address | Port 1883 of the Pi |
+| Address | Port 1883 of the Pi, or 8883 with TLS when `MQTT_LAN_PORT=8883` (NFR-SEC-03). With TLS the node checks the broker's certificate against `nginx/certs/ca.crt`, so the address it uses must be a name or IP address in that certificate. |
 | Username and client ID | The device ID, for example `hydro-1` |
 | Password | Shown once when an admin registers the device |
 | Session | Clean, keep-alive 30 s |
@@ -65,7 +65,8 @@ Outside this range, or when the sensor does not answer, send `"value": null, "qu
    "ec": {"auto": false, "state": "off", "reason": null},
    "active": null, "lockout_sec": 540,
    "used_ms": {"ph_up": 0, "ph_down": 2000, "nutrient_a": 0, "nutrient_b": 0},
-   "limited": []}}
+   "limited": []},
+ "topup": {"state": "waiting", "fill_sec": null, "wait_sec": 1800}}
 ```
 
 | Field | Values |
@@ -78,6 +79,7 @@ Outside this range, or when the sensor does not answer, send `"value": null, "qu
 | `dosing.*.reason` | With `blocked`: `maintenance_active`, `tank_low`, `dosing_blocked`, `sensor_fault`, or `storage` when the node cannot save the dosing total |
 | `dosing.active` | The channel that is ON now, or `null` |
 | `dosing.limited` | Channels that have reached their daily limit |
+| `topup.state` | `off` (not enabled, or the valve or high-level switch is not fitted), `ready`, `waiting` (one fill per hour, also after a restart), `filling`, `fault` (a fill reached 600 s; stays until an admin enables top-up again). `fill_sec` while filling, `wait_sec` while waiting (FR-HYDRO-11). |
 
 ### `event` (QoS 1)
 
@@ -97,6 +99,7 @@ Outside this range, or when the sensor does not answer, send `"value": null, "qu
 | `maintenance` | `result` (`started`, `ended`), `duration_sec` |
 | `fault` | `reason`: `flow`, `ph_dosing_no_effect`, `ec_dosing_no_effect` |
 | `boot` | `reason` |
+| `topup` | `result` (`started`, `full`, `timeout`, `stopped`), `level`, and at the end `duration_sec` |
 
 ### `ack` (QoS 1, within 5 s of a command)
 

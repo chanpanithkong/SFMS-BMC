@@ -13,6 +13,8 @@ else
   printf '\nTAILSCALE_IP=%s\n' "$ip" >> .env
 fi
 
+port() { sed -n "s/^$1=//p" .env | tail -1 | tr -d '\r'; }
+KUMA_PORT=$(port KUMA_PORT); DOZZLE_PORT=$(port DOZZLE_PORT)
 user=${1:-admin}
 password=$(openssl rand -hex 10)
 umask 077
@@ -21,8 +23,8 @@ chmod 644 monitoring/dozzle/users.yml  # Dozzle reads it as another user; it hol
 
 docker compose --profile monitoring up -d uptime-kuma dozzle
 cat <<MSG
-Dozzle (container logs): http://$ip:8080  user $user  password $password
-Uptime Kuma:             http://$ip:3001  open it now and create its account, before anyone else on the tailnet does.
+Dozzle (container logs): http://$ip:${DOZZLE_PORT:-8080}  user $user  password $password
+Uptime Kuma:             http://$ip:${KUMA_PORT:-3001}  open it now and create its account, before anyone else on the tailnet does.
 
 In Uptime Kuma, add these monitors with a 60 s interval and 1 retry, so a stopped service shows within 2 minutes:
   HTTP   nginx      https://nginx/api/health        (ignore TLS errors)

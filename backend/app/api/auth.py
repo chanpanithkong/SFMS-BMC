@@ -212,24 +212,18 @@ async def quiet_hours(body: QuietIn, current: Current = Depends(require("profile
 
 
 # ---- two-factor sign-in for admins (FR-AUTH-10) ----
-def _admin(current: Current) -> User:
-    if current.user.role != "admin":
-        raise AppError("forbidden")
-    return current.user
-
-
 @router.post("/me/totp/setup")
-async def totp_setup(current: Current = Depends(require("profile"))):
+async def totp_setup(current: Current = Depends(require("admin"))):
     """A new secret, kept for 10 minutes until a code from the app confirms it."""
-    user = _admin(current)
+    user = current.user
     secret = totp.new_secret()
     await get_redis().set(f"totp:pending:{user.id}", secret, ex=600)
     return {"secret": secret, "uri": totp.uri(secret, user.username), "expires_in": 600}
 
 
 @router.post("/me/totp/enable")
-async def totp_enable(body: OtpIn, current: Current = Depends(require("profile")), db: AsyncSession = Depends(get_db)):
-    user = _admin(current)
+async def totp_enable(body: OtpIn, current: Current = Depends(require("admin")), db: AsyncSession = Depends(get_db)):
+    user = current.user
     secret = await get_redis().get(f"totp:pending:{user.id}")
     if not secret or not await _otp_ok(user, body.code, secret):
         raise AppError("invalid_otp")

@@ -157,6 +157,16 @@ export const HYDRO_EVENTS: Record<string, string> = {
   boot: msg("Node start"),
   settings_changed: msg("Settings changed"),
   update: msg("Firmware"),
+  topup: msg("Top-up"),
+};
+
+// Top-up valve (FR-HYDRO-11)
+export const TOPUP: Record<string, string> = {
+  off: msg("Off"),
+  ready: msg("Ready"),
+  waiting: msg("Waiting: one fill per hour"),
+  filling: msg("Filling"),
+  fault: msg("Stopped: the tank did not fill in 600 s"),
 };
 
 export const POULTRY_EVENTS: Record<string, string> = {

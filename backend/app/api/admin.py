@@ -103,6 +103,8 @@ async def update_user(user_id: uuid.UUID, body: UserPatch, current: Current = Ad
     for name, value in changes.items():
         setattr(user, name, value)
     revoke = "role" in changes or changes.get("is_active") is False
+    if changes.get("role", "admin") != "admin":
+        user.totp_secret = None  # two-factor sign-in is for admins only (FR-AUTH-10)
     if revoke:
         user.token_version += 1
     if changes:

@@ -42,6 +42,11 @@ The rules that keep the birds and the house safe run in the node. `simulator/far
 - [x] Signed updates over the local network with return to the old version (FR-ADMIN-13), tested in the emulator
 - [ ] Wiring, backup supply test of 4 hours, commissioning (IF-HW)
 
-## Later, when wanted
+## Optional parts (built)
 
-Two-factor sign-in, quiet hours, automatic top-up valve, MQTT over TLS, monitoring tools, off-site backup copy and off-site monitor.
+- [x] Two-factor sign-in for admins (FR-AUTH-10)
+- [x] Quiet hours for Telegram (FR-ALERT-15)
+- [x] Automatic top-up valve (FR-HYDRO-11), firmware tested on a PC; check on a real node open
+- [x] MQTT over TLS on port 8883 (NFR-SEC-03); check with a real node open
+- [x] Uptime Kuma and Dozzle under the `monitoring` profile (NFR-SEC-06, NFR-OPS-08); check on the Pi with Tailscale open
+- [x] Encrypted off-site backup copy (NFR-OPS-05) and off-site heartbeat (NFR-REL-09); each needs a second device or an outside account

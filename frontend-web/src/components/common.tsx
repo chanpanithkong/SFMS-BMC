@@ -71,7 +71,7 @@ export function Field({ label, hint, error, children, className }: { label: stri
   const id = useId();
   return (
     <div className={cn("grid content-start gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label id={`${id}-label`} htmlFor={id} className="text-sm font-medium">
         {tr(label)}
       </label>
       {React.cloneElement(children as React.ReactElement<{ id?: string; "aria-describedby"?: string }>, { id, "aria-describedby": hint || error ? `${id}-hint` : undefined })}

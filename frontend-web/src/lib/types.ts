@@ -37,6 +37,7 @@ export interface NodeState {
   setpoint?: number | null;
   probes?: string[];
   dosing?: { ph: Loop; ec: Loop; active: Channel | null; lockout_sec: number; used_ms: Record<Channel, number>; limited: string[] };
+  topup?: { state: "off" | "ready" | "waiting" | "filling" | "fault"; fill_sec: number | null; wait_sec: number | null };
 }
 export interface Live {
   online: boolean;
@@ -100,6 +101,8 @@ export interface HydroSettings {
   ab_wait_sec: number;
   daily_limit_sec: number;
   calibration_reminder_days: number;
+  auto_topup: boolean;
+  topup_start_pct: number;
 }
 export interface HydroZone extends Named {
   id: string;

@@ -460,3 +460,25 @@ async def test_message_burst(make_zone):
         body = {"v": 1, "ts": iso(clock.now()), "readings": [{"metric": "ph", "value": 6.0 + n % 10 / 100}]}
         await runtime.handle("shf/v1/hydro-1/telemetry", json.dumps(body).encode())
     assert 1000 / (time.perf_counter() - start) > 100 and not runtime.rejected
+
+
+async def test_topup_parts_start_disabled_and_a_timeout_raises_a_critical_alert(client, admin, user, make_zone, env):
+    zone, node, sim = await make_zone()
+    parts = {p["type"]: p for p in next(d for d in (await client.get("/api/admin/devices", headers=admin)).json()["items"] if d["id"] == node)["children"]}
+    assert not parts["topup_valve"]["is_enabled"] and not parts["high_level"]["is_enabled"]
+    assert (await client.patch(f"/api/hydroponics/zones/{zone}/settings", headers=admin, json={"auto_topup": True})).status_code == 200
+    await env.advance(2)
+    assert sim.cfg["auto_topup"] and sim.topup_state() == "off"  # not fitted yet
+    body = {"parts": [{"id": parts[k]["id"], "is_enabled": True} for k in ("topup_valve", "high_level")]}
+    assert (await client.patch(f"/api/admin/devices/{node}", headers=admin, json=body)).status_code == 200
+    await env.advance(2)
+    assert sim.topup_state() == "waiting"
+
+    sim.nvs["topup_fault"] = True  # a fill reached 600 s
+    await env.advance(35)
+    assert "topup_fault" in await active(client, user)
+    reset = sim.cfg["topup_reset"]
+    assert (await client.patch(f"/api/hydroponics/zones/{zone}/settings", headers=admin, json={"auto_topup": True})).status_code == 200
+    await env.advance(35)
+    assert sim.cfg["topup_reset"] == reset + 1 and sim.topup_state() == "waiting"
+    assert "topup_fault" not in await active(client, user)

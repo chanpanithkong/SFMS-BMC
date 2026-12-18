@@ -16,6 +16,7 @@ This guide is for one ESP32 node. Each reservoir has its own node (A-02 in the [
 | pH and EC | Probe with amplifier board, output at most 3.0 V. The two boards need isolated supplies (IF-HW-06). |
 | Dosing | Four peristaltic pumps, 12 V DC, with MOSFET drivers and flyback diodes |
 | Circulation | 12 V or 24 V DC pump with relay or MOSFET, on the backup supply (IF-HW-08) |
+| Top-up (optional, FR-HYDRO-11) | 12 V DC **normally-closed** valve with MOSFET or relay and its own fused supply, and a high-level float switch whose contact is **closed while the water is below the high level** |
 
 Relay boards or 74HC595 expanders (`expN`) and external ADCs (`adcN`) are not supported by this firmware. The node refuses a configuration that uses them, and the Devices page keeps showing the old applied version.
 
@@ -34,10 +35,13 @@ Relay boards or 74HC595 expanders (`expN`) and external ADCs (`adcN`) are not su
 | 34 | pH board output | 100 kΩ to GND, so that a cut cable reads 0 V |
 | 35 | EC board output | 100 kΩ to GND |
 | 32 | Battery voltage | 100 kΩ to the battery pole, 10 kΩ and 100 nF to GND. Fuse the lead. |
+| 21 | Top-up valve (optional) | Driver input. **10 kΩ to GND.** |
+| 22 | High-level switch (optional) | Contact to GND |
 
 - The 10 kΩ resistors keep every output OFF while the ESP32 is off, starting or in reset (IF-HW-01). For a relay board that switches ON at 0 V, choose `SFMS_OUTPUT_ACTIVE_LOW` and fit the resistors to 3.3 V.
 - The contacts and the cables are fail-safe: a cut float cable reads "no water" and stops the pump.
 - Connect the battery lead to the battery itself, before its plug and fuse. Then an unplugged battery reads 0 V and raises the alert, even when the charger is ON.
+- The top-up valve and the high-level switch are disabled on the Devices page until you enable both. A cut high-level cable reads "full", so the valve stays closed. Without power the valve closes by itself.
 - Pins can be changed on the Devices page. The node checks and stores the new pins, then restarts.
 
 ## 3. Build, write and log in
@@ -66,6 +70,8 @@ Do these steps in this order. Leave automatic dosing OFF and the dosing hoses in
 | 12 | Run from the battery until the backup runtime is reached (4 hours) | Circulation never stops |
 | 13 | Switch the Pi OFF for an hour | The pump keeps its programme; the records arrive later |
 | 14 | Enable automatic dosing and watch the first day | Doses move pH and EC towards the target |
+| 15 | Only with a top-up valve: enable both parts and **Top-up valve › Turn on**, lower the water below the start level and wait up to an hour | The valve opens and closes at the high-level switch. Remove power during a fill: the valve closes within 2 s. |
+| 16 | Close the water supply, unplug the high-level switch's cable and hold it closed with a wire, then wait for a fill | The valve closes after 600 s (± 2 s), a critical alert arrives, and it stays closed until **Turn on** again |
 
 Before every later calibration, switch automatic dosing OFF first. The node holds back doses only from the first **Measure now** on.
 

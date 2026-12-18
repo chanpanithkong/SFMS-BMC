@@ -130,8 +130,9 @@ const isActive = (path: string, href: string) => (href === "/" || href === "/adm
 function Brand({ collapsed }: { collapsed?: boolean }) {
   const { tr } = useAuth();
   return (
-    <Link href="/" aria-label={tr("Smart Home and Farm")} className="flex min-w-0 items-center gap-3 rounded-lg">
-      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/75 text-primary-foreground shadow-sm ring-1 ring-primary/20">
+    // The name is only given when no text shows it: a label that differs from the visible text confuses voice control (WCAG 2.5.3)
+    <Link href="/" aria-label={collapsed ? tr("Smart Home and Farm") : undefined} className="flex min-w-0 items-center gap-3 rounded-lg">
+      <span aria-hidden className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/75 text-primary-foreground shadow-sm ring-1 ring-primary/20">
         <Sprout className="size-4" />
         <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full border-2 border-sidebar bg-gold" aria-hidden />
       </span>
@@ -225,15 +226,15 @@ function Shell({ children }: { children: React.ReactNode }) {
             <div className="relative shrink-0" ref={menuRef}>
               <button
                 type="button"
-                aria-label={tr("Account and display")}
                 aria-expanded={menu}
                 onClick={() => setMenu(!menu)}
                 className={cn(CONTROL, "flex cursor-pointer items-center gap-2 px-1 hover:bg-accent/60 xl:pr-3")}
               >
-                <span className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/80 text-xs font-semibold text-primary-foreground">
+                <span aria-hidden className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/80 text-xs font-semibold text-primary-foreground">
                   {[...user.display_name].slice(0, 1).join("").toUpperCase()}
                 </span>
-                <span className="hidden max-w-40 truncate text-sm font-semibold xl:block">{user.display_name}</span>
+                <span className="sr-only xl:not-sr-only xl:block xl:max-w-40 xl:truncate xl:text-sm xl:font-semibold">{user.display_name}</span>
+                <span className="sr-only">{tr("Account and display")}</span>
                 <ChevronDown className="hidden size-4 text-muted-foreground xl:block" />
               </button>
               {menu && (
