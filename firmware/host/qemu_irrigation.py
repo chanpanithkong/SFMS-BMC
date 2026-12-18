@@ -108,16 +108,25 @@ def online(line):
         print("cleanup", api("DELETE", f"/admin/devices/{g.id}"), api("DELETE", f"/admin/zones/{g.zone}"))
 
 
+PUMP, VALVES = 1 << 23, (1 << 22) | (1 << 16)  # the pins of PARTS: pump, main valve and bed A
+
+
+def masks(node, since):
+    """The output pins that the node reports as ON on its console, with their time."""
+    return [(at, int(line.split("outputs ON:")[1], 16)) for at, line in node.log[since:] if "outputs ON:" in line]
+
+
 def run_checks(g, node):
     check("everything is OFF at first", not g.on())
     check("moisture reaches the server in %", until(lambda: g.live()["readings"].get("moisture_1", {}).get("value") == 50.0, 45), g.live()["readings"])
 
     # order of valves and pump (FR-IRR-27)
     check("a run without a duration is refused", api("POST", f"/irrigation/zones/{g.zone}/beds/{g.bed('Bed A')['id']}/run", {}).get("status") == 422)
-    begin = time.monotonic()
+    begin, since = time.monotonic(), len(node.log)
     check("bed A runs for 60 s", g.run("Bed A", 60).get("result") == "ok")
-    first = g.on()
-    check("valves open before the pump", {"main_valve", "bed_1"} <= first and "pump" not in first, first)
+    until(lambda: any(PUMP & mask for _, mask in masks(node, since)), 6, 0.1)  # read on the console: the server samples too slowly
+    seen = [mask for _, mask in masks(node, since)]
+    check("valves open before the pump", bool(seen) and seen[0] & VALVES == VALVES and not seen[0] & PUMP, [f"{m:010x}" for m in seen[:3]])
     until(lambda: "pump" in g.on(), 5, 0.1)
     check("pump starts about 2 s later", "pump" in g.on(), f"{time.monotonic() - begin:.1f} s")
     check("bed B waits its turn on a pump", g.run("Bed B", 60).get("result") == "ok" and g.node.state()["irrigation"]["beds"]["bed_2"]["state"] == "queued")
@@ -142,8 +151,8 @@ def run_checks(g, node):
     since = len(node.log)
     g.put(water=0)
     begin = time.monotonic()  # measured on the console of the node: the server adds its own delay
-    until(lambda: any('"pump":{"on":false' in line for _, line in node.log[since:]), 3, 0.05)
-    stopped = next((at for at, line in node.log[since:] if '"pump":{"on":false' in line), None)
+    until(lambda: any(not mask & PUMP for _, mask in masks(node, since)), 3, 0.05)
+    stopped = next((at for at, mask in masks(node, since) if not mask & PUMP), None)
     check("low tank stops the pump within 1 s", stopped is not None and stopped - begin <= 1.0, f"{stopped - begin:.2f} s" if stopped else "not seen")
     until(lambda: not g.on(), 6, 0.2)  # the bed valve closes 2 s after the pump
     answer = g.run("Bed A", 60)
@@ -162,7 +171,7 @@ def run_checks(g, node):
     url = f"/irrigation/zones/{g.zone}/beds/{g.bed('Bed A')['id']}/calibrate"
     api("PATCH", f"/irrigation/zones/{g.zone}/settings", {"beds": {g.bed("Bed A")["id"]: {"probe": "moisture_1"}}})
     g.applied("the probe is linked to bed A")
-    for raw, point, reason in ((3000, "wet", "calibration_order"), (3000, "dry", None), (2800, "wet", "calibration_points_too_close"), (1000, "wet", None)):
+    for raw, point, reason in ((3000, "wet", "calibration_order"), (3000, "dry", None), (2800, "wet", "calibration_points_too_close"), (3000, "dry", None), (1000, "wet", None)):  # a refused pair starts again in air
         g.put(moisture_1=raw)
         time.sleep(3)
         answer = api("POST", url, {"point": point})
