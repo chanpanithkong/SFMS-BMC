@@ -123,9 +123,9 @@ export default function DashboardPage() {
                               <div className="mt-4 space-y-1.5 text-sm">
                                 {z.type === "hydroponic" && z.hydro && (
                                   <div className="flex flex-wrap gap-2 text-xs tabular-nums">
-                                    <Badge>pH {format.number(r.ph?.value, 2)}</Badge>
-                                    <Badge>EC {format.number(r.ec?.value, 2)} mS/cm</Badge>
-                                    <Badge>{format.number(r.solution_temp?.value, 1)} °C</Badge>
+                                    <Badge>{`pH ${format.number(r.ph?.value, 2)}`}</Badge>
+                                    <Badge>{`EC ${format.number(r.ec?.value, 2)} mS/cm`}</Badge>
+                                    <Badge>{`${format.number(r.solution_temp?.value, 1)} °C`}</Badge>
                                     {primaryNode?.state.circulation && (
                                       <Badge tone={primaryNode.state.circulation.on ? "emerald" : "amber"}>
                                         {tr(CIRCULATION[primaryNode.state.circulation.state] ?? primaryNode.state.circulation.state)}
@@ -135,9 +135,9 @@ export default function DashboardPage() {
                                 )}
                                 {z.type === "poultry" && (
                                   <div className="flex flex-wrap gap-2 text-xs tabular-nums">
-                                    <Badge>{format.number(r.temperature?.value, 1)} °C</Badge>
-                                    <Badge>{format.number(r.humidity?.value, 0)} % RH</Badge>
-                                    {r.brooder_temp && <Badge>{tr("Brooder")} {format.number(r.brooder_temp.value, 1)} °C</Badge>}
+                                    <Badge>{`${format.number(r.temperature?.value, 1)} °C`}</Badge>
+                                    <Badge>{`${format.number(r.humidity?.value, 0)} % RH`}</Badge>
+                                    {r.brooder_temp && <Badge>{`${tr("Brooder")} ${format.number(r.brooder_temp.value, 1)} °C`}</Badge>}
                                   </div>
                                 )}
                                 {z.type === "house" && z.outputs && (

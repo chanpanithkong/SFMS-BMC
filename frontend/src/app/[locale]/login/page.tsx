@@ -44,7 +44,7 @@ export default function LoginPage() {
               lang === "en" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >
-            English
+            {"English"}
           </button>
           <button
             type="button"
@@ -54,7 +54,7 @@ export default function LoginPage() {
               lang === "km" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             )}
           >
-            ខ្មែរ
+            {"ខ្មែរ"}
           </button>
         </div>
       </div>

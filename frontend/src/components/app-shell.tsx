@@ -202,7 +202,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   lang === "en" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                English
+                {"English"}
               </button>
               <button
                 type="button"
@@ -212,7 +212,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   lang === "km" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                ខ្មែរ
+                {"ខ្មែរ"}
               </button>
             </div>
             <button

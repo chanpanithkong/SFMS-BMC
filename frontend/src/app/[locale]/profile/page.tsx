@@ -97,10 +97,10 @@ export default function ProfilePage() {
               <dt className="text-muted-foreground">{tr("Language")}</dt>
               <dd className="flex gap-2">
                 <Button variant={lang === "en" ? "primary" : "outline"} size="sm" onClick={() => setLang("en")}>
-                  English
+                  {"English"}
                 </Button>
                 <Button variant={lang === "km" ? "primary" : "outline"} size="sm" onClick={() => setLang("km")}>
-                  ខ្មែរ
+                  {"ខ្មែរ"}
                 </Button>
               </dd>
             </div>
@@ -116,7 +116,7 @@ export default function ProfilePage() {
             {tgCode && (
               <div className="rounded-lg border border-border bg-muted p-3 text-xs">
                 <p className="text-muted-foreground">{tr("Send this code to the Telegram bot within 10 minutes:")}</p>
-                <p className="mt-1 font-mono text-base font-semibold tracking-wider text-foreground">/link {tgCode.code}</p>
+                <p className="mt-1 font-mono text-base font-semibold tracking-wider text-foreground">{`/link ${tgCode.code}`}</p>
                 {tgCode.bot_name && <p className="mt-1 text-muted-foreground">@{tgCode.bot_name}</p>}
               </div>
             )}

@@ -53,9 +53,9 @@ The rules that keep the birds and the house safe run in the node. `simulator/far
 
 ## Phase 4: soil irrigation (SRS 1.7)
 
-- [x] Irrigation node firmware (FR-IRR-21 to FR-IRR-45), tested on a PC with the same 40 tests as the simulator; starts in the emulator. The full emulator test (`qemu_irrigation.py`) runs once the server is rebuilt
+- [x] Irrigation node firmware (FR-IRR-21 to FR-IRR-45), tested on a PC with the same 40 tests as the simulator; and the whole firmware passes the emulator test against the running server (`qemu_irrigation.py`, 35 checks)
 - [x] Server: irrigation zone type (migration 0005), parts, settings, run and stop, calibration, records, alerts and bed schedules
-- [x] App: Irrigation page, bed and water-source settings, probe calibration, parts on the Devices page, beds in schedules, Khmer texts. A look in the running app is still open
+- [x] App: Irrigation page, bed and water-source settings, probe calibration, parts on the Devices page, beds in schedules, Khmer texts. Checked in the running app in English and Khmer (screenshots in the handover guides)
 - [x] Simulator support (`--gardens`, faults) and tests
 - [x] Wiring guide and commissioning (IF-HW-09): [IRRIGATION_NODE.md](IRRIGATION_NODE.md)
 - [ ] Test on a real node: the commissioning list in IRRIGATION_NODE.md
