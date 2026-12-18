@@ -1,0 +1,2 @@
+# Added by build.sh with TLS=1 (NFR-SEC-03)
+CONFIG_SFMS_MQTT_TLS=y

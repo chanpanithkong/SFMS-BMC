@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_BOT_NAME: str = ""
     TELEGRAM_GROUP_CHAT_IDS: List[str] = []
+    # Off-site monitor (NFR-REL-09): the worker calls this address every minute, for example a healthchecks.io check
+    HEARTBEAT_URL: str = ""
 
     COMMAND_TIMEOUT_SEC: float = 5.0
     HTTP_PORT: int = 80  # published by nginx; nodes load new firmware from it

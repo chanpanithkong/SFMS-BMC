@@ -1,9 +1,10 @@
 """Shared helpers for the routers: paging, names and the JSON views of zones, devices and nodes."""
+import json
 import uuid
 from datetime import timedelta
 from typing import Any, Dict, Iterable, List, Optional
 
-from fastapi import Query
+from fastapi import Query, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,17 @@ from app.services.farm import CONTROLS, load_poultry, output_key
 from app.services.hydro import UNITS, load_settings
 from app.services.runtime import runtime
 from app.services.schedules import LOCAL
+
+
+def fast_json(data: Any) -> Response:
+    """For large answers: FastAPI's own conversion takes longer than reading the data (NFR-PERF-03)."""
+    return Response(json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=_text), media_type="application/json")
+
+
+def _text(value: Any) -> str:
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    return value.isoformat()  # date and time; anything else is a programming error
 
 
 class Page:

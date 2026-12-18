@@ -2,7 +2,7 @@ dependencies:
   espressif/ds18b20:
     dependencies: []
     source:
-      path: /work/p/firmware/hydro-node/managed_components/espressif__ds18b20
+      path: /work/firmware/hydro-node/managed_components/espressif__ds18b20
       type: local
     version: 0.4.0
   espressif/onewire_bus:

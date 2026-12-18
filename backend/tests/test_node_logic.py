@@ -330,3 +330,78 @@ def test_mains_loss_keeps_the_pump_running():
     node.faults = {"battery_low"}
     run(node, 60)
     assert node.state()["supply"]["battery"] == "low" and node.state()["supply"]["mains"]
+
+
+# ---- top-up valve (FR-HYDRO-11) ----
+CHANNELS = {"ph": "gpio34", "ec": "gpio35", "battery_voltage": "gpio32", "solution_temp": "gpio4", "level": "gpio27", "float": "gpio33", "flow": "gpio26",
+            "mains": "gpio25", "circulation": "gpio23", "ph_up": "gpio16", "ph_down": "gpio17", "nutrient_a": "gpio18", "nutrient_b": "gpio19"}
+TOPUP = {**CHANNELS, "topup_valve": "gpio21", "high_level": "gpio22"}
+
+
+def topup_node(level=50.0, **cfg):
+    node = Node("hydro-t", start=START, seed=1)
+    node.water["level"] = level
+    node.on_config({"v": 1, "version": node.nvs["version"] + 1, "channels": TOPUP, "hydro": {**DEFAULTS, "auto_topup": True, **cfg}})
+    return node
+
+
+def fills(node):
+    return [e["data"] for e in node.nvs["events"] if e["type"] == "topup"]
+
+
+def test_topup_is_off_without_its_parts_or_setting():
+    node = make(auto_topup=True)  # no valve and no high-level switch in the configuration of a firmware node
+    node.on_config({"v": 1, "version": node.nvs["version"] + 1, "channels": CHANNELS, "hydro": {**DEFAULTS, "auto_topup": True}})
+    node.water["level"] = 30.0
+    run(node, 3700)
+    assert node.state()["topup"]["state"] == "off" and fills(node) == []
+    node = topup_node(auto_topup=False)
+    run(node, 3700)
+    assert node.state()["topup"]["state"] == "off" and fills(node) == []
+
+
+def test_topup_waits_an_hour_after_boot_then_stops_at_the_high_switch():
+    node = topup_node()
+    run(node, 3500)
+    assert node.state()["topup"]["state"] == "waiting" and fills(node) == []
+    run(node, 130)
+    assert node.state()["topup"]["state"] == "filling" and fills(node)[0]["result"] == "started"
+    run(node, 600)
+    done = fills(node)[-1]
+    assert done["result"] == "full" and done["duration_sec"] < 600 and not node.topup_on
+    assert node.state()["topup"]["state"] == "waiting"
+
+
+def test_topup_stops_at_600_seconds_and_stays_closed_until_enabled_again():
+    node = topup_node()
+    node.faults = {"topup_valve"}  # the valve opens but no water comes
+    run(node, 3630)
+    assert node.state()["topup"]["state"] == "filling"
+    run(node, 610)
+    done = fills(node)[-1]
+    assert done["result"] == "timeout" and 598 <= done["duration_sec"] <= 602
+    assert node.state()["topup"]["state"] == "fault" and not node.topup_on
+    node.faults = set()
+    node = node.restart()
+    run(node, 3700)
+    assert node.state()["topup"]["state"] == "fault" and not node.topup_on
+    config(node, topup_reset=1)
+    assert node.state()["topup"]["state"] != "fault"
+
+
+def test_topup_level_sensor_stops_a_fill_when_the_switch_is_stuck():
+    node = topup_node()
+    node.faults = {"high_switch"}
+    run(node, 3630 + 600)
+    assert fills(node)[-1]["result"] == "full" and node.water["level"] >= 97
+
+
+def test_topup_does_not_start_in_maintenance_or_without_a_level():
+    node = topup_node()
+    assert command(node, "node", "maintenance", duration_sec=7200) == "ok"
+    run(node, 3700)
+    assert fills(node) == []
+    node = topup_node()
+    node.faults = {"level_sensor"}
+    run(node, 3700)
+    assert fills(node) == []

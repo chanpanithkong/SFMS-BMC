@@ -7,7 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Field } from "@/components/common";
 import { Button, Input } from "@/components/ui";
 import { msg } from "@/i18n/key";
-import { login } from "@/lib/api";
+import { ApiError, login } from "@/lib/api";
 
 const FEATURES = [
   { icon: Sprout, title: msg("Live hydroponics"), text: msg("pH, EC, temperature, tank level and pump state of every reservoir.") },
@@ -21,6 +21,8 @@ export default function LoginPage() {
   const { tr, errorText } = useAuth();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [askOtp, setAskOtp] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -29,9 +31,11 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      await login(username.trim(), password); // the shell then opens the requested page
+      await login(username.trim(), password, askOtp ? otp : undefined); // the shell then opens the requested page
     } catch (err) {
-      setError(errorText(err));
+      // An admin with two-factor sign-in: the password was right, now the code (FR-AUTH-10)
+      if (err instanceof ApiError && err.code === "otp_required" && !askOtp) setAskOtp(true);
+      else setError(errorText(err));
       setBusy(false);
     }
   };
@@ -86,6 +90,21 @@ export default function LoginPage() {
             <Field label="Password">
               <Input className="h-11" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </Field>
+            {askOtp && (
+              <Field label="Code from your authenticator app" hint="6 digits. A new code appears every 30 seconds.">
+                <Input
+                  className="h-11 font-mono tracking-widest"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
+                  autoFocus
+                  required
+                />
+              </Field>
+            )}
             <Button type="submit" size="lg" className="w-full" disabled={busy}>
               {busy ? <Loader2 className="size-4 animate-spin" /> : <LockKeyhole className="size-4" />}
               {tr("Sign in")}

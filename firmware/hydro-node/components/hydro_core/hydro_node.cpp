@@ -92,6 +92,7 @@ void HydroNode::load() {
         // The total of the day is unknown: no dosing until 24 h have passed
         std::fill(used_ms_, used_ms_ + DOSE_COUNT, 300 * SECOND);
     }
+    if (store_.load("topup", text) == Load::ok) topup_fault_ = text == "fault";
     if (store_.load("cal_ph", text) == Load::ok) ph_calibrated_ = sscanf(text.c_str(), "%lf %lf", &ph7_mv_, &ph4_mv_) == 2;
     if (store_.load("cal_ec", text) == Load::ok) ec_calibrated_ = sscanf(text.c_str(), "%lf %lf %lf", &dry_mv_, &standard_mv_, &standard_temp_) == 3;
 }
@@ -128,11 +129,57 @@ void HydroNode::tick(uint32_t dt, const Inputs& in) {
     flow(dt, in);
     supply(in);
     sample(dt, in);
+    topup(dt, in);
     dosing(dt);
     report(dt);
 }
 
-Outputs HydroNode::outputs() const { return {pump_, pulse_.channel, static_cast<uint32_t>(pulse_.left_ms)}; }
+Outputs HydroNode::outputs() const { return {pump_, pulse_.channel, static_cast<uint32_t>(pulse_.left_ms), topup_on_}; }
+
+// ---- top-up valve (FR-HYDRO-11) ----
+// The fill stops at the high-level switch, at 98 % on the level sensor, or after 600 s. A fill that reaches
+// 600 s keeps the valve closed until an admin enables top-up again, and raises a critical alert.
+void HydroNode::topup(uint32_t dt, const Inputs& in) {
+    const Settings& s = config_.settings;
+    topup_wait_ms_ = topup_wait_ms_ > dt ? topup_wait_ms_ - dt : 0;
+    const bool fitted = config_.channels.has(P_TOPUP) && config_.channels.has(P_HIGH);
+    const double level = reading_[M_LEVEL];
+    if (topup_on_) {
+        topup_ms_ += dt;
+        if (!in.room || (!std::isnan(level) && level >= TOPUP_FULL_PCT)) end_topup("full");
+        else if (topup_ms_ >= TOPUP_MAX_MS) end_topup("timeout");
+        else if (!s.topup || !fitted || maintenance()) end_topup("stopped");
+        return;
+    }
+    if (!s.topup || !fitted || topup_fault_ || maintenance() || topup_wait_ms_ > 0 || !in.room || std::isnan(level) || level >= s.topup_start_pct) return;
+    topup_on_ = true;
+    topup_ms_ = 0;
+    topup_wait_ms_ = TOPUP_GAP_MS;
+    cJSON* data = cJSON_CreateObject();
+    add_text(data, "result", "started");
+    add_number(data, "level", rounded(level, 10));
+    event("topup", data);
+}
+
+void HydroNode::end_topup(const char* result) {
+    topup_on_ = false;
+    if (!strcmp(result, "timeout")) {
+        topup_fault_ = true;
+        store_.save("topup", "fault");  // when it cannot be stored, the hour between fills still limits the water
+    }
+    cJSON* data = cJSON_CreateObject();
+    add_text(data, "result", result);
+    add_number(data, "duration_sec", seconds(topup_ms_));
+    add_number(data, "level", std::isnan(reading_[M_LEVEL]) ? NAN : rounded(reading_[M_LEVEL], 10));
+    event("topup", data);
+}
+
+const char* HydroNode::topup_state() const {
+    if (!config_.settings.topup || !config_.channels.has(P_TOPUP) || !config_.channels.has(P_HIGH)) return "off";
+    if (topup_fault_) return "fault";
+    if (topup_on_) return "filling";
+    return topup_wait_ms_ > 0 ? "waiting" : "ready";
+}
 
 // ---- circulation ----
 bool HydroNode::programme_on(uint32_t dt) {
@@ -460,8 +507,9 @@ std::string HydroNode::state_key() const {
     int limits = 0;
     for (Dose channel : {PH_UP, PH_DOWN, NUTRIENT_A, NUTRIENT_B}) limits |= limited(channel) << channel;
     char key[200];
-    snprintf(key, sizeof key, "%d %s %d%d%d%d%d%d %s %s %s %s %d %d %d", pump_, reason_, flow_, flow_fault_, tank_low_, mains_,
-             battery_low_, battery_lost_, state[PH], reason[PH] ? reason[PH] : "", state[EC], reason[EC] ? reason[EC] : "", pulse_.channel, lockout_ms_ > 0, limits);
+    snprintf(key, sizeof key, "%d %s %d%d%d%d%d%d %s %s %s %s %d %d %d %s", pump_, reason_, flow_, flow_fault_, tank_low_, mains_,
+             battery_low_, battery_lost_, state[PH], reason[PH] ? reason[PH] : "", state[EC], reason[EC] ? reason[EC] : "", pulse_.channel, lockout_ms_ > 0, limits,
+             topup_state());
     return key;
 }
 
@@ -494,6 +542,10 @@ void HydroNode::add_state(cJSON* body) const {
         cJSON_AddNumberToObject(used, DOSES[channel], used_ms_[channel]);
         if (limited(channel)) cJSON_AddItemToArray(limits, cJSON_CreateString(DOSES[channel]));
     }
+    cJSON* fill = cJSON_AddObjectToObject(body, "topup");
+    add_text(fill, "state", topup_state());
+    add_number(fill, "fill_sec", topup_on_ ? seconds(topup_ms_) : NAN);
+    add_number(fill, "wait_sec", !topup_on_ && topup_wait_ms_ ? seconds(topup_wait_ms_) : NAN);
 }
 
 // ---- messages from the server ----
@@ -518,6 +570,10 @@ bool HydroNode::configure(const cJSON* body) {
         cleared = true;
     }
     if (cleared) save_dosing(pulse_.left_ms);
+    if (old.version && next.settings.topup_reset != old.settings.topup_reset && topup_fault_) {
+        topup_fault_ = false;  // an admin checked the valve and enabled top-up again
+        store_.save("topup", "ok");
+    }
     if (next.settings.daily_limit_sec != old.settings.daily_limit_sec) std::fill(refused_, refused_ + DOSE_COUNT, false);
     return true;
 }

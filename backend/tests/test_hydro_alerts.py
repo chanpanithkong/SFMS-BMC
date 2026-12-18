@@ -448,7 +448,7 @@ async def test_live_events_reach_open_sockets(make_zone, env):
     _, _, sim = await make_zone()
     sim.faults = {"tank_low"}
     await env.advance(5)
-    seen = {conn.queue.get_nowait()["event"] for _ in range(conn.queue.qsize())}
+    seen = {json.loads(conn.queue.get_nowait())["event"] for _ in range(conn.queue.qsize())}
     assert {"device.status", "device.state", "sensor.reading", "hydro.circulation", "alert.raised"} <= seen
 
 

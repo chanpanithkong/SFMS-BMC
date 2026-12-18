@@ -15,7 +15,8 @@ struct PartInfo {
 const PartInfo PARTS[PART_COUNT] = {
     {"ph", Pin::ANALOG},      {"ec", Pin::ANALOG},     {"battery_voltage", Pin::ANALOG}, {"solution_temp", Pin::OUTPUT}, {"level", Pin::INPUT},
     {"float", Pin::INPUT},    {"flow", Pin::INPUT},    {"mains", Pin::INPUT},            {"circulation", Pin::OUTPUT},     {"ph_up", Pin::OUTPUT},
-    {"ph_down", Pin::OUTPUT}, {"nutrient_a", Pin::OUTPUT}, {"nutrient_b", Pin::OUTPUT},
+    {"ph_down", Pin::OUTPUT}, {"nutrient_a", Pin::OUTPUT}, {"nutrient_b", Pin::OUTPUT}, {"topup_valve", Pin::OUTPUT},
+    {"high_level", Pin::INPUT},
 };
 
 bool parse_settings(const cJSON* object, Settings& s) {
@@ -46,6 +47,9 @@ bool parse_settings(const cJSON* object, Settings& s) {
     read.integer("daily_limit_sec", s.daily_limit_sec, 5, 300);
     read.integer("ph_reset", s.reset[PH], 0, 1000000000);
     read.integer("ec_reset", s.reset[EC], 0, 1000000000);
+    read.boolean("auto_topup", s.topup);
+    read.integer("topup_start_pct", s.topup_start_pct, 20, 90);
+    read.integer("topup_reset", s.topup_reset, 0, 1000000000);
     return read.good && s.ph_min < s.ph_max && s.ec_min < s.ec_max && (s.night_on_min == 0) == (s.night_off_min == 0) && s.day_start != s.night_start;
 }
 
@@ -106,6 +110,9 @@ std::string config_json(const Config& config) {
     cJSON_AddNumberToObject(hydro, "daily_limit_sec", s.daily_limit_sec);
     cJSON_AddNumberToObject(hydro, "ph_reset", s.reset[PH]);
     cJSON_AddNumberToObject(hydro, "ec_reset", s.reset[EC]);
+    cJSON_AddBoolToObject(hydro, "auto_topup", s.topup);
+    cJSON_AddNumberToObject(hydro, "topup_start_pct", s.topup_start_pct);
+    cJSON_AddNumberToObject(hydro, "topup_reset", s.topup_reset);
     cJSON* channels = cJSON_AddObjectToObject(body, "channels");
     for (int part = 0; part < PART_COUNT; part++) {
         if (config.channels.pin[part] < 0) continue;

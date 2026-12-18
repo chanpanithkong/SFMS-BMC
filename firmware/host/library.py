@@ -9,7 +9,7 @@ P, S, I, U64, D = c.c_void_p, c.c_char_p, c.c_int, c.c_uint64, c.c_double
 
 
 class HydroInputs(c.Structure):
-    _fields_ = [("water", c.c_int32), ("flow", c.c_int32), ("mains", c.c_int32), ("ok", c.c_int32 * 5), ("value", D * 5)]
+    _fields_ = [("water", c.c_int32), ("flow", c.c_int32), ("mains", c.c_int32), ("ok", c.c_int32 * 5), ("value", D * 5), ("room", c.c_int32)]
 
 
 def load() -> c.CDLL:

@@ -41,6 +41,10 @@ class HydroSettings(BaseModel):
     daily_limit_sec: int = Field(60, ge=5, le=300)
     calibration_reminder_days: int = Field(30, ge=7, le=180)
 
+    # Top-up valve (FR-HYDRO-11): needs the valve and the high-level switch enabled on the Devices page
+    auto_topup: bool = False
+    topup_start_pct: int = Field(60, ge=20, le=90)
+
     @model_validator(mode="after")
     def _ordered(self) -> "HydroSettings":
         for low, high in (("ph_min", "ph_max"), ("ec_min", "ec_max"), ("temp_warning", "temp_critical")):
@@ -86,5 +90,8 @@ HYDRO_PARTS = (
     ("ph_down", "pH down pump", "ម៉ូទ័របន្ថយ pH", "gpio17", None, "dosing"),
     ("nutrient_a", "Nutrient A pump", "ម៉ូទ័រជី A", "gpio18", None, "dosing"),
     ("nutrient_b", "Nutrient B pump", "ម៉ូទ័រជី B", "gpio19", None, "dosing"),
+    ("topup_valve", "Top-up valve", "វ៉ាល់បំពេញទឹក", "gpio21", None, "standard"),
+    ("high_level", "High-level switch", "កុងតាក់កម្រិតទឹកខ្ពស់", "gpio22", None, "standard"),
 )
+OPTIONAL_PARTS = {"topup_valve", "high_level"}  # created disabled: most tanks are filled by hand
 ANALOG = {"ph", "ec", "battery_voltage"}

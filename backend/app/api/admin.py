@@ -26,7 +26,7 @@ from app.services.commands import publish_config, send_command
 from app.services.health import system_health
 from app.services.hub import hub
 from app.services.farm import DEFAULT_RUNTIME_SEC, HOUSE_KINDS, MAX_HOUSE_OUTPUTS, ONE_WIRE, OUTPUTS, POULTRY_PARTS
-from app.services.hydro import ANALOG, HYDRO_PARTS, ZONE_THRESHOLDS
+from app.services.hydro import ANALOG, HYDRO_PARTS, OPTIONAL_PARTS, ZONE_THRESHOLDS
 from app.services.mqtt import link
 from app.services.runtime import aware, runtime
 
@@ -66,7 +66,7 @@ class ResetIn(BaseModel):
 def user_out(user: User) -> Dict[str, Any]:
     return {"id": str(user.id), "username": user.username, "display_name": user.display_name, "role": user.role, "preferred_lang": user.preferred_lang,
             "is_active": user.is_active, "must_change_password": user.must_change_password, "telegram_linked": bool(user.telegram_chat_id),
-            "created_at": iso(user.created_at)}
+            "totp_enabled": bool(user.totp_secret), "created_at": iso(user.created_at)}
 
 
 async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User:
@@ -119,7 +119,8 @@ async def reset_password(user_id: uuid.UUID, body: ResetIn, current: Current = A
     check_password_rules(body.password, user.username)
     user.password_hash, user.must_change_password = hash_password(body.password), True
     user.token_version += 1
-    log_event(db, "user.password_reset", current=current, details={"user_id": str(user.id), "username": user.username})
+    had_totp, user.totp_secret = bool(user.totp_secret), None  # the way back in after a lost phone (FR-AUTH-10)
+    log_event(db, "user.password_reset", current=current, details={"user_id": str(user.id), "username": user.username, "totp_removed": had_totp})
     await db.commit()
     hub.close(user.id)
     return user_out(user)
@@ -341,7 +342,8 @@ async def register_node(body: NodeIn, current: Current = Admin, db: AsyncSession
     if template:
         for kind, en, km, channel, unit, safety in template:
             parts.append(Device(id=uuid.uuid4(), parent_id=node.id, zone_id=node.zone_id, name_en=en, name_km=km, type=kind, channel=channel, unit=unit,
-                                safety_class=safety, max_runtime_sec=10 if safety == "dosing" else None, config={}, calibration={}))
+                                safety_class=safety, max_runtime_sec=10 if safety == "dosing" else None, config={}, calibration={},
+                                is_enabled=kind not in OPTIONAL_PARTS))
         db.add_all(parts)
     log_event(db, "device.registered", current=current, device_id=node.id, zone_id=node.zone_id, details={"device_uid": node.device_uid, "type": node.type})
     password = await link.create_node(node.device_uid)

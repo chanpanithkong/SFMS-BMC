@@ -55,6 +55,9 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=True)
     token_version: Mapped[int] = mapped_column(Integer, default=1)
+    totp_secret: Mapped[Optional[str]] = mapped_column(String(64))  # FR-AUTH-10, admins only
+    quiet_start: Mapped[Optional[str]] = mapped_column(String(5))  # "HH:MM" local time (FR-ALERT-15)
+    quiet_end: Mapped[Optional[str]] = mapped_column(String(5))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 

@@ -90,7 +90,8 @@ async def publish_config(db: AsyncSession, node_id: uuid.UUID) -> bool:
     body = envelope(version=node.config_version, type=node.type, channels={output_key(p): p.channel for p in parts if p.is_enabled})
     if node.type == "hydroponic_node":
         body["hydro"] = {**load_settings(zone.settings).model_dump(),
-                         "ph_reset": node.config.get("ph_reset", 0), "ec_reset": node.config.get("ec_reset", 0)}
+                         "ph_reset": node.config.get("ph_reset", 0), "ec_reset": node.config.get("ec_reset", 0),
+                         "topup_reset": node.config.get("topup_reset", 0)}
     elif node.type == "poultry_node":
         body["poultry"] = load_poultry(zone.settings).model_dump(mode="json")
     else:

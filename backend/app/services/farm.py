@@ -69,7 +69,7 @@ POULTRY_PARTS = (
 HOUSE_KINDS = {"lamp": "standard", "fan": "standard", "appliance": "high_power"}  # output type -> safety class
 MAX_HOUSE_OUTPUTS = 14
 CONTROLS = {"house_node": set(HOUSE_KINDS), "poultry_node": {"fan", "heat_lamp", "lights"}}  # what a person or a schedule may switch
-OUTPUTS = {"lamp", "fan", "appliance", "heat_lamp", "lights", "circulation", "ph_up", "ph_down", "nutrient_a", "nutrient_b"}
+OUTPUTS = {"lamp", "fan", "appliance", "heat_lamp", "lights", "circulation", "ph_up", "ph_down", "nutrient_a", "nutrient_b", "topup_valve"}
 ONE_WIRE = {"solution_temp", "brooder_temp", "water_temp"}  # several DS18B20 share one line
 SECTIONS = {"house_node": "house", "poultry_node": "poultry", "hydroponic_node": "hydro"}  # prefix of event types
 

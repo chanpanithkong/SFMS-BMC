@@ -105,17 +105,21 @@ struct CInputs {
     int32_t water, flow, mains;
     int32_t ok[5];  // battery_v, ph_mv, ec_mv, temp_c, distance_cm
     double value[5];
+    int32_t room;
 };
 BaseNode* hydro_new(Flash* flash, const char* boot_id) { return new hydro::HydroNode(flash->start(boot_id)); }
 void hydro_tick(BaseNode* node, uint32_t dt_ms, const CInputs* in) {
     hydro::Inputs inputs;
-    inputs.water = in->water, inputs.flow = in->flow, inputs.mains = in->mains;
+    inputs.water = in->water, inputs.flow = in->flow, inputs.mains = in->mains, inputs.room = in->room;
     Sample* samples[] = {&inputs.battery_v, &inputs.ph_mv, &inputs.ec_mv, &inputs.temp_c, &inputs.distance_cm};
     for (int i = 0; i < 5; i++) *samples[i] = {in->ok[i] != 0, in->value[i]};
     hydro_of(node)->tick(dt_ms, inputs);
 }
-// Pump in bit 0, dosing output + 1 in the next bits
-int hydro_outputs(BaseNode* node) { return hydro_of(node)->outputs().circulation | (hydro_of(node)->outputs().dose + 1) << 1; }
+// Pump in bit 0, dosing output + 1 in bits 1 to 3, top-up valve in bit 4
+int hydro_outputs(BaseNode* node) {
+    const hydro::Outputs out = hydro_of(node)->outputs();
+    return out.circulation | (out.dose + 1) << 1 | out.topup << 4;
+}
 int hydro_dose_left(BaseNode* node) { return hydro_of(node)->outputs().dose_left_ms; }
 int hydro_pin(BaseNode* node, int part) { return hydro_of(node)->config().channels.pin[part]; }
 const char* hydro_config_json(BaseNode* node) { return (text = hydro::config_json(hydro_of(node)->config())).c_str(); }

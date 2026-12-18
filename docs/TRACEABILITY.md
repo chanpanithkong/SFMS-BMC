@@ -4,10 +4,10 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
-| Done | Built and checked by a test or in the running system | 81 | 75 |
-| Built, not fully verified | Built, but a check named in the note is still open | 21 | 20 |
+| Done | Built and checked by a test or in the running system | 89 | 81 |
+| Built, not fully verified | Built, but a check named in the note is still open | 14 | 14 |
 | Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 48 | 44 |
-| Partly | Part of the requirement is built | 3 | 1 |
+| Partly | Part of the requirement is built | 2 | 1 |
 | Deferred | Not built; the reason is in the note | 23 | 12 |
 
 ## FR-AUTH
@@ -169,9 +169,9 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| IF-UI-01 | Must | Built, not fully verified | `components/` |  | Checked at 360 px in Khmer and at 1024 and 1280 px. 768 and 1920 px not checked |
+| IF-UI-01 | Must | Done | `components/` |  | All pages at 360, 768, 1280 and 1920 px in EN and KM, 136 combinations |
 | IF-UI-02 | Must | Built, not fully verified | `app/manifest.ts`, `components/live.tsx` |  | Banner and disabled controls within 5 s checked. Installing on a phone not tested |
-| IF-UI-03 | Must | Built, not fully verified | `components/ui.tsx` |  | 44 px controls and keyboard dialogs built. No accessibility scan was run |
+| IF-UI-03 | Must | Built, not fully verified | `components/ui.tsx` |  | 44 px controls and keyboard dialogs built; sign-in with the keyboard checked. No accessibility scan was run |
 
 ## IF-HW
 
@@ -215,12 +215,12 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| NFR-PERF-01 | Must | Built, not fully verified |  |  | Command to ACK: 94 ms (p95) on a development PC with a simulated node. Not measured on the Pi or through Tailscale |
-| NFR-PERF-02 | Must | Built, not fully verified | `services/hub.py` | `test_hydro_alerts` | Not measured |
-| NFR-PERF-03 | Must | Built, not fully verified | `api/live.py` |  | 10 ms current state, 33 ms chart (p95) on a development PC with about 9 days of data |
-| NFR-PERF-04 | Must | Built, not fully verified | `services/runtime.py` | `test_hydro_alerts` | A short burst is tested. The 10-minute test was not run |
+| NFR-PERF-01 | Must | Built, not fully verified |  |  | 247 ms (p95) for 200 switches on a development PC with 30 simulated nodes, 10 browsers' live connections and 90 days of data. Not measured on the Pi or through Tailscale. With the server limited to 30 % of one core it was 1.3 s, so measure this on the Pi |
+| NFR-PERF-02 | Must | Done | `services/hub.py` | `test_hydro_alerts`, `simulator/load.py` | 77 ms (p95) over 30,000 messages on a development PC with 30 simulated nodes, 10 browsers' live connections and 90 days of data. Pages put the values in place without a new request (`lib/live-data.ts`) |
+| NFR-PERF-03 | Must | Done | `api/live.py` | `simulator/load.py` | 106 ms current state, 151 ms 30-day chart (p95), 10 users at the same time, on a development PC with 30 simulated nodes, 10 browsers' live connections and 90 days of data. Repeat on the Pi |
+| NFR-PERF-04 | Must | Done | `services/runtime.py` | `test_hydro_alerts`, `simulator/load.py` | 50 messages per second for 10 minutes besides 30 simulated nodes: 30,000 of 30,000 processed, none rejected |
 | NFR-PERF-05 | Should | Deferred |  |  | Measure on a phone with the Pi |
-| NFR-PERF-06 | Must | Built, not fully verified | `docker-compose.yml` |  | About 0.3 GB in use with 4 nodes; limits set for each container |
+| NFR-PERF-06 | Must | Built, not fully verified | `docker-compose.yml` |  | About 0.8 GB in use with 30 nodes under load; limits set for each container. The 24-hour test on the Pi was not run |
 
 ## NFR-REL
 
@@ -257,7 +257,7 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | NFR-SEC-12 | Must | Done | `alembic/versions/0001_phase_1.py` |  | Checked live: update and delete are refused |
 | NFR-SEC-13 | Must | Done | `core/config.py` | `test_auth` |  |
 | NFR-SEC-14 | Must | Deferred |  |  | Set up Tailscale on the Pi |
-| NFR-SEC-15 | Should | Partly | `docker-compose.yml`, `Dockerfile` |  | Versions pinned and own images run without root. No image or dependency scan was run |
+| NFR-SEC-15 | Should | Done | `docker-compose.yml`, `Dockerfile` |  | Versions pinned and own images run without root. Scanned against osv.dev on 2026-12-17: no critical vulnerability with a fix applies. Some high ones remain, mostly OpenSSL, until the next official images. Scan again before each release |
 
 ## NFR-OPS
 
@@ -265,8 +265,8 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | --- | --- | --- | --- | --- | --- |
 | NFR-OPS-01 | Must | Done | `docker-compose.yml` |  |  |
 | NFR-OPS-02 | Must | Done | `alembic/` |  | `alembic check` reports no difference |
-| NFR-OPS-03 | Must | Built, not fully verified | `postgres/backup.sh` |  | A backup was made. The rotation was not run over time |
-| NFR-OPS-04 | Must | Built, not fully verified | `README.md` |  | Restored on the development PC with equal row counts. Not timed on a clean Pi |
+| NFR-OPS-03 | Must | Done | `postgres/backup.sh` | rotation test | 70 nights simulated with `postgres/backup.sh`: 14 daily and 8 weekly copies stay, and a failed night removes nothing |
+| NFR-OPS-04 | Must | Done | `README.md` | restore test | Restored with the steps in `README.md` on a development PC: 13.8 million readings, equal row counts, app ready after 2 minutes. Repeat on the Pi |
 | NFR-OPS-05 | Should | Deferred |  |  | Should: copy to a second device |
 | NFR-OPS-06 | Must | Done | `worker.py` | `test_admin_worker` |  |
 | NFR-OPS-07 | Must | Built, not fully verified | `services/runtime.py` | `test_hydro_alerts` | Once per minute in batches. The 24-hour write test was not run |
@@ -274,4 +274,4 @@ SRS version 1.6, phases 1 and 2, and phase 3 in part. 176 requirements. Code pat
 | NFR-OPS-09 | Must | Built, not fully verified | `README.md` |  | Not tried by another person on a Pi |
 | NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/host/` | `all` | 87 % of backend code with branches. Node logic: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce |
 | NFR-OPS-11 | Must | Done | `core/logs.py` |  |  |
-| NFR-OPS-12 | Should | Built, not fully verified | `simulator/` | `test_node_logic`, `test_farm_logic` | All three node types, with faults. Run with 6 nodes, not 30 |
+| NFR-OPS-12 | Should | Done | `simulator/` | `test_node_logic`, `test_farm_logic`, `simulator/load.py` | All three node types, with faults. Run with 30 nodes |

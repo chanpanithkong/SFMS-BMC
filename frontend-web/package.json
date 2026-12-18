@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "node scripts/check-i18n.mjs && next build",
     "start": "next start",
-    "check": "node scripts/check-i18n.mjs && tsc --noEmit"
+    "check": "node scripts/check-i18n.mjs && tsc --noEmit",
+    "test": "node --test scripts/live-data.test.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

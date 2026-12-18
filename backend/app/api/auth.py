@@ -1,10 +1,10 @@
-"""Sign-in, sessions and the user's own profile (FR-AUTH, FR-I18N-03, FR-ALERT-12)."""
+"""Sign-in, sessions and the user's own profile (FR-AUTH, FR-I18N-03, FR-ALERT-12, FR-ALERT-15)."""
 import secrets
 import uuid
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from app.core.deps import Current, authenticated, client_ip, require
 from app.core.errors import AppError
 from app.core.rbac import ROLES
 from app.core.redis import get_redis
+from app.core import totp
 from app.core.security import check_password_rules, hash_password, verify_password
 from app.models import User
 from app.services import sessions
@@ -27,6 +28,7 @@ COOKIE = "shf_refresh"
 class LoginIn(BaseModel):
     username: str = Field(min_length=1, max_length=50)
     password: str = Field(min_length=1, max_length=128)
+    otp: Optional[str] = Field(None, max_length=10)
 
 
 class PasswordIn(BaseModel):
@@ -39,6 +41,29 @@ class ProfileIn(BaseModel):
     display_name: Optional[str] = Field(None, max_length=120)
 
 
+TIME = r"^([01][0-9]|2[0-3]):[0-5][0-9]$"
+
+
+class QuietIn(BaseModel):
+    """Both times, or neither to turn quiet hours off. The end may be on the next day."""
+    start: Optional[str] = Field(None, pattern=TIME)
+    end: Optional[str] = Field(None, pattern=TIME)
+
+    @model_validator(mode="after")
+    def both_or_neither(self):
+        if (self.start is None) != (self.end is None) or (self.start is not None and self.start == self.end):
+            raise ValueError("give a start and a different end, or neither")
+        return self
+
+
+class OtpIn(BaseModel):
+    code: str = Field(min_length=6, max_length=6)
+
+
+class OtpOffIn(OtpIn):
+    password: str = Field(min_length=1, max_length=128)
+
+
 def profile(user: User) -> dict:
     return {
         "id": str(user.id),
@@ -47,6 +72,8 @@ def profile(user: User) -> dict:
         "role": user.role,
         "preferred_lang": user.preferred_lang,
         "telegram_linked": bool(user.telegram_chat_id),
+        "quiet_hours": {"start": user.quiet_start, "end": user.quiet_end} if user.quiet_start else None,
+        "totp_enabled": bool(user.totp_secret),
         "must_change_password": user.must_change_password,
         "capabilities": sorted(ROLES[user.role]),
     }
@@ -78,10 +105,23 @@ async def login(body: LoginIn, request: Request, response: Response, db: AsyncSe
                   details={"username": body.username})
         await db.commit()
         raise AppError("invalid_credentials")
+    if user.totp_secret:
+        if not body.otp:
+            raise AppError("otp_required")  # the password was right: the page now asks for the code
+        if not await _otp_ok(user, body.otp):
+            log_event(db, "auth.login", actor_type="user", actor_id=user.id, source_ip=ip, result="invalid_otp")
+            await db.commit()
+            raise AppError("invalid_otp")
     await sessions.login_succeeded(body.username, ip)
     log_event(db, "auth.login", actor_type="user", actor_id=user.id, source_ip=ip, result="ok")
     await db.commit()
     return await _session(response, user)
+
+
+async def _otp_ok(user: User, code: str, secret: Optional[str] = None) -> bool:
+    """A code counts once: a second use within its 90 s is refused."""
+    step = totp.matching_step(secret or user.totp_secret, code)
+    return step is not None and bool(await get_redis().set(f"totp:used:{user.id}:{step}", 1, nx=True, ex=120))
 
 
 @router.post("/auth/refresh")
@@ -161,3 +201,56 @@ async def telegram_unlink(current: Current = Depends(require("profile")), db: As
     current.user.telegram_chat_id = None
     log_event(db, "user.telegram_unlinked", current=current)
     await db.commit()
+
+
+@router.patch("/me/quiet-hours")
+async def quiet_hours(body: QuietIn, current: Current = Depends(require("profile")), db: AsyncSession = Depends(get_db)):
+    current.user.quiet_start, current.user.quiet_end = body.start, body.end
+    log_event(db, "user.quiet_hours_changed", current=current, details=body.model_dump())
+    await db.commit()
+    return profile(current.user)
+
+
+# ---- two-factor sign-in for admins (FR-AUTH-10) ----
+def _admin(current: Current) -> User:
+    if current.user.role != "admin":
+        raise AppError("forbidden")
+    return current.user
+
+
+@router.post("/me/totp/setup")
+async def totp_setup(current: Current = Depends(require("profile"))):
+    """A new secret, kept for 10 minutes until a code from the app confirms it."""
+    user = _admin(current)
+    secret = totp.new_secret()
+    await get_redis().set(f"totp:pending:{user.id}", secret, ex=600)
+    return {"secret": secret, "uri": totp.uri(secret, user.username), "expires_in": 600}
+
+
+@router.post("/me/totp/enable")
+async def totp_enable(body: OtpIn, current: Current = Depends(require("profile")), db: AsyncSession = Depends(get_db)):
+    user = _admin(current)
+    secret = await get_redis().get(f"totp:pending:{user.id}")
+    if not secret or not await _otp_ok(user, body.code, secret):
+        raise AppError("invalid_otp")
+    await get_redis().delete(f"totp:pending:{user.id}")
+    user.totp_secret = secret
+    log_event(db, "auth.totp_enabled", current=current, result="ok")
+    await db.commit()
+    return profile(user)
+
+
+@router.post("/me/totp/disable")
+async def totp_disable(body: OtpOffIn, current: Current = Depends(require("profile")), db: AsyncSession = Depends(get_db)):
+    user = current.user
+    if not user.totp_secret:
+        return profile(user)
+    await sessions.count_attempt(user.username, current.ip)
+    if not verify_password(body.password, user.password_hash):
+        raise AppError("invalid_credentials")
+    if not await _otp_ok(user, body.code):
+        raise AppError("invalid_otp")
+    user.totp_secret = None
+    log_event(db, "auth.totp_disabled", current=current, result="ok")
+    await db.commit()
+    return profile(user)

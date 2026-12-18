@@ -134,7 +134,7 @@ def operations():
             yield method.upper(), path
 
 
-OPEN = {"/api/health", "/api/auth/login", "/api/auth/refresh", "/api/node-firmware/{token}"}  # the last one has its own random link
+OPEN = {"/api/health", "/api/health/{service}", "/api/auth/login", "/api/auth/refresh", "/api/node-firmware/{token}"}  # the last one has its own random link; nginx keeps /api/health/ inside the Pi
 USER = {"/circulation/run", "/circulation/pause", "/circulation/resume", "/ack", "/confirm", "/commands", "/all-off"}
 ADMIN = {"/settings", "/dose", "/calibrate"}
 

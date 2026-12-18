@@ -46,8 +46,10 @@ class FirmwareNode(Firmware, HydroNode):
         self._model(dt)
         before = lib.hydro_outputs(self.c_node)
         lib.hydro_tick(self.c_node, round(dt * 1000), c.byref(self._inputs(before & 1)))
-        if before >> 1:
-            self._effect(DOSE_CHANNELS[(before >> 1) - 1], dt)
+        if before >> 1 & 7:
+            self._effect(DOSE_CHANNELS[(before >> 1 & 7) - 1], dt)
+        if before >> 4 & 1:
+            self._fill(dt)
         self._collect()
 
     def _inputs(self, pump: int) -> HydroInputs:
@@ -66,11 +68,13 @@ class FirmwareNode(Firmware, HydroNode):
             **self.inputs,
         }
         values = [raw[k] for k in ("battery_v", "ph_mv", "ec_mv", "temp_c", "distance_cm")]
-        return HydroInputs(raw["water"], raw["flow"], raw["mains"], (c.c_int32 * 5)(*[v is not None for v in values]), (c.c_double * 5)(*[v or 0 for v in values]))
+        return HydroInputs(raw["water"], raw["flow"], raw["mains"], (c.c_int32 * 5)(*[v is not None for v in values]), (c.c_double * 5)(*[v or 0 for v in values]),
+                           raw.get("room", self.room))
 
     def _collect(self) -> None:
         outputs = lib.hydro_outputs(self.c_node)
-        self.pump, self.pulse = bool(outputs & 1), {"channel": DOSE_CHANNELS[(outputs >> 1) - 1]} if outputs >> 1 else None
+        self.pump, self.pulse = bool(outputs & 1), {"channel": DOSE_CHANNELS[(outputs >> 1 & 7) - 1]} if outputs >> 1 & 7 else None
+        self.topup_on = bool(outputs >> 4 & 1)
         state = self.state()
         self.reason, self.flow_fault = state["circulation"]["state"], state["flow_fault"]
         old = len(self.outbox)

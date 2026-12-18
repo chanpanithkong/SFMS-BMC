@@ -15,13 +15,13 @@ namespace hydro {
 using namespace sfms;
 
 // ---- channels ----
-enum Part { P_PH, P_EC, P_BATTERY, P_TEMP, P_LEVEL, P_FLOAT, P_FLOW, P_MAINS, P_CIRCULATION, P_PH_UP, P_PH_DOWN, P_NUTRIENT_A, P_NUTRIENT_B, PART_COUNT };
+enum Part { P_PH, P_EC, P_BATTERY, P_TEMP, P_LEVEL, P_FLOAT, P_FLOW, P_MAINS, P_CIRCULATION, P_PH_UP, P_PH_DOWN, P_NUTRIENT_A, P_NUTRIENT_B, P_TOPUP, P_HIGH, PART_COUNT };
 enum Dose { NO_DOSE = -1, PH_UP, PH_DOWN, NUTRIENT_A, NUTRIENT_B, DOSE_COUNT };
 enum Loop { PH, EC, LOOP_COUNT };
 enum Metric { M_PH, M_EC, M_TEMP, M_LEVEL, METRIC_COUNT };
 
 struct Channels {
-    int8_t pin[PART_COUNT] = {34, 35, 32, 4, 27, 33, 26, 25, 23, 16, 17, 18, 19};  // -1: not fitted
+    int8_t pin[PART_COUNT] = {34, 35, 32, 4, 27, 33, 26, 25, 23, 16, 17, 18, 19, -1, -1};  // -1: not fitted
     bool has(Part part) const { return pin[part] >= 0; }
     bool operator==(const Channels& other) const;
 };
@@ -37,6 +37,8 @@ struct Settings {
     bool automatic[LOOP_COUNT] = {false, false};
     int pulse_sec = 2, lockout_min = 10, ab_wait_sec = 5, daily_limit_sec = 60;
     int reset[LOOP_COUNT] = {0, 0};
+    bool topup = false;  // FR-HYDRO-11
+    int topup_start_pct = 60, topup_reset = 0;
 };
 
 struct Config {
@@ -56,12 +58,14 @@ struct Inputs {
     bool flow = false;
     bool mains = false;
     Sample battery_v, ph_mv, ec_mv, temp_c, distance_cm;
+    bool room = false;  // high-level contact closed: water below the high level. A cut cable reads "full" (FR-HYDRO-11)
 };
 
 struct Outputs {
     bool circulation = false;
     Dose dose = NO_DOSE;  // one value, so two dosing outputs can never be ON together (FR-HYDRO-19)
     uint32_t dose_left_ms = 0;
+    bool topup = false;  // normally-closed valve: no power closes it
 };
 
 // Median of the last samples, at least 5 (FR-HYDRO-12)
@@ -88,6 +92,8 @@ private:
 };
 
 constexpr int MAX_PULSE_SEC = 10;  // fixed in firmware (FR-HYDRO-18)
+constexpr uint32_t TOPUP_MAX_MS = 600 * 1000, TOPUP_GAP_MS = 3600 * 1000;  // fixed in firmware (FR-HYDRO-11)
+constexpr double TOPUP_FULL_PCT = 98;
 
 class HydroNode : public BaseNode {
 public:
@@ -129,6 +135,9 @@ private:
     double measure(Metric metric) const;
     void publish_readings();
     void supply(const Inputs& in);
+    void topup(uint32_t dt, const Inputs& in);
+    void end_topup(const char* result);
+    const char* topup_state() const;
 
     // messages
     int config_version() const override { return config_.version; }
@@ -181,6 +190,10 @@ private:
     bool ph_calibrated_ = false, ec_calibrated_ = false;
     double ph7_mv_ = 0, ph4_mv_ = 0, dry_mv_ = 0, standard_mv_ = 0, standard_temp_ = 25;
     double pending_[LOOP_COUNT];  // first calibration point, NAN when not taken
+
+    // top-up valve. One fill per hour, counted from boot too, so restarts cannot fill again and again.
+    bool topup_on_ = false, topup_fault_ = false;
+    uint32_t topup_ms_ = 0, topup_wait_ms_ = TOPUP_GAP_MS;
 };
 
 }  // namespace hydro

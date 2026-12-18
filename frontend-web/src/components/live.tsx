@@ -4,8 +4,9 @@ import { CheckCircle2, XCircle } from "lucide-react";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { api } from "@/lib/api";
+import { applyLive, type LiveEvent } from "@/lib/live-data";
 
-type Listener = (event: string) => void;
+type Listener = (message: LiveEvent) => void;
 interface Notice {
   id: number;
   ok: boolean;
@@ -22,6 +23,7 @@ interface LiveValue {
 const LiveContext = createContext<LiveValue | null>(null);
 // The server sends at least one message every 2 s, so silence shows a lost connection within 5 s (IF-UI-02)
 const SILENCE_MS = 4500;
+const RELOAD_GAP_MS = 1000; // at most one request per second and page because of live messages
 
 export function useLive(): LiveValue {
   const value = useContext(LiveContext);
@@ -71,8 +73,8 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         };
         ws.onmessage = (message) => {
           last = Date.now();
-          const { event } = JSON.parse(message.data) as { event: string };
-          if (event !== "ping") listeners.current.forEach((listener) => listener(event));
+          const live = JSON.parse(message.data) as LiveEvent;
+          if (live.event !== "ping") listeners.current.forEach((listener) => listener(live));
         };
         ws.onclose = () => {
           if (socket === ws && !stopped) lost();
@@ -137,16 +139,20 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Load a path, and load it again after matching live events or a new connection. */
+/** Load a path and keep it current with matching live events. It loads again only when an event is not enough, and after a new connection. */
 export function useApi<T>(path: string | null, events?: string[], everyMs?: number) {
   const { subscribe, generation } = useLive();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
   const latest = useRef(0);
   const shown = useRef<string | null>(null);
+  const current = useRef<T | null>(null);
+  const started = useRef(0);
+  current.current = data;
 
   const reload = useCallback(async () => {
     if (!path) return;
+    started.current = Date.now();
     const run = ++latest.current;
     try {
       const result = await api<T>(path);
@@ -174,16 +180,42 @@ export function useApi<T>(path: string | null, events?: string[], everyMs?: numb
     if (!wanted) return;
     const prefixes = wanted.split(" ");
     let timer = 0;
-    const stop = subscribe((event) => {
-      if (timer || !prefixes.some((p) => event.startsWith(p))) return;
-      timer = window.setTimeout(() => {
-        timer = 0;
-        void reload();
-      }, 150); // several events of one change give one request
+    let drawing = 0;
+    let waiting: LiveEvent[] = [];
+    const draw = () => {
+      drawing = 0;
+      const messages = waiting;
+      waiting = [];
+      // Start from the data of this moment: it may have been loaded again since the messages came
+      setData((now) =>
+        messages.reduce<T | null>((before, message) => {
+          const after = before === null ? "reload" : applyLive(before, message);
+          return after === "reload" ? before : after;
+        }, now),
+      );
+    };
+    const stop = subscribe((message) => {
+      if (!prefixes.some((p) => message.event.startsWith(p))) return;
+      const base = current.current;
+      const result = base === null ? "reload" : applyLive(base, message);
+      if (result !== "reload") {
+        if (result === base) return;
+        waiting.push(message);
+        drawing ||= window.setTimeout(draw, 100); // many values at once are drawn together
+        return;
+      }
+      timer ||= window.setTimeout(
+        () => {
+          timer = 0;
+          void reload();
+        },
+        Math.max(150, started.current + RELOAD_GAP_MS - Date.now()), // several events of one change give one request
+      );
     });
     return () => {
       stop();
       window.clearTimeout(timer);
+      window.clearTimeout(drawing);
     };
   }, [wanted, subscribe, reload]);
 

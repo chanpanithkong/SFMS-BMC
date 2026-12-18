@@ -15,6 +15,7 @@ from app.core.redis import get_redis
 from app.models import EventLog, User
 from app.services.clock import clock, iso
 from app.services.health import grade, system_health, watch_health
+from app.services.telegram import LOCAL, quiet_now, summaries
 from app.services.runtime import runtime
 
 
@@ -118,8 +119,8 @@ class Jobs:
     async def enqueue_job(self, *args, **_kw):
         self.jobs.append(args)
 
-    def getdel(self, key):
-        return get_redis().getdel(key)
+    def __getattr__(self, name):  # everything else goes to the test Redis
+        return getattr(get_redis(), name)
 
 
 @pytest.fixture
@@ -149,6 +150,47 @@ async def test_each_recipient_gets_the_right_language(env):
     assert "Water tank low" in texts["1"] and "ទឹក" not in texts["1"]
     assert "ទឹក" in texts["2"] and "Water" not in texts["2"]
     assert "Water" in texts["-100200"] and "ទឹក" in texts["-100200"]
+
+
+async def test_quiet_hours_hold_all_but_critical_until_they_end(client, user, env):
+    async with SessionLocal() as db:
+        await db.execute(update(User).where(User.username == "user1").values(telegram_chat_id="2"))
+        await db.commit()
+    now = clock.now().astimezone(LOCAL)
+    start, end = (now - timedelta(hours=1)).strftime("%H:%M"), (now + timedelta(hours=1)).strftime("%H:%M")
+    assert (await client.patch("/api/me/quiet-hours", headers=user, json={"start": start, "end": start})).status_code == 422
+    assert (await client.patch("/api/me/quiet-hours", headers=user, json={"start": start})).status_code == 422
+    assert (await client.patch("/api/me/quiet-hours", headers=user, json={"start": start, "end": end})).json()["quiet_hours"] == {"start": start, "end": end}
+    jobs = Jobs()
+
+    def alert(severity, title):
+        return {"kind": "alert", "severity": severity, "ts": iso(clock.now()), "recipients": {"roles": ["user"]},
+                "details": {"title_en": title, "title_km": title, "names": {}}}
+
+    for severity, title in (("warning", "pH high"), ("info", "Dose done"), ("critical", "Pump stopped")):
+        await worker.deliver_alert({"redis": jobs}, alert(severity, title))
+    assert ["Pump stopped" in job[2] for job in jobs.jobs] == [True]
+    assert await worker.flush_quiet({"redis": jobs}) == 0  # still quiet
+
+    clock.shift += timedelta(hours=2)
+    assert await worker.flush_quiet({"redis": jobs}) == 1
+    summary = jobs.jobs[-1][2]
+    assert "2 messages" in summary and "pH high" in summary and "Dose done" in summary
+    assert await worker.flush_quiet({"redis": jobs}) == 0
+
+    assert (await client.patch("/api/me/quiet-hours", headers=user, json={})).json()["quiet_hours"] is None
+    await worker.deliver_alert({"redis": jobs}, alert("info", "Later"))
+    assert "Later" in jobs.jobs[-1][2]
+
+
+def test_quiet_hours_over_midnight_and_long_summaries():
+    def at(hour):
+        return clock.now().astimezone(LOCAL).replace(hour=hour, minute=0)
+
+    assert [quiet_now("22:00", "06:00", at(h)) for h in (21, 22, 3, 6)] == [False, True, True, False]
+    assert not quiet_now(None, None, at(3))
+    parts = summaries(["x" * 1500] * 5, "km")
+    assert len(parts) == 3 and all(len(p) <= 4096 for p in parts) and "5" in parts[0]
 
 
 async def test_failed_sends_are_retried_for_a_day(env, telegram):

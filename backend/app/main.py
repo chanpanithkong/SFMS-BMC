@@ -24,7 +24,7 @@ from app.services import sessions
 from app.services.alerts import engine
 from app.services.clock import clock
 from app.services.commands import publish_all_configs
-from app.services.health import watch_health
+from app.services.health import _offsite, _postgres, _redis, _worker, probe, watch_health
 from app.services.hub import Connection, hub
 from app.services.mqtt import link
 from app.services.runtime import runtime
@@ -140,6 +140,20 @@ async def liveness():
     return {"status": "ok"}
 
 
+@api.get("/health/{service}")
+async def service_health(service: str):
+    """Up or down of one service for Uptime Kuma (NFR-OPS-08). Nginx keeps this inside the Pi."""
+    checks = {"postgres": _postgres, "redis": _redis, "worker": _worker, "mqtt": lambda: _broker(), "offsite": _offsite}
+    if service not in checks:
+        return _error("not_found")
+    up = await probe(checks[service]) == "ok"
+    return JSONResponse({"status": "ok" if up else "down"}, 200 if up else 503)
+
+
+async def _broker() -> bool:
+    return runtime.broker_connected
+
+
 app.include_router(api)
 
 
@@ -181,7 +195,7 @@ async def websocket(ws: WebSocket, ticket: str = ""):
                 message = waiting.result()
                 if message is None:
                     return await ws.close(4401)
-                await ws.send_json(message)
+                await ws.send_text(message)
         finally:
             reader.cancel()
     except Exception as exc:

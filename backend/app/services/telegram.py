@@ -1,7 +1,7 @@
 """Telegram texts in English and Khmer (FR-ALERT-07, FR-ALERT-08)."""
 import html
 from datetime import datetime
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 LOCAL = ZoneInfo("Asia/Phnom_Penh")
@@ -50,6 +50,29 @@ def render(payload: Dict[str, Any], lang: str) -> str:
 
 def render_both(payload: Dict[str, Any]) -> str:
     return render(payload, "en") + "\n\n" + render(payload, "km")
+
+
+def quiet_now(start: Optional[str], end: Optional[str], now: datetime) -> bool:
+    """True inside the user's quiet hours, local time. 22:00 to 06:00 runs over midnight (FR-ALERT-15)."""
+    if not start or not end:
+        return False
+    current = now.astimezone(LOCAL).strftime("%H:%M")
+    return start <= current < end if start < end else current >= start or current < end
+
+
+SUMMARY = {"en": "🌙 <b>During your quiet hours: {n} messages</b>", "km": "🌙 <b>ក្នុងម៉ោងស្ងាត់របស់អ្នក៖ សារ {n}</b>"}
+LIMIT = 4000  # Telegram allows 4096 characters in one message
+
+
+def summaries(messages: List[str], lang: str) -> List[str]:
+    """The held messages in as few Telegram messages as fit, the count first."""
+    parts, current = [], SUMMARY[lang].format(n=len(messages))
+    for message in messages:
+        if len(current) + len(message) + 2 > LIMIT:
+            parts.append(current)
+            current = ""
+        current = f"{current}\n\n{message}" if current else message[:LIMIT]
+    return parts + [current]
 
 
 LINK_REPLIES = {

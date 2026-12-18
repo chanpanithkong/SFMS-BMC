@@ -6,6 +6,8 @@ export interface User {
   role: "admin" | "user" | "viewer";
   preferred_lang: "en" | "km";
   telegram_linked: boolean;
+  quiet_hours: { start: string; end: string } | null;
+  totp_enabled: boolean;
   must_change_password: boolean;
   capabilities: string[];
 }
@@ -96,8 +98,8 @@ export async function api<T = unknown>(path: string, method: "GET" | "POST" | "P
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
-export async function login(username: string, password: string): Promise<Session> {
-  const res = await request("/auth/login", "POST", { username, password });
+export async function login(username: string, password: string, otp?: string): Promise<Session> {
+  const res = await request("/auth/login", "POST", { username, password, ...(otp ? { otp } : {}) });
   if (!res.ok) throw await failure(res);
   const session: Session = await res.json();
   startSession(session);

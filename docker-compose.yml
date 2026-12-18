@@ -22,11 +22,12 @@ x-backend-env: &backend-env
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   TELEGRAM_BOT_NAME: ${TELEGRAM_BOT_NAME:-}
   TELEGRAM_GROUP_CHAT_IDS: ${TELEGRAM_GROUP_CHAT_IDS:-[]}
+  HEARTBEAT_URL: ${HEARTBEAT_URL:-}
 
 services:
   postgres:
     <<: *service
-    image: postgres:16.10-alpine
+    image: postgres:16.16-alpine
     environment:
       TZ: Asia/Phnom_Penh
       POSTGRES_DB: shf
@@ -47,7 +48,7 @@ services:
 
   redis:
     <<: *service
-    image: redis:7.4-alpine
+    image: redis:7.4.12-alpine
     command: redis-server --save 900 1 --appendonly no --maxmemory 96mb --maxmemory-policy noeviction --loglevel warning
     environment: { TZ: Asia/Phnom_Penh }
     volumes: [redis_data:/data]
@@ -61,17 +62,19 @@ services:
 
   mosquitto:
     <<: *service
-    image: eclipse-mosquitto:2.0.22
+    image: eclipse-mosquitto:2.0.23
     command: sh /start.sh
     environment:
       TZ: Asia/Phnom_Penh
       MQTT_USERNAME: shf-backend
       MQTT_PASSWORD: ${MQTT_PASSWORD}
-    ports: ["1883:1883"]
+    # 1883 without TLS, or 8883 with TLS: set MQTT_LAN_PORT in .env (NFR-SEC-03). The backend always uses 1883 inside Docker.
+    ports: ["${MQTT_LAN_PORT:-1883}:${MQTT_LAN_PORT:-1883}"]
     volumes:
       - mosquitto_data:/mosquitto/data
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./mosquitto/start.sh:/start.sh:ro
+      - ./nginx/certs:/certs:ro
     networks: [internal, edge]
     mem_limit: 96m
     healthcheck:
@@ -146,7 +149,7 @@ services:
 
   nginx:
     <<: *service
-    image: nginx:1.28-alpine
+    image: nginx:1.30.9-alpine
     environment: { TZ: Asia/Phnom_Penh }
     ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
     volumes:
@@ -163,7 +166,7 @@ services:
 
   backup:
     <<: *service
-    image: postgres:16.10-alpine
+    image: postgres:16.16-alpine
     command: sh /backup.sh
     environment:
       TZ: Asia/Phnom_Penh
@@ -179,6 +182,20 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  # Encrypted copy of the backups to a second device (NFR-OPS-05). Prepare with: sh scripts/setup-offsite.sh
+  offsite:
+    <<: *service
+    profiles: [offsite]
+    image: rclone/rclone:1.76.1
+    entrypoint: [sh, /offsite.sh]
+    environment: { TZ: Asia/Phnom_Penh }
+    volumes:
+      - backups:/backups
+      - ./offsite/offsite.sh:/offsite.sh:ro
+      - ./offsite/config:/config/rclone
+    networks: [egress]
+    mem_limit: 128m
+
   # Simulated nodes for tests and demos: docker compose --profile simulator up -d
   simulator:
     <<: *service
@@ -192,14 +209,44 @@ services:
     depends_on:
       mosquitto: { condition: service_healthy }
 
+  # Monitoring, only through Tailscale and with sign-in (NFR-SEC-06, NFR-OPS-08). Prepare with: sh scripts/setup-monitoring.sh
+  # Start with: docker compose --profile monitoring up -d
+  uptime-kuma:
+    <<: *service
+    profiles: [monitoring]
+    image: louislam/uptime-kuma:2.5.13
+    environment: { TZ: Asia/Phnom_Penh }
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:3001:3001"]
+    volumes: [uptime_kuma:/app/data]
+    networks: [internal, monitor]
+    mem_limit: 256m
+
+  dozzle:
+    <<: *service
+    profiles: [monitoring]
+    image: amir20/dozzle:v11.6.3
+    environment:
+      TZ: Asia/Phnom_Penh
+      DOZZLE_AUTH_PROVIDER: simple
+      DOZZLE_NO_ANALYTICS: "true"
+      DOZZLE_ENABLE_ACTIONS: "false"
+    ports: ["${TAILSCALE_IP:-127.0.0.1}:8080:8080"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./monitoring/dozzle:/data:ro
+    networks: [monitor]
+    mem_limit: 64m
+
 networks:
   internal:
     internal: true # no way out to the Internet (NFR-SEC-07)
   edge: {} # published ports only
   egress: {} # worker to Telegram
+  monitor: {} # monitoring ports on the Tailscale address only
 
 volumes:
   pg_data:
   redis_data:
   mosquitto_data:
   backups:
+  uptime_kuma:

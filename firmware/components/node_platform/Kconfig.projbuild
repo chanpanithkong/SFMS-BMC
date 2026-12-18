@@ -19,6 +19,13 @@ menu "SFMS node"
         range -720 840
         default 420
 
+    config SFMS_MQTT_TLS
+        bool "Connect to the broker with TLS on port 8883"
+        default n
+        help
+            The node checks the broker's certificate against firmware/ca.crt, a copy of nginx/certs/ca.crt that build.sh makes
+            when it runs with TLS=1. The address given with `server` must be a name or IP address in that certificate (NFR-SEC-03).
+
     config SFMS_BENCH
         bool "Test build: take the inputs from the serial console"
         default n

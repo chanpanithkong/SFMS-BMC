@@ -1,5 +1,6 @@
 """Open WebSocket connections. One backend process serves them all (C-05)."""
 import asyncio
+import json
 import uuid
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Set
@@ -20,9 +21,12 @@ class Hub:
         self.connections: Set[Connection] = set()
 
     def broadcast(self, event: str, data: Dict[str, Any]) -> None:
+        if not self.connections:
+            return
+        text = json.dumps({"event": event, "data": data}, ensure_ascii=False, separators=(",", ":"))  # once for all clients
         for conn in list(self.connections):
             try:
-                conn.queue.put_nowait({"event": event, "data": data})
+                conn.queue.put_nowait(text)
             except asyncio.QueueFull:  # a stalled client reconnects and reloads the current state
                 self._stop(conn)
 

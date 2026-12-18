@@ -24,7 +24,7 @@ from app.models import EventLog, SensorHourly, SensorReading, User
 from app.services.audit import log_event
 from app.services.clock import clock
 from app.services.schedules import find_due
-from app.services.telegram import LINK_REPLIES, render, render_both
+from app.services.telegram import LINK_REPLIES, quiet_now, render, render_both, summaries
 
 log = logging.getLogger("shf.worker")
 GIVE_UP_AFTER = 24 * 3600
@@ -43,8 +43,16 @@ async def deliver_alert(ctx: Dict[str, Any], payload: Dict[str, Any]) -> int:
         return 0
     async with SessionLocal() as db:
         users = (await db.scalars(select(User).where(User.is_active.is_(True), User.telegram_chat_id.is_not(None)))).all()
-    messages = [(u.telegram_chat_id, render(payload, u.preferred_lang)) for u in users
-                if u.role in to.get("roles", []) or str(u.id) in to.get("user_ids", [])]
+    chosen = [u for u in users if u.role in to.get("roles", []) or str(u.id) in to.get("user_ids", [])]
+    hold = payload.get("severity") != "critical" and payload.get("kind") != "test"
+    messages = []
+    for user in chosen:
+        text = render(payload, user.preferred_lang)
+        if hold and quiet_now(user.quiet_start, user.quiet_end, clock.now()):
+            await ctx["redis"].rpush(f"tg:quiet:{user.id}", text)  # sent together when quiet hours end (FR-ALERT-15)
+            await ctx["redis"].expire(f"tg:quiet:{user.id}", 2 * 86400)
+        else:
+            messages.append((user.telegram_chat_id, text))
     if to.get("groups"):
         messages += [(chat, render_both(payload)) for chat in cfg.TELEGRAM_GROUP_CHAT_IDS]
     for chat, message in messages:
@@ -71,6 +79,28 @@ async def send_telegram(ctx: Dict[str, Any], chat: str, message: str, created: f
         log.error("telegram refused a message", extra={"status": answer.status_code})
         return "refused"
     return "sent"
+
+
+async def flush_quiet(ctx: Dict[str, Any]) -> int:
+    """Each minute: one summary for every user whose quiet hours have ended."""
+    keys = [k.decode() if isinstance(k, bytes) else k async for k in ctx["redis"].scan_iter(match="tg:quiet:*")]
+    if not keys:
+        return 0
+    async with SessionLocal() as db:
+        users = {str(u.id): u for u in await db.scalars(select(User).where(User.id.in_([uuid.UUID(k.rsplit(":", 1)[1]) for k in keys])))}
+    sent = 0
+    for key in keys:
+        user = users.get(key.rsplit(":", 1)[1])
+        if user is not None and user.is_active and user.telegram_chat_id and quiet_now(user.quiet_start, user.quiet_end, clock.now()):
+            continue
+        async with ctx["redis"].pipeline(transaction=True) as pipe:
+            held, _ = await pipe.lrange(key, 0, -1).delete(key).execute()
+        if user is None or not user.is_active or not user.telegram_chat_id or not held:
+            continue
+        for text in summaries([h.decode() if isinstance(h, bytes) else h for h in held], user.preferred_lang):
+            await ctx["redis"].enqueue_job("send_telegram", user.telegram_chat_id, text, clock.now().timestamp(), _expires=GIVE_UP_AFTER + 3600)
+            sent += 1
+    return sent
 
 
 async def handle_update(ctx: Dict[str, Any], update: Dict[str, Any]) -> None:
@@ -162,6 +192,20 @@ async def heartbeat(ctx: Dict[str, Any]) -> None:
         await asyncio.sleep(30)
 
 
+async def outside_heartbeat(ctx: Dict[str, Any]) -> None:
+    """The Pi cannot report its own power cut: an outside service notices when these calls stop (NFR-REL-09).
+    Only sent while the database answers, so a Pi that runs but cannot store readings is also reported."""
+    url = get_settings().HEARTBEAT_URL
+    while True:
+        try:
+            async with SessionLocal() as db:
+                await db.execute(text("SELECT 1"))
+            await ctx["http"].get(url, timeout=10)
+        except Exception as exc:  # no Internet now; the outside service raises the alarm if it lasts
+            log.warning("outside heartbeat: %s", type(exc).__name__)
+        await asyncio.sleep(60)
+
+
 async def watch_schedules() -> None:
     """A task of its own, so that slow Telegram or data jobs never delay a schedule (FR-ALERT-09)."""
     while True:
@@ -177,6 +221,8 @@ async def startup(ctx: Dict[str, Any]) -> None:
     get_settings().check()
     ctx["http"] = httpx.AsyncClient(timeout=httpx.Timeout(35, connect=10))
     ctx["tasks"] = [asyncio.create_task(heartbeat(ctx)), asyncio.create_task(watch_schedules())]
+    if get_settings().HEARTBEAT_URL:
+        ctx["tasks"].append(asyncio.create_task(outside_heartbeat(ctx)))
     if get_settings().TELEGRAM_BOT_TOKEN:
         ctx["tasks"].append(asyncio.create_task(poll_telegram(ctx)))
     else:
@@ -185,14 +231,15 @@ async def startup(ctx: Dict[str, Any]) -> None:
 
 
 async def shutdown(ctx: Dict[str, Any]) -> None:
-    for task in ctx["tasks"]:
+    for task in ctx.get("tasks", []):  # empty when the start itself failed
         task.cancel()
-    await ctx["http"].aclose()
+    if "http" in ctx:
+        await ctx["http"].aclose()
 
 
 class WorkerSettings:
     functions = [func(deliver_alert, max_tries=400), func(send_telegram, max_tries=400, timeout=40)]
-    cron_jobs = [cron(summarise, minute=3, run_at_startup=True), cron(prune, hour=3, minute=30)]
+    cron_jobs = [cron(summarise, minute=3, run_at_startup=True), cron(prune, hour=3, minute=30), cron(flush_quiet, second=10)]
     redis_settings = RedisSettings.from_dsn(get_settings().REDIS_URL)
     on_startup, on_shutdown = startup, shutdown
     timezone = timezone(timedelta(hours=7))

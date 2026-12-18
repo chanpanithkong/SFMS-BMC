@@ -5,11 +5,11 @@ from typing import Any, Dict, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import BigInteger, cast, extract, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.api.common import Page, device_out, event_page, get_zone, hydro_out, live_out, outputs_out, poultry_out, zone_out
+from app.api.common import Page, device_out, event_page, fast_json, get_zone, hydro_out, live_out, outputs_out, poultry_out, zone_out
 from app.core.database import get_db
 from app.core.deps import Current, require
 from app.core.errors import AppError
@@ -29,9 +29,12 @@ async def _zones(db: AsyncSession, kind: Optional[str] = None) -> list:
     stmt = select(Zone).where(Zone.removed_at.is_(None)).order_by(Zone.created_at)
     zones = (await db.scalars(stmt.where(Zone.type == kind) if kind else stmt)).all()
     devices = (await db.scalars(select(Device).where(Device.removed_at.is_(None)).order_by(Device.created_at))).all()
+    by_zone: Dict[uuid.UUID, list] = {}
+    for d in devices:
+        by_zone.setdefault(d.zone_id, []).append(d)
     out = []
     for zone in zones:
-        own = [d for d in devices if d.zone_id == zone.id]
+        own = by_zone.get(zone.id, [])
         nodes = [d for d in own if d.parent_id is None]
         item = {**zone_out(zone), "nodes": [{**device_out(n), **live_out(n.id)} for n in nodes]}
         if zone.type == "hydroponic":
@@ -47,13 +50,13 @@ async def _zones(db: AsyncSession, kind: Optional[str] = None) -> list:
 @router.get("/zones")
 async def zones(type: Optional[Literal["house", "poultry", "hydroponic"]] = None, _: Current = Depends(require("view")),
                 db: AsyncSession = Depends(get_db)):
-    return await _zones(db, type)
+    return fast_json(await _zones(db, type))
 
 
 @router.get("/devices")
 async def devices(_: Current = Depends(require("view")), db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(Device).where(Device.removed_at.is_(None)).order_by(Device.created_at))).all()
-    return [{**device_out(d), **({} if d.parent_id else live_out(d.id))} for d in rows]
+    return fast_json([{**device_out(d), **({} if d.parent_id else live_out(d.id))} for d in rows])
 
 
 @router.get("/devices/{device_id}")
@@ -98,19 +101,19 @@ async def readings(
             series.setdefault(name, []).append({"ts": iso(ts), "value": round(avg, 3), "min": low, "max": high})
         start = max(start, clock.now().replace(minute=0, second=0, microsecond=0) - timedelta(hours=1))
     step = {"1m": 60, "5m": 300, "1h": 3600}[interval]
-    stmt = select(SensorReading.metric, SensorReading.ts, SensorReading.value).where(
-        SensorReading.device_id == node_id, SensorReading.ts >= start, SensorReading.ts < end, SensorReading.quality == "good").order_by(SensorReading.ts)
+    # The database does the summary: 7 days are 40,000 rows, and reading them here would hold up all other requests
+    bucket = (cast(extract("epoch", SensorReading.ts), BigInteger) // step).label("bucket")
+    value = SensorReading.value
+    stmt = select(SensorReading.metric, bucket, func.avg(value), func.min(value), func.max(value)).where(
+        SensorReading.device_id == node_id, SensorReading.ts >= start, SensorReading.ts < end, SensorReading.quality == "good")
     if wanted:
         stmt = stmt.where(SensorReading.metric.in_(wanted))
-    buckets: Dict[tuple, list] = {}
-    for name, ts, value in await db.execute(stmt):
-        buckets.setdefault((name, int(ts.timestamp()) // step * step), []).append(value)
-    for (name, second), values in buckets.items():
-        ts = iso(datetime.fromtimestamp(second, timezone.utc))
+    for name, number, avg, low, high in await db.execute(stmt.group_by(SensorReading.metric, bucket).order_by(bucket)):
+        ts = iso(datetime.fromtimestamp(number * step, timezone.utc))
         points = series.setdefault(name, [])
         if not any(p["ts"] == ts for p in points[-2:]):  # the hour may already be summarised
-            points.append({"ts": ts, "value": round(sum(values) / len(values), 3), "min": min(values), "max": max(values)})
-    return {"device_id": str(node_id), "interval": interval, "series": series}
+            points.append({"ts": ts, "value": round(avg, 3), "min": low, "max": high})
+    return fast_json({"device_id": str(node_id), "interval": interval, "series": series})
 
 
 # ---- hydroponics ----
@@ -190,8 +193,9 @@ async def hydro_settings(zone_id: uuid.UUID, body: Dict[str, Any], current: Curr
     before = load_settings(zone.settings).model_dump()
     after = HydroSettings(**{**before, **body}).model_dump()
     changes = {k: {"from": before[k], "to": v} for k, v in after.items() if v != before[k]}
-    # Sending auto_ph or auto_ec = true again re-enables dosing that stopped without effect (FR-HYDRO-20)
-    resets = [loop for loop in ("ph", "ec") if body.get(f"auto_{loop}") is True]
+    # Sending auto_ph or auto_ec = true again re-enables dosing that stopped without effect (FR-HYDRO-20),
+    # and auto_topup = true opens the valve again after a fill that reached its time limit (FR-HYDRO-11)
+    resets = [loop for loop in ("ph", "ec", "topup") if body.get(f"auto_{loop}") is True]
     if changes or resets:
         zone.settings = after
         if node:

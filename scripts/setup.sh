@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 if [ ! -f .env ]; then
   umask 077
-  while IFS= read -r line; do
+  tr -d '\r' < .env.example | while IFS= read -r line; do
     case "$line" in
       ADMIN_PASSWORD=change-me) echo "ADMIN_PASSWORD=$(openssl rand -hex 10)" ;;
       *=change-me) echo "${line%%=*}=$(openssl rand -hex 32)" ;;
@@ -17,7 +17,7 @@ if [ ! -f .env ]; then
         echo "ALLOWED_ORIGINS=[$list]" ;;
       *) echo "$line" ;;
     esac
-  done < .env.example > .env
+  done > .env  # without Windows line ends, which would hide the values to replace
   echo "Created .env. The first sign-in name and password are in ADMIN_USERNAME and ADMIN_PASSWORD."
 else
   echo ".env exists and was not changed."

@@ -37,7 +37,7 @@ void doses_off(void* = nullptr) {
 }
 
 void start_outputs() {
-    for (int part = P_CIRCULATION; part <= P_NUTRIENT_B; part++)
+    for (int part = P_CIRCULATION; part <= P_TOPUP; part++)
         if (channels.pin[part] >= 0) pins::start_output(channels.pin[part]);
     esp_timer_create_args_t args = {};
     args.callback = doses_off;
@@ -168,7 +168,7 @@ void distance_task(void*) {
 
 void start_sensors() {
     start_adc();
-    for (Part part : {P_FLOAT, P_MAINS}) start_input(part);
+    for (Part part : {P_FLOAT, P_MAINS, P_HIGH}) start_input(part);
     start_flow();
     if (channels.has(P_TEMP)) xTaskCreatePinnedToCore(temperature_task, "temperature", 3072, nullptr, 3, nullptr, 0);
     if (channels.has(P_LEVEL)) xTaskCreatePinnedToCore(distance_task, "distance", 3072, nullptr, 3, nullptr, 0);
@@ -184,12 +184,12 @@ void read_sensors(Inputs& in) {
         battery = read_adc(P_BATTERY);
         battery.value *= CONFIG_SFMS_BATTERY_DIVIDER_PERMILLE / 1000.0 / 1000.0;
     }
-    in = {closed(P_FLOAT), flowing(), closed(P_MAINS), battery, ph, ec, temperature.get(), distance.get()};
+    in = {closed(P_FLOAT), flowing(), closed(P_MAINS), battery, ph, ec, temperature.get(), distance.get(), closed(P_HIGH)};
 }
 #else
 // ---- test build: inputs from the console ----
 portMUX_TYPE bench_lock = portMUX_INITIALIZER_UNLOCKED;
-Inputs bench = {true, true, true, {true, 13.4}, {true, 1677}, {true, 870}, {true, 25}, {true, 15}};
+Inputs bench = {true, true, true, {true, 13.4}, {true, 1677}, {true, 870}, {true, 25}, {true, 15}, true};
 
 void start_sensors() { ESP_LOGW(TAG, "TEST BUILD: the inputs are not real. Do not connect a pump."); }
 void read_sensors(Inputs& in) {
@@ -226,6 +226,7 @@ public:
         const Outputs outputs = node_->outputs();
         static bool running = false;
         set_pin(P_CIRCULATION, outputs.circulation);
+        set_pin(P_TOPUP, outputs.topup);
         if (outputs.circulation != running) {
             running = outputs.circulation;
             ESP_LOGI(TAG, "circulation %s", running ? "ON" : "OFF");
@@ -243,14 +244,15 @@ public:
     void all_off() override {
         doses_off();
         set_pin(P_CIRCULATION, false);
+        set_pin(P_TOPUP, false);
     }
 
     bool pins_moved() const override { return !(node_->config().channels == channels); }
 
 #if CONFIG_SFMS_BENCH
-    const char* input_help() const override { return "input water|flow|mains 0|1, or input battery_v|ph_mv|ec_mv|temp_c|distance_cm <number>|none"; }
+    const char* input_help() const override { return "input water|flow|mains|room 0|1, or input battery_v|ph_mv|ec_mv|temp_c|distance_cm <number>|none"; }
     bool input(const char* name, const char* value) override {
-        const struct { const char* name; bool Inputs::*flag; } flags[] = {{"water", &Inputs::water}, {"flow", &Inputs::flow}, {"mains", &Inputs::mains}};
+        const struct { const char* name; bool Inputs::*flag; } flags[] = {{"water", &Inputs::water}, {"flow", &Inputs::flow}, {"mains", &Inputs::mains}, {"room", &Inputs::room}};
         const struct { const char* name; Sample Inputs::*sample; } samples[] = {
             {"battery_v", &Inputs::battery_v}, {"ph_mv", &Inputs::ph_mv}, {"ec_mv", &Inputs::ec_mv}, {"temp_c", &Inputs::temp_c}, {"distance_cm", &Inputs::distance_cm}};
         const double number = atof(value);

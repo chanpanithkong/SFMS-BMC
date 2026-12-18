@@ -15,7 +15,7 @@ DEFAULTS: Dict[str, Any] = {
     "programme_mode": "continuous", "day_on_min": 15, "day_off_min": 15, "night_on_min": None, "night_off_min": None,
     "day_start": "06:00", "night_start": "18:00", "ph_min": 5.5, "ph_max": 6.5, "ec_min": 1.2, "ec_max": 1.8,
     "auto_ph": False, "auto_ec": False, "pulse_sec": 2, "lockout_min": 10, "ab_wait_sec": 5, "daily_limit_sec": 60,
-    "battery_low_v": 12.0, "ph_reset": 0, "ec_reset": 0,
+    "battery_low_v": 12.0, "ph_reset": 0, "ec_reset": 0, "auto_topup": False, "topup_start_pct": 60, "topup_reset": 0,
 }
 DOSE_CHANNELS = ("ph_up", "ph_down", "nutrient_a", "nutrient_b")
 PLAUSIBLE = {"ph": (3.0, 10.0), "ec": (0.0, 5.0), "solution_temp": (0.0, 50.0), "level": (0.0, 100.0)}
@@ -23,9 +23,11 @@ MAX_PULSE_MS = 10_000
 WATER_STEADY_SEC = 60
 FLOW_FAULT_SEC = 30
 SAMPLE_SEC = 30
+TOPUP_MAX_SEC, TOPUP_GAP_SEC, TOPUP_FULL_PCT, HIGH_LEVEL_PCT = 600, 3600, 98.0, 95.0  # fixed in firmware (FR-HYDRO-11)
 MIN_EFFECT = {"ph": 0.1, "ec": 0.05}
 FAULTS = ("tank_low", "pump", "flow_sensor", "ph_sensor", "ec_sensor", "temp_sensor", "level_sensor", "mains_loss", "battery_low",
-          "battery_disconnected", "dose_no_effect", "same_buffer", "no_ack", "offline", "ph_high", "ph_low", "ec_high", "ec_low", "temp_high")
+          "battery_disconnected", "dose_no_effect", "same_buffer", "no_ack", "offline", "ph_high", "ph_low", "ec_high", "ec_low", "temp_high",
+          "topup_valve", "high_switch")
 
 
 def iso(value: datetime) -> str:
@@ -44,6 +46,8 @@ class HydroNode:
         self.nvs.setdefault("no_effect", {"ph": 0, "ec": 0})
         self.nvs.setdefault("calibration", {})
         self.nvs.setdefault("events", [])
+        self.nvs.setdefault("topup_fault", False)
+        self.nvs.setdefault("topup_parts", {"topup_valve": True, "high_level": True})  # the firmware takes them from the configuration
         self.faults: set[str] = set()
         self.outbox: Deque[Tuple[str, Dict[str, Any]]] = deque()
         self.start = start or datetime.now(timezone.utc)
@@ -71,6 +75,11 @@ class HydroNode:
         self.out_count = {"ph": 0, "ec": 0}
         self.watching: Dict[str, Optional[Tuple[float, int]]] = {"ph": None, "ec": None}  # reading before a dose, wanted direction
         self.refused: set[str] = set()
+
+        # Top-up valve: one fill per hour, counted from boot too (FR-HYDRO-11)
+        self.topup_on = False
+        self.topup_sec = 0.0
+        self.topup_wait = float(TOPUP_GAP_SEC)
 
         self.water = {"ph": 6.0, "ec": 1.5, "solution_temp": 24.0, "level": 82.0}
         self.battery_v = 13.4
@@ -126,6 +135,9 @@ class HydroNode:
         if self.sample_in <= 0:
             self.sample_in = SAMPLE_SEC
             self._sample()
+        self._topup(dt)
+        if self.topup_on:
+            self._fill(dt)
         self._report(dt)
 
     def _model(self, dt: float) -> None:
@@ -138,6 +150,15 @@ class HydroNode:
         self.water["level"] = max(5.0, self.water["level"] - 0.15 * hours)
         target = 11.4 if "battery_low" in self.faults else 12.6 if "mains_loss" in self.faults else 13.4
         self.battery_v += (target - self.battery_v) * min(1.0, dt / 10)
+
+    @property
+    def room(self) -> bool:
+        """High-level contact closed: below the high level. The `high_switch` fault keeps it closed."""
+        return "high_switch" in self.faults or self.water["level"] < HIGH_LEVEL_PCT
+
+    def _fill(self, dt: float) -> None:
+        if "topup_valve" not in self.faults:
+            self.water["level"] = min(100.0, self.water["level"] + 0.1 * dt)
 
     def _programme_on(self, dt: float) -> bool:
         c = self.cfg
@@ -197,6 +218,47 @@ class HydroNode:
             self.no_flow_sec = 0.0
             if self.flow:
                 self.flow_fault = False
+
+    # ---- top-up valve (FR-HYDRO-11) ----
+    def _topup_fitted(self) -> bool:
+        return all(self.nvs["topup_parts"].values())
+
+    def _topup(self, dt: float) -> None:
+        c = self.cfg
+        self.topup_wait = max(0.0, self.topup_wait - dt)
+        level = self.readings.get("level", {})
+        value = level.get("value") if level.get("quality") == "good" else None
+        if self.topup_on:
+            self.topup_sec += dt
+            if not self.room or (value is not None and value >= TOPUP_FULL_PCT):
+                self._end_topup("full")
+            elif self.topup_sec >= TOPUP_MAX_SEC:
+                self._end_topup("timeout")
+            elif not c["auto_topup"] or not self._topup_fitted() or self.maintenance > 0:
+                self._end_topup("stopped")
+            return
+        if (not c["auto_topup"] or not self._topup_fitted() or self.nvs["topup_fault"] or self.maintenance > 0 or self.topup_wait > 0
+                or not self.room or value is None or value >= c["topup_start_pct"]):
+            return
+        self.topup_on, self.topup_sec, self.topup_wait = True, 0.0, float(TOPUP_GAP_SEC)
+        self._event("topup", {"result": "started", "level": round(value, 1)})
+
+    def _end_topup(self, result: str) -> None:
+        self.topup_on = False
+        if result == "timeout":
+            self.nvs["topup_fault"] = True
+        level = self.readings.get("level", {})
+        self._event("topup", {"result": result, "duration_sec": ceil(self.topup_sec),
+                              "level": round(level["value"], 1) if level.get("quality") == "good" else None})
+
+    def topup_state(self) -> str:
+        if not self.cfg["auto_topup"] or not self._topup_fitted():
+            return "off"
+        if self.nvs["topup_fault"]:
+            return "fault"
+        if self.topup_on:
+            return "filling"
+        return "waiting" if self.topup_wait > 0 else "ready"
 
     # ---- measurement ----
     def _measure(self, metric: str) -> Tuple[Optional[float], str]:
@@ -367,6 +429,8 @@ class HydroNode:
             "supply": {"mains": "mains_loss" not in self.faults, "battery": battery, "battery_v": None if battery == "disconnected" else round(self.battery_v, 1)},
             "dosing": {"ph": self._loop_state("ph"), "ec": self._loop_state("ec"), "active": self.pulse["channel"] if self.pulse else None,
                        "lockout_sec": ceil(self.lockout), "used_ms": dict(self.nvs["used_ms"]), "limited": self.limited()},
+            "topup": {"state": self.topup_state(), "fill_sec": ceil(self.topup_sec) if self.topup_on else None,
+                      "wait_sec": ceil(self.topup_wait) if not self.topup_on and self.topup_wait > 0 else None},
         }
 
     def _report(self, dt: float) -> None:
@@ -374,7 +438,8 @@ class HydroNode:
         state = self.state()
         key = (state["config_version"], state["maintenance_sec"] > 0, state["circulation"]["on"], state["circulation"]["state"], state["flow"],
                state["flow_fault"], state["tank"], state["supply"]["mains"], state["supply"]["battery"], str(state["dosing"]["ph"]),
-               str(state["dosing"]["ec"]), state["dosing"]["active"], state["dosing"]["lockout_sec"] > 0, tuple(state["dosing"]["limited"]))
+               str(state["dosing"]["ec"]), state["dosing"]["active"], state["dosing"]["lockout_sec"] > 0, tuple(state["dosing"]["limited"]),
+               state["topup"]["state"])
         if key != self.last_key or self.state_in <= 0:
             self.last_key, self.state_in = key, 30.0
             self._send("state", state)
@@ -396,6 +461,10 @@ class HydroNode:
                 self.nvs["no_effect"][loop], self.watching[loop] = 0, None
         if new["daily_limit_sec"] != old["daily_limit_sec"]:
             self.refused.clear()
+        if new["topup_reset"] != old["topup_reset"]:  # an admin checked the valve and enabled top-up again
+            self.nvs["topup_fault"] = False
+        if isinstance(body.get("channels"), dict):
+            self.nvs["topup_parts"] = {name: name in body["channels"] for name in self.nvs["topup_parts"]}
         self.nvs["hydro"], self.nvs["version"] = new, body["version"]
         self._report(0)
 

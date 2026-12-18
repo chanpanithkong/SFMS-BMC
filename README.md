@@ -65,6 +65,8 @@ npm ci
 npm run dev
 ```
 
+Pages: `npm run check` and `npm test` in `frontend-web`. Load test with 30 simulated nodes, also for the Raspberry Pi before real use: see the first lines of `simulator/load.py`.
+
 `npm run build` first checks that every text has a Khmer translation. To add a text, write it in English inside `tr("…")` and add its Khmer to `src/messages/km.json`.
 
 After a change to the database models, run `alembic revision --autogenerate` in `backend/`, then check the new file by hand.

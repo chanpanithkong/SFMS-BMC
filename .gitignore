@@ -39,3 +39,10 @@ firmware/*/sdkconfig
 firmware/*/sdkconfig.old
 # Private keys that sign the firmware: keep a copy of signing_key.pem in a safe place
 firmware/*.pem
+# Copy of the installation's certificate authority, made by build.sh with TLS=1
+firmware/ca.crt
+
+# Monitoring sign-in (made by scripts/setup-monitoring.sh)
+monitoring/dozzle/users.yml
+# Login and encryption password of the off-site copy
+offsite/config/

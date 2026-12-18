@@ -82,6 +82,12 @@ class Dosing(BaseModel):
     limited: List[str] = Field([], max_length=4)
 
 
+class Topup(BaseModel):
+    state: Literal["off", "ready", "waiting", "filling", "fault"]
+    fill_sec: Optional[int] = None
+    wait_sec: Optional[int] = None
+
+
 class Output(BaseModel):
     on: bool
     source: str = Field("", max_length=20)
@@ -98,6 +104,7 @@ class StateMsg(Message):
     tank: Optional[Literal["ok", "low"]] = None
     supply: Optional[Supply] = None
     dosing: Optional[Dosing] = None
+    topup: Optional[Topup] = None
     time_valid: Optional[bool] = None
     outputs: Dict[Annotated[str, Field(max_length=20)], Output] = Field({}, max_length=20)
     failsafes: List[Annotated[str, Field(max_length=20)]] = Field([], max_length=8)
@@ -109,7 +116,7 @@ class StateMsg(Message):
 class EventMsg(Message):
     event_id: str = Field(min_length=1, max_length=40)
     type: Literal["dose", "dosing_blocked", "circulation", "calibration", "maintenance", "fault", "boot",
-                  "output", "cutoff", "failsafe", "setpoint", "update"]
+                  "output", "cutoff", "failsafe", "setpoint", "update", "topup"]
     data: Dict[str, Any] = {}
 
 
@@ -410,6 +417,8 @@ class Runtime:
             await engine.condition("dosing_limit", bool(dosing.get("limited")), subject, channels=dosing.get("limited"))
             stopped = [k for k in ("ph", "ec") if dosing[k]["state"] == "no_effect"]
             await engine.condition("dosing_no_effect", bool(stopped), subject, metrics=stopped)
+        topup = state.get("topup") or {}
+        await engine.condition("topup_fault", topup.get("state") == "fault", subject)
 
     async def _evaluate_poultry(self, node: Node) -> None:
         if not node.online or not node.state:

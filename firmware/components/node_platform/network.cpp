@@ -25,6 +25,10 @@ namespace network {
 namespace {
 
 const char* TAG = "network";
+#if CONFIG_SFMS_MQTT_TLS
+// The certificate authority of the Pi; a broker with another certificate is refused (NFR-SEC-03)
+extern const char ca_start[] asm("_binary_ca_crt_start");
+#endif
 constexpr size_t MAX_PAYLOAD = 4096;
 
 Access login;
@@ -128,8 +132,14 @@ void start_mqtt() {
     static const std::string will = prefix + "status";
     esp_mqtt_client_config_t config = {};
     config.broker.address.hostname = login.server.c_str();
+#if CONFIG_SFMS_MQTT_TLS
+    config.broker.address.port = 8883;
+    config.broker.address.transport = MQTT_TRANSPORT_OVER_SSL;
+    config.broker.verification.certificate = ca_start;  // text file: ends with a zero, so no length is needed
+#else
     config.broker.address.port = 1883;
     config.broker.address.transport = MQTT_TRANSPORT_OVER_TCP;
+#endif
     config.credentials.username = login.uid.c_str();
     config.credentials.client_id = login.uid.c_str();
     config.credentials.authentication.password = login.mqtt_password.c_str();

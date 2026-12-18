@@ -17,6 +17,7 @@ from app.services.clock import clock, iso
 from app.services.runtime import runtime
 
 BACKUP_STATUS = Path(os.environ.get("BACKUP_STATUS_FILE", "/backups/status.json"))
+OFFSITE_STATUS = BACKUP_STATUS.with_name("offsite.json")
 LIMITS = {"cpu": (85, 95), "cpu_temp": (75, 80), "ram": (85, 95), "disk": (80, 90)}
 
 
@@ -78,6 +79,24 @@ def backup() -> Dict[str, Any]:
         return {"finished_at": None, "size_bytes": None, "result": "missing", "status": "critical"}
 
 
+def offsite() -> Optional[Dict[str, Any]]:
+    """The encrypted copy on a second device (NFR-OPS-05), or None where it is not set up."""
+    try:
+        data = json.loads(OFFSITE_STATUS.read_text(encoding="utf-8"))
+        finished = datetime.fromisoformat(data["finished_at"].replace("Z", "+00:00")).astimezone(timezone.utc)
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, KeyError):
+        return {"finished_at": None, "result": "unreadable", "status": "critical"}
+    fresh = (clock.now() - finished).total_seconds() <= 26 * 3600
+    return {"finished_at": iso(finished), "result": data.get("result"), "status": "ok" if fresh and data.get("result") == "ok" else "critical"}
+
+
+async def _offsite() -> bool:
+    state = offsite()
+    return state is not None and state["status"] == "ok"
+
+
 async def system_health() -> Dict[str, Any]:
     postgres, redis, worker, time = await asyncio.gather(probe(_postgres), probe(_redis), probe(_worker), probe(_clock))
     services = {"postgres": postgres, "redis": redis, "mqtt": "ok" if runtime.broker_connected else "critical", "worker": worker, "clock": time}
@@ -85,6 +104,7 @@ async def system_health() -> Dict[str, Any]:
         "host": {name: {"value": value, "status": grade(name, value)} for name, value in host_values().items()},
         "services": {name: {"value": "up" if status == "ok" else "down", "status": status} for name, status in services.items()},
         "backup": backup(),
+        "offsite": offsite(),
         "checked_at": iso(clock.now()),
     }
 

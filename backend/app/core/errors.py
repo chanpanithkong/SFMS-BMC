@@ -3,6 +3,8 @@ from typing import Any, Dict, Tuple
 
 CATALOGUE: Dict[str, Tuple[int, str, str]] = {
     "invalid_credentials": (401, "Wrong username or password.", "ឈ្មោះអ្នកប្រើ ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ។"),
+    "otp_required": (401, "Enter the 6-digit code from your authenticator app.", "សូមបញ្ចូលលេខកូដ ៦ ខ្ទង់ពីកម្មវិធីផ្ទៀងផ្ទាត់របស់អ្នក។"),
+    "invalid_otp": (401, "The 6-digit code is wrong or has expired.", "លេខកូដ ៦ ខ្ទង់មិនត្រឹមត្រូវ ឬផុតកំណត់។"),
     "unauthenticated": (401, "Please sign in again.", "សូមចូលប្រើម្តងទៀត។"),
     "too_many_attempts": (429, "Too many failed sign-ins. Try again later.", "ព្យាយាមចូលខុសច្រើនដងពេក។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។"),
     "forbidden": (403, "You do not have permission for this action.", "អ្នកមិនមានសិទ្ធិធ្វើសកម្មភាពនេះទេ។"),
