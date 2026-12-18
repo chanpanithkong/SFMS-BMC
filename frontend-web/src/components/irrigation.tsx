@@ -31,6 +31,13 @@ export function GardenStatus({ zone }: { zone: IrrigationZone }) {
         </Badge>
       )}
       {s.pump && <Badge tone="emerald" dot>{tr("Pump running")}</Badge>}
+      {!zone.parts.some((p) => p.type === "flow" && p.is_enabled) ? (
+        <Badge>{tr("No flow sensor: a dry pipe is not detected")}</Badge>
+      ) : s.flow ? (
+        <Badge tone="emerald">{tr("Water flowing")}</Badge>
+      ) : (
+        s.flow === false && zone.beds.some((b) => b.state === "watering") && <Badge tone="amber">{tr("No water flow")}</Badge>
+      )}
       {s.rain && (
         <Badge tone="indigo">
           <CloudRain className="size-3.5" />

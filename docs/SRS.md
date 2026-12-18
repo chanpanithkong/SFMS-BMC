@@ -63,8 +63,8 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 | --- | --- | --- |
 | 1 | Sign-in, users, zones, devices, MQTT, live data, alerts, Telegram, hydroponics, administration, node simulator | Built; see `docs/TRACEABILITY.md` |
 | 2 | Poultry and house control, schedules | Built with simulated nodes, without air conditioners (OI-07); see `docs/TRACEABILITY.md` |
-| 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Firmware of all three node types built (`docs/NODE_FIRMWARE.md`), not yet run on real hardware; wiring and commissioning not started |
-| 4 | Soil irrigation (section 3.9): node firmware, server, app, simulator | Specified in version 1.7; not built |
+| 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Firmware of all four node types built (`docs/NODE_FIRMWARE.md`), not yet run on real hardware; wiring and commissioning not started |
+| 4 | Soil irrigation (section 3.9): node firmware, server, app, simulator | Built with a simulated node; firmware tested on a PC and in the emulator, not yet on real hardware; see `docs/TRACEABILITY.md` |
 
 **Out of scope for version 1**
 

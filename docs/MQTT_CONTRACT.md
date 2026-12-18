@@ -222,6 +222,70 @@ What the firmware does with them:
 - A poultry node restarts when a pin changes. `temperature` and `humidity` must be `i2c`, `brooder_temp` and `water_temp` must have the same pin, and `temperature` and `fan` cannot be missing.
 - When `brooder_probe` is `null`, the node takes the first probe and stores this choice. If that probe breaks, the heat lamp stays OFF until an admin chooses another one. The water probe never takes over this job by itself.
 
+## Irrigation nodes
+
+Connection, `status`, `heartbeat`, `ack`, maintenance mode and the steps for `config` are the same as above. Bed valves are numbered `bed_1` to `bed_12` and probes `moisture_1` to `moisture_6`. A number is never used twice on one node, so old records stay clear.
+
+### `state`
+
+```json
+{"v": 1, "ts": "2026-12-18T23:10:00Z", "config_version": 4, "maintenance_sec": 0, "time_valid": true,
+ "outputs": {
+   "pump": {"on": true, "source": "irrigation", "remaining_sec": null},
+   "main_valve": {"on": true, "source": "irrigation", "remaining_sec": null},
+   "bed_1": {"on": true, "source": "irrigation", "remaining_sec": 540}},
+ "irrigation": {"source": "pump", "tank": "ok", "flow": true, "rain": false, "rain_hold_sec": 0,
+   "beds": {"bed_1": {"state": "watering", "trigger": "manual", "remaining_sec": 540, "used_sec": 60, "moisture": 31.5},
+            "bed_2": {"state": "queued", "trigger": "timer", "remaining_sec": 900, "used_sec": 0, "moisture": null}}}}
+```
+
+| Field | Values |
+| --- | --- |
+| `irrigation.source` | `pump` or `mains`, from the configuration |
+| `irrigation.tank` | `ok`, `low`, or `null` without a float switch. With `low` the pump is OFF and no bed starts; water must read for 60 s before runs are allowed again |
+| `irrigation.flow`, `rain` | `true`, `false`, or `null` when the sensor is not fitted |
+| `irrigation.rain_hold_sec` | Time left in which timed and moisture starts are skipped after rain |
+| `beds.*.state` | `idle`, `queued`, `opening`, `watering`, `closing`, `soaking` (the pause of cycle and soak) |
+| `beds.*.trigger` | `timer`, `moisture`, `manual`, `schedule` |
+| `beds.*.used_sec` | Watering time today, against the daily limit. Pauses do not count |
+
+### `telemetry`
+
+`moisture_N` in %, from the probe's calibration (default dry 2800, wet 1200 raw). A reading below −10 % or above 110 %, which is also what a cut cable gives, has `quality` `fault`.
+
+### Extra `event` types
+
+| `type` | `data` |
+| --- | --- |
+| `irrigation` | `channel`, `trigger`, `result` (`done`, `stopped`, `run_limit`, `daily_limit`, `tank_low`, `no_flow`, `interrupted`, `skipped`, `skipped_rain`), `minutes`, `planned_min`, `moisture_before`, `moisture_after`, and `reason` when there is one |
+| `calibration` | `channel` (`moisture_N`), `result` `dry` with the `raw` reading, then `complete` with the raw `dry` and `wet` values. The `ack` of the wet step carries `complete` and `calibration` {`dry`, `wet`}, which the server stores on the probe |
+
+### `cmd`
+
+| `channel` | `action` | `params` |
+| --- | --- | --- |
+| `bed_N` | `run` (or `on`) | `duration_sec` 60 to 3600, always; `trigger` `schedule` from a schedule. The node ends the run at the bed's run limit and daily limit |
+| `bed_N` | `stop` (or `off`) | none |
+| `irrigation` | `stop_all` | none |
+| `moisture_N` | `calibrate` | `point` `dry` (in air), then `wet` (in water) |
+
+Refusals: `duration_out_of_range`, `already_running`, `tank_low`, `daily_limit`, `rain_hold` (a schedule while it rains), `maintenance_active`, `updating`, `sensor_fault` (calibration of a probe that does not answer), `calibration_order` (wet before dry), `calibration_points_too_close` (dry and wet less than 410 raw apart).
+
+### `config`
+
+`"type": "irrigation_node"`, the channels of every fitted part, and under `irrigation` the zone settings and one entry for each enabled bed (the bed settings of `backend/app/services/irrigation.py`, start times in Phnom Penh time):
+
+```json
+{"channels": {"pump": "gpio23", "main_valve": "gpio22", "float": "gpio33", "moisture_1": "gpio34", "bed_1": "gpio16"},
+ "irrigation": {"source": "pump", "beds_at_once": 1, "rain_hold_h": 6,
+   "beds": {"bed_1": {"mode": "moisture_timer", "probe": "moisture_1", "run_limit_min": 30, "daily_limit_min": 60,
+                      "times": [{"at": "06:00", "days": [1, 2, 3, 4, 5, 6, 7], "minutes": 15}],
+                      "start_pct": 35, "stop_pct": 55, "rest_min": 120, "from": "05:00", "to": "19:00",
+                      "cycle_on_min": 0, "cycle_off_min": 10}}}}
+```
+
+The node refuses a configuration with a pump source but no pump or float switch, more than one bed at a time on a pump, a moisture mode without a probe, a probe used by two beds, or a value outside the ranges of SRS Appendix B. A new water source stops every run first. A pin change makes the node restart with every output OFF.
+
 ## New firmware
 
 The command goes to `channel` `node` with the `action` `update` (FR-ADMIN-13):

@@ -109,10 +109,12 @@ class Emulator:
         self.flash = f"/tmp/{kind}-flash.bin"
         shutil.copy(f"{FIRMWARE}/{kind}-node/build-bench/flash.bin", self.flash)
         self.process = None
+        self.history = []  # the console of every start, for the report of a failure
         atexit.register(self.power_off)
 
     def power_on(self):
         self.log, self.started = [], time.monotonic()
+        self.history.append((self.started, "======== power on ========"))
         self.process = subprocess.Popen(
             ["qemu-system-xtensa", "-nographic", "-machine", "esp32", "-m", "4M", "-monitor", "none", "-serial", "stdio", "-drive", f"file={self.flash},if=mtd,format=raw",
              "-nic", "user,model=open_eth"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=0)
@@ -124,6 +126,7 @@ class Emulator:
             line += char
             if char == "\n" or line.endswith("node>"):  # the prompt has no line end
                 self.log.append((time.monotonic(), line.rstrip()))
+                self.history.append(self.log[-1])
                 line = ""
 
     def power_off(self):

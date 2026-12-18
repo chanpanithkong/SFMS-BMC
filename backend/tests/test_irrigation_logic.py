@@ -112,6 +112,16 @@ def test_a_new_water_source_stops_the_runs():
     assert not any(outputs(node).values()) and records(node, "stopped")[0]["reason"] == "settings"
 
 
+def test_flow_is_reported_at_once():
+    """The state goes out when the water starts flowing, not only once a minute (FR-IRR-43)."""
+    node = make()
+    run(node, 40)
+    command(node, "bed_1", "run", duration_sec=600)
+    run(node, 6)
+    sent = [b for t, b in node.outbox if t == "state"]
+    assert outputs(node)["pump"] and sent[-1]["irrigation"]["flow"] is True
+
+
 def test_mains_needs_no_pump_or_float():
     node = make(MAINS, "mains")
     assert node.state()["config_version"] == 1 and "pump" not in node.state()["outputs"]

@@ -1,14 +1,14 @@
 # Traceability: requirement to code and test
 
-SRS version 1.7, phases 1 to 3 built; phase 4 (soil irrigation) specified only. 202 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
+SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) has not yet run in the emulator or on a real node. 202 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
-| Done | Built and checked by a test or in the running system | 92 | 83 |
-| Built, not fully verified | Built, but a check named in the note is still open | 18 | 13 |
+| Done | Built and checked by a test or in the running system | 96 | 87 |
+| Built, not fully verified | Built, but a check named in the note is still open | 39 | 30 |
 | Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 49 | 44 |
 | Partly | Part of the requirement is built | 2 | 1 |
-| Deferred | Not built; the reason is in the note | 41 | 33 |
+| Deferred | Not built; the reason is in the note | 16 | 12 |
 
 ## FR-AUTH
 
@@ -169,31 +169,31 @@ SRS version 1.7, phases 1 to 3 built; phase 4 (soil irrigation) specified only. 
 
 | ID | Priority | State | Code | Tests | Note |
 | --- | --- | --- | --- | --- | --- |
-| FR-IRR-21 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-22 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-23 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-24 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-25 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-26 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-27 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-28 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-29 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-30 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-31 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-32 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-33 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-34 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-35 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-36 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-37 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-38 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-39 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-40 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-41 | Should | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-42 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-43 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-44 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
-| FR-IRR-45 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); not built yet |
+| FR-IRR-21 | Must | Done | `api/admin.py`, `alembic/versions/0005_irrigation.py` | `test_irrigation_api` |  |
+| FR-IRR-22 | Must | Built, not fully verified | `api/admin.py`, `services/irrigation.py`, `components/node-parts.tsx` | `test_irrigation_api` | Server tested; the screen is not yet checked in the running app |
+| FR-IRR-23 | Must | Done | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Changing the source stops running beds; a pump zone keeps its pump and float switch |
+| FR-IRR-24 | Must | Built, not fully verified | `services/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-25 | Must | Built, not fully verified | `api/irrigation.py`, `services/commands.py`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-26 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-27 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-28 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-29 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-30 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node`, `components/irrigation.tsx` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-31 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-32 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-33 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-34 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-35 | Should | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-36 | Must | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-37 | Must | Built, not fully verified | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-38 | Should | Built, not fully verified | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-39 | Should | Built, not fully verified | `services/runtime.py`, `services/rules.py` | `test_irrigation_api` | Counted by the server from the moisture before and after each full run |
+| FR-IRR-40 | Must | Built, not fully verified | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Server tested; the screen is not yet checked in the running app |
+| FR-IRR-41 | Should | Built, not fully verified | `services/schedules.py`, `services/farm.py`, `app/[locale]/schedules/page.tsx` | `test_irrigation_api`, `test_irrigation_logic` | Server tested; the screen is not yet checked in the running app |
+| FR-IRR-42 | Must | Built, not fully verified | `services/runtime.py`, `api/irrigation.py`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Logic tested on the simulator and on the firmware code on a PC. In the emulator the start and the watchdog are checked; the full emulator test (`qemu_irrigation.py`) waits for the rebuilt server, then a real node |
+| FR-IRR-43 | Must | Built, not fully verified | `api/irrigation.py`, `components/irrigation.tsx`, `app/[locale]/irrigation` | `test_irrigation_api` | Server tested; the screen is not yet checked in the running app |
+| FR-IRR-44 | Must | Done | `services/runtime.py` | `test_irrigation_api` | Tested with 4 simulated zones |
+| FR-IRR-45 | Must | Done | `services/rules.py`, `services/runtime.py` | `test_irrigation_api` | Tank low, sensor fault and node time reuse the existing rules |
 
 ## IF-UI
 
@@ -215,7 +215,7 @@ SRS version 1.7, phases 1 to 3 built; phase 4 (soil irrigation) specified only. 
 | IF-HW-06 | Must | Deferred |  |  | Phase 3: hardware |
 | IF-HW-07 | Must | Deferred |  |  | Phase 3: hardware |
 | IF-HW-08 | Must | Deferred |  |  | Phase 3: hardware |
-| IF-HW-09 | Must | Deferred |  |  | Specified in SRS 1.7 (phase 4, soil irrigation); hardware |
+| IF-HW-09 | Must | Deferred | `docs/IRRIGATION_NODE.md` |  | Parts, pins and resistors are described in the wiring guide; the inspection and the cut-cable check need the hardware |
 
 ## IF-API
 
@@ -303,6 +303,6 @@ SRS version 1.7, phases 1 to 3 built; phase 4 (soil irrigation) specified only. 
 | NFR-OPS-07 | Must | Built, not fully verified | `services/runtime.py` | `test_hydro_alerts` | Once per minute in batches. The 24-hour write test was not run |
 | NFR-OPS-08 | Should | Built, not fully verified | `docker-compose.yml`, `main.py`, `scripts/setup-monitoring.sh` | `test_monitoring` | Both started in Docker, and all five check addresses answer from inside Uptime Kuma. The 2-minute state change is not measured |
 | NFR-OPS-09 | Must | Built, not fully verified | `README.md` |  | Not tried by another person on a Pi |
-| NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/host/` | `all` | 88 % of backend code with branches. Node logic: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce |
+| NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/host/` | `all` | 88 % of backend code with branches. Node logic of the hydroponic, house and poultry nodes: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce. Irrigation node: 95 % of lines and 80 % of branches in both directions; irrigation server code 90 % to 98 % |
 | NFR-OPS-11 | Must | Done | `core/logs.py` |  |  |
 | NFR-OPS-12 | Should | Done | `simulator/` | `test_node_logic`, `test_farm_logic`, `simulator/load.py` | All three node types, with faults. Run with 30 nodes |

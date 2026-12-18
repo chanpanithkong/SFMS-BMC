@@ -776,5 +776,8 @@
   "Stopped: no water flow": "ឈប់៖ គ្មានលំហូរទឹក",
   "Skipped: rain": "រំលង៖ ភ្លៀង",
   "Waiting after rain": "រង់ចាំក្រោយភ្លៀង",
-  "Already watering": "កំពុងស្រោចរួចហើយ"
+  "Already watering": "កំពុងស្រោចរួចហើយ",
+  "No flow sensor: a dry pipe is not detected": "គ្មានឧបករណ៍វាស់លំហូរ៖ មិនអាចដឹងពេលបំពង់គ្មានទឹក",
+  "Water flowing": "ទឹកកំពុងហូរ",
+  "No water flow": "គ្មានលំហូរទឹក"
 }

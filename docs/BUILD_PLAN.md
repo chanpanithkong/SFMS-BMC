@@ -51,10 +51,11 @@ The rules that keep the birds and the house safe run in the node. `simulator/far
 - [x] Uptime Kuma and Dozzle under the `monitoring` profile (NFR-SEC-06, NFR-OPS-08); check on the Pi with Tailscale open
 - [x] Encrypted off-site backup copy (NFR-OPS-05) and off-site heartbeat (NFR-REL-09); each needs a second device or an outside account
 
-## Phase 4: soil irrigation (specified in SRS 1.7)
+## Phase 4: soil irrigation (SRS 1.7)
 
-- [ ] Irrigation node firmware (FR-IRR-21 to FR-IRR-45), tested on a PC and in the emulator
-- [ ] Server: irrigation zone type, settings, run and stop, calibration, records and alerts
-- [ ] App: Irrigation page and settings, Khmer texts
-- [ ] Simulator support and tests
-- [ ] Wiring guide and commissioning (IF-HW-09)
+- [x] Irrigation node firmware (FR-IRR-21 to FR-IRR-45), tested on a PC with the same 40 tests as the simulator; starts in the emulator. The full emulator test (`qemu_irrigation.py`) runs once the server is rebuilt
+- [x] Server: irrigation zone type (migration 0005), parts, settings, run and stop, calibration, records, alerts and bed schedules
+- [x] App: Irrigation page, bed and water-source settings, probe calibration, parts on the Devices page, beds in schedules, Khmer texts. A look in the running app is still open
+- [x] Simulator support (`--gardens`, faults) and tests
+- [x] Wiring guide and commissioning (IF-HW-09): [IRRIGATION_NODE.md](IRRIGATION_NODE.md)
+- [ ] Test on a real node: the commissioning list in IRRIGATION_NODE.md

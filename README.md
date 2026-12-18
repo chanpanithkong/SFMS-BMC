@@ -1,17 +1,17 @@
 # Smart Home and Farm (SHF)
 
-Control and monitoring for a home, a poultry coop and NFT hydroponic lettuce. It runs on one Raspberry Pi and works without Internet, in English and Khmer.
+Control and monitoring for a home, a poultry coop, NFT hydroponic lettuce and garden irrigation. It runs on one Raspberry Pi and works without Internet, in English and Khmer.
 
-**Phases 1 and 2 are built:** hydroponics, house, poultry, schedules, alerts, users and administration, with simulated nodes for trying it out. The ESP32 firmware of the three node types is built too, and tested on a PC and in an emulator, but not yet on real hardware. Air conditioners wait until their models are known.
+**Phases 1 to 4 are built:** hydroponics, house, poultry, soil irrigation, schedules, alerts, users and administration, with simulated nodes for trying it out. The ESP32 firmware of the four node types is built too and tested on a PC; the first three also in an emulator. None has run on real hardware yet. Air conditioners wait until their models are known.
 
 | Document | Content |
 | --- | --- |
-| [docs/SRS.md](docs/SRS.md) | Requirements, version 1.6 |
+| [docs/SRS.md](docs/SRS.md) | Requirements, version 1.7 |
 | [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | State, code and test of each requirement |
 | [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | Phases and open work |
 | [docs/MQTT_CONTRACT.md](docs/MQTT_CONTRACT.md) | Messages between nodes and server, for the firmware |
 | [docs/NODE_FIRMWARE.md](docs/NODE_FIRMWARE.md) | ESP32 nodes: build, write, log in, test the firmware, and install new versions over the network |
-| [docs/HYDRO_NODE.md](docs/HYDRO_NODE.md), [HOUSE_NODE.md](docs/HOUSE_NODE.md), [POULTRY_NODE.md](docs/POULTRY_NODE.md) | Wiring and commissioning of each type of node |
+| [docs/HYDRO_NODE.md](docs/HYDRO_NODE.md), [HOUSE_NODE.md](docs/HOUSE_NODE.md), [POULTRY_NODE.md](docs/POULTRY_NODE.md), [IRRIGATION_NODE.md](docs/IRRIGATION_NODE.md) | Wiring and commissioning of each type of node |
 
 ## Start
 
@@ -32,7 +32,7 @@ If another program uses port 80 or 443, change `HTTP_PORT` or `HTTPS_PORT` in `.
 
 ```bash
 export SHF_ADMIN_USERNAME=admin SHF_ADMIN_PASSWORD='your new password'
-python -m simulator setup --zones 4 --houses 1 --coops 1   # makes demo zones and nodes
+python -m simulator setup --zones 4 --houses 1 --coops 1 --gardens 1   # makes demo zones and nodes
 docker compose --profile simulator up -d --force-recreate simulator
 
 python -m simulator fault hydro-1 tank_low           # make a fault

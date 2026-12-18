@@ -496,4 +496,4 @@ class IrrigationNode(BaseNode):
 
     def report_key(self) -> Any:
         state = self._state()["irrigation"]
-        return [state["tank"], state["rain"], {k: (b["state"], b["moisture"] is None) for k, b in state["beds"].items()}]
+        return [state["tank"], state["rain"], state["flow"], {k: (b["state"], b["moisture"] is None) for k, b in state["beds"].items()}]

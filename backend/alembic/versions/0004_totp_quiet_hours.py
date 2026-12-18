@@ -33,7 +33,8 @@ def upgrade() -> None:
                        sa.column("calibration", JSON), sa.column("config_version", sa.Integer()), sa.column("is_enabled", sa.Boolean()),
                        sa.column("created_at", sa.DateTime(timezone=True)), sa.column("device_uid", sa.String()), sa.column("removed_at", sa.DateTime(timezone=True)))
     bind = op.get_bind()
-    nodes = bind.execute(sa.select(devices.c.id, devices.c.zone_id).where(devices.c.type == "hydroponic_node", devices.c.parent_id.is_(None))).all()
+    nodes = bind.execute(sa.select(devices.c.id, devices.c.zone_id).where(devices.c.type == "hydroponic_node", devices.c.parent_id.is_(None),
+                                                                    devices.c.removed_at.is_(None))).all()  # removed nodes keep their history only
     for node_id, zone_id in nodes:
         have = set(bind.scalars(sa.select(devices.c.type).where(devices.c.parent_id == node_id)))
         for kind, en, km, channel in PARTS:

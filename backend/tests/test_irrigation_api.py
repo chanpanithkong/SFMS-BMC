@@ -21,11 +21,12 @@ PARTS = (
 
 @pytest.fixture
 def make_garden(client, admin, env):
-    async def make(parts=PARTS, source="pump"):
-        zone = (await client.post("/api/admin/zones", headers=admin, json={"name_en": "Garden", "type": "irrigation"})).json()
-        sim = env.nodes["garden-1"] = IrrigationNode("garden-1", start=clock.now(), seed=1)
+    async def make(parts=PARTS, source="pump", number=1):
+        zone = (await client.post("/api/admin/zones", headers=admin, json={"name_en": f"Garden {number}", "type": "irrigation"})).json()
+        uid = f"garden-{number}"
+        sim = env.nodes[uid] = IrrigationNode(uid, start=clock.now(), seed=number)
         answer = await client.post("/api/admin/devices", headers=admin,
-                                   json={"device_uid": "garden-1", "type": "irrigation_node", "zone_id": zone["id"], "name_en": "Garden node"})
+                                   json={"device_uid": uid, "type": "irrigation_node", "zone_id": zone["id"], "name_en": "Garden node"})
         assert answer.status_code == 201, answer.text
         node = answer.json()
         for part in parts:
@@ -194,3 +195,79 @@ async def test_beds_can_be_scheduled_but_the_pump_cannot(client, admin, user, ma
     assert (await client.post("/api/schedules", headers=user, json={**body, "device_id": tomatoes})).status_code == 422  # needs a duration
     assert (await client.post("/api/schedules", headers=user, json={**body, "device_id": tomatoes, "duration_sec": 900})).status_code == 201
     assert (await client.post("/api/schedules", headers=user, json={**body, "device_id": pump, "duration_sec": 900})).status_code == 422
+
+
+async def test_one_node_per_garden(client, admin, make_garden):
+    zone, _, _, _ = await make_garden()
+    answer = await client.post("/api/admin/devices", headers=admin, json={"device_uid": "garden-9", "type": "irrigation_node", "zone_id": zone, "name_en": "Second"})
+    assert answer.status_code == 409 and answer.json()["code"] == "zone_has_node"  # FR-IRR-21
+    house = (await client.post("/api/admin/zones", headers=admin, json={"name_en": "House", "type": "house"})).json()
+    answer = await client.post("/api/admin/devices", headers=admin, json={"device_uid": "garden-8", "type": "irrigation_node", "zone_id": house["id"], "name_en": "Wrong"})
+    assert answer.status_code == 422
+
+
+async def test_gardens_do_not_affect_each_other(client, user, viewer, make_garden, env, titles):
+    """A low tank in one zone stops only that zone (FR-IRR-44)."""
+    gardens = [await make_garden(number=n) for n in (1, 2, 3, 4)]
+    for zone, _, _, garden in gardens:
+        bed = garden["beds"][0]["id"]
+        assert (await client.post(f"/api/irrigation/zones/{zone}/beds/{bed}/run", headers=user, json={"duration_sec": 600})).status_code == 200
+    gardens[0][2].faults.add("tank_low")
+    await env.advance(10)
+    states = [beds(await garden_now(client, viewer, zone))["Tomatoes"]["state"] for zone, *_ in gardens]
+    assert states[0] == "idle" and states[1:] == ["watering"] * 3
+    assert titles().count("Water tank low") == 1
+
+
+@pytest.mark.parametrize("situation,expected,reason", [("daily_limit", "rejected", "daily_limit"), ("rain", "skipped", "rain_hold"), ("ok", "success", None)])
+async def test_scheduled_bed_runs(client, admin, user, make_garden, env, titles, situation, expected, reason):
+    """A schedule waters within the bed's daily limit and waits after rain (FR-IRR-38, FR-IRR-41)."""
+    from tests.test_schedules import create, results, run_once
+
+    rain = ({"type": "rain", "name_en": "Rain", "channel": "gpio27"},) if situation == "rain" else ()
+    zone, _, sim, garden = await make_garden(PARTS + rain)
+    tomatoes = beds(garden)["Tomatoes"]["id"]
+    await client.patch(f"/api/irrigation/zones/{zone}/settings", headers=admin, json={"beds": {tomatoes: {"run_limit_min": 5, "daily_limit_min": 5}}})
+    if situation == "daily_limit":  # today's 5 minutes are used up by hand
+        await client.post(f"/api/irrigation/zones/{zone}/beds/{tomatoes}/run", headers=user, json={"duration_sec": 300})
+        await env.advance(310, step=2.0)
+    if situation == "rain":
+        sim.faults.add("rain")
+        await env.advance(30)
+    _, wait = await create(client, user, tomatoes, minutes=2, duration_sec=300)
+    await run_once()
+    await env.advance(wait + 1)
+    await run_once()
+    row, = await results()
+    assert row.result == expected and row.details.get("reason") == reason
+    assert titles().count("Scheduled action failed") == (1 if expected == "rejected" else 0)
+    if expected == "success":
+        await env.advance(5)
+        assert beds(await garden_now(client, user, zone))["Tomatoes"]["trigger"] == "schedule"
+
+
+def test_next_timer_starts():
+    """The next three starts across days, in Phnom Penh time; none for a moisture bed (FR-IRR-43)."""
+    from datetime import datetime, timezone
+
+    from app.services.irrigation import BedSettings, IrrigationSettings, next_runs
+    from app.services.schedules import LOCAL
+
+    friday_7 = datetime(2026, 12, 18, 0, 0, tzinfo=timezone.utc)  # Friday 07:00 in Phnom Penh
+    bed = BedSettings(times=[{"at": "17:00", "days": [5, 1], "minutes": 5}, {"at": "06:30", "days": [7, 7], "minutes": 10}])
+    assert bed.times[1].days == [7]
+    assert [t.strftime("%a %H:%M") for t in next_runs(bed, friday_7, LOCAL)] == ["Fri 17:00", "Sun 06:30", "Mon 17:00"]
+    assert next_runs(BedSettings(mode="moisture", probe="moisture_1", times=bed.times), friday_7, LOCAL) == []
+    for wrong in ({"at": "06:00", "days": [8], "minutes": 5}, {"at": "25:00", "days": [1], "minutes": 5}):
+        with pytest.raises(ValueError):
+            BedSettings(times=[wrong])
+    with pytest.raises(ValueError):
+        IrrigationSettings(source="pump", beds_at_once=2)
+
+
+async def test_garden_shows_next_starts(client, admin, viewer, make_garden):
+    zone, _, _, garden = await make_garden()
+    herbs = beds(garden)["Beans"]["id"]
+    every_day = {"times": [{"at": "06:00", "days": [1, 2, 3, 4, 5, 6, 7], "minutes": 10}]}
+    assert (await client.patch(f"/api/irrigation/zones/{zone}/settings", headers=admin, json={"beds": {herbs: every_day}})).status_code == 200
+    assert len(beds(await garden_now(client, viewer, zone))["Beans"]["next"]) == 3

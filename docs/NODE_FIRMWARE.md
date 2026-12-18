@@ -7,12 +7,13 @@ These steps are the same for every ESP32 node. Wiring and commissioning are diff
 | Hydroponic | `firmware/hydro-node/` | [HYDRO_NODE.md](HYDRO_NODE.md) |
 | House | `firmware/house-node/` | [HOUSE_NODE.md](HOUSE_NODE.md) |
 | Poultry | `firmware/poultry-node/` | [POULTRY_NODE.md](POULTRY_NODE.md) |
+| Irrigation | `firmware/irrigation-node/` | [IRRIGATION_NODE.md](IRRIGATION_NODE.md) |
 
 The messages between node and server are in [MQTT_CONTRACT.md](MQTT_CONTRACT.md).
 
 ## 1. Build and write
 
-Docker is enough; ESP-IDF does not have to be installed. Run this in the project folder, with `hydro`, `house` or `poultry` at the end:
+Docker is enough; ESP-IDF does not have to be installed. Run this in the project folder, with `hydro`, `house`, `poultry` or `irrigation` at the end:
 
 ```powershell
 docker run --rm -v "${PWD}/firmware:/project" -w /project espressif/idf:v5.5.1 bash build.sh poultry
@@ -108,7 +109,7 @@ firmware/
 | Test | Command, in the `espressif/idf:v5.5.1` container with the whole project mounted |
 | --- | --- |
 | Rules of all nodes, the same tests as for the simulator, plus pins, storage, signals and messages | `pip install pytest`, then `make -C firmware/host test` (or `coverage`) |
-| Whole firmware in the ESP32 emulator against a running development server | `bash firmware/build.sh --bench`, then `python firmware/host/qemu_hydro.py` or `python firmware/host/qemu_farm.py` |
+| Whole firmware in the ESP32 emulator against a running development server | `bash firmware/build.sh --bench`, then `python firmware/host/qemu_hydro.py`, `qemu_farm.py` or `qemu_irrigation.py`. `qemu_irrigation.py offline` checks the start and the watchdog without a server |
 | Signed updates, wrong files and return to the old version in the emulator | Build the poultry test version also with `VERSION=1.0.0` and `VERSION=1.9.0` in front, then `python firmware/host/qemu_update.py` |
 
 The emulator has no Wi-Fi, sensors or output pins. Its tests take about 15 minutes each. Keep the computer awake: standby freezes the emulator, and the node then restarts with the reason `watchdog`.

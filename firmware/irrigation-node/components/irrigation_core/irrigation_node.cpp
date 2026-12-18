@@ -673,7 +673,8 @@ void IrrigationNode::add_state(cJSON* body) const {
 std::string IrrigationNode::state_key() const {
     std::string key = tank_low_ ? "L" : "-";
     key += rain_left_ms_ > 0 ? "R" : "-";
-    key += pumping() ? "P " : "- ";
+    key += pumping() ? "P" : "-";
+    key += config_.flow >= 0 && last_.flow ? "F " : "- ";  // the screen shows flow at once (FR-IRR-43)
     for (const BedSpec& spec : config_.beds) {
         const auto run = std::find_if(runs_.begin(), runs_.end(), [&spec](const Run& r) { return r.bed == spec.key; });
         key += spec.key + (run == runs_.end() ? " i" : " " + std::to_string(run->phase)) + (std::isnan(moisture_of(spec)) ? "f " : "- ");
