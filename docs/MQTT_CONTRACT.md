@@ -234,7 +234,7 @@ Connection, `status`, `heartbeat`, `ack`, maintenance mode and the steps for `co
    "pump": {"on": true, "source": "irrigation", "remaining_sec": null},
    "main_valve": {"on": true, "source": "irrigation", "remaining_sec": null},
    "bed_1": {"on": true, "source": "irrigation", "remaining_sec": 540}},
- "irrigation": {"source": "pump", "tank": "ok", "flow": true, "rain": false, "rain_hold_sec": 0,
+ "irrigation": {"source": "pump", "tank": "ok", "flow": true, "leak": false, "rain": false, "rain_hold_sec": 0,
    "beds": {"bed_1": {"state": "watering", "trigger": "manual", "remaining_sec": 540, "used_sec": 60, "moisture": 31.5},
             "bed_2": {"state": "queued", "trigger": "timer", "remaining_sec": 900, "used_sec": 0, "moisture": null}}}}
 ```
@@ -244,6 +244,7 @@ Connection, `status`, `heartbeat`, `ack`, maintenance mode and the steps for `co
 | `irrigation.source` | `pump` or `mains`, from the configuration |
 | `irrigation.tank` | `ok`, `low`, or `null` without a float switch. With `low` the pump is OFF and no bed starts; water must read for 60 s before runs are allowed again |
 | `irrigation.flow`, `rain` | `true`, `false`, or `null` when the sensor is not fitted |
+| `irrigation.leak` | `true` after 60 s of flow while every bed valve is closed, `false` again after 60 s without it, or `null` without a flow sensor. Maintenance mode does not count |
 | `irrigation.rain_hold_sec` | Time left in which timed and moisture starts are skipped after rain |
 | `beds.*.state` | `idle`, `queued`, `opening`, `watering`, `closing`, `soaking` (the pause of cycle and soak) |
 | `beds.*.trigger` | `timer`, `moisture`, `manual`, `schedule` |

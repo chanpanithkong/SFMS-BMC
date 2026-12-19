@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "@/components/auth-provider";
 import { Button, Section } from "@/components/ui";
+import { msg } from "@/i18n/key";
 import { useFormat } from "@/lib/use-format";
 
 export interface Point {
@@ -37,7 +38,7 @@ function timeTicks(from: number, to: number) {
   return out;
 }
 
-/** One measurement over time: one line, its target range and a mark for each dose (FR-HYDRO-23). */
+/** One measurement over time: one line, its target range and a mark for each dose or watering (FR-HYDRO-23, FR-IRR-43). */
 export function MetricChart({
   title,
   unit,
@@ -49,6 +50,7 @@ export function MetricChart({
   range,
   limit,
   marks = [],
+  marksLabel = msg("Doses: {count}"),
 }: {
   title: string;
   unit: string;
@@ -60,6 +62,7 @@ export function MetricChart({
   range?: [number, number];
   limit?: number;
   marks?: Mark[];
+  marksLabel?: string;
 }) {
   const { tr } = useAuth();
   const format = useFormat();
@@ -209,7 +212,7 @@ export function MetricChart({
             {marks.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-3 border-l border-dashed border-muted-foreground" aria-hidden />
-                {tr("Doses: {count}", { count: marks.length })}
+                {tr(marksLabel, { count: marks.length })}
               </span>
             )}
           </figcaption>

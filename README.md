@@ -6,7 +6,7 @@ Control and monitoring for a home, a poultry coop, NFT hydroponic lettuce and ga
 
 | Document | Content |
 | --- | --- |
-| [docs/SRS.md](docs/SRS.md) | Requirements, version 1.7 |
+| [docs/SRS.md](docs/SRS.md) | Requirements, version 1.8 |
 | [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | State, code and test of each requirement |
 | [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | Phases and open work |
 | [docs/MQTT_CONTRACT.md](docs/MQTT_CONTRACT.md) | Messages between nodes and server, for the firmware |

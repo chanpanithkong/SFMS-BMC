@@ -18,6 +18,7 @@ MAX_DAILY_MIN = 240
 VALVE_DELAY = 2.0  # between a valve and the pump (FR-IRR-27)
 NO_FLOW_SEC = 30.0  # FR-IRR-30
 WATER_BACK_SEC = 60.0  # FR-IRR-29
+LEAK_SEC = 60.0  # FR-IRR-46
 SAMPLE_SEC, PUBLISH_SEC = 10.0, 30.0
 DRY_RAW, WET_RAW = 2800, 1200  # probe readings (12-bit ADC) before a calibration
 MIN_GAP = 410  # 10 % of the ADC range (FR-IRR-37)
@@ -74,7 +75,7 @@ class Run:
 class IrrigationNode(BaseNode):
     section = "irrigation"
     defaults = {"source": "mains", "beds_at_once": 1, "rain_hold_h": 6, "beds": {}}
-    FAULTS = ("tank_low", "no_flow", "rain", "probe_fault", "blocked", "no_ack", "offline")
+    FAULTS = ("tank_low", "no_flow", "leak", "rain", "probe_fault", "blocked", "no_ack", "offline")
 
     def __init__(self, *args: Any, **kwargs: Any):
         super().__init__(*args, **kwargs)
@@ -87,6 +88,8 @@ class IrrigationNode(BaseNode):
         self.timer_done: Dict[str, int] = {}  # "bed time" -> minute number of the last start
         self.water_for = WATER_BACK_SEC  # water reported this long without a gap
         self.tank_low = False
+        self.leak = False
+        self.leak_for = 0.0  # seconds in which the flow did not agree with `leak`
         self.rain_left = 0.0
         self.raining = False
         self.dry_raw: Dict[str, int] = {}  # first calibration step
@@ -171,6 +174,8 @@ class IrrigationNode(BaseNode):
             self.soil[probe] = min(100.0, max(0.0, value))
 
     def flowing(self) -> bool:
+        if "leak" in self.faults:
+            return True
         if "no_flow" in self.faults or not self.open_valves():
             return False
         return self.outputs()["pump"] if self.pump() else True
@@ -220,6 +225,15 @@ class IrrigationNode(BaseNode):
             self.tank_low = True
         elif self.water_for >= WATER_BACK_SEC or not self.pump():
             self.tank_low = False
+        # leak (FR-IRR-46): flow while every valve is closed. In maintenance mode people open taps by hand
+        if "flow" not in self.channels:
+            self.leak, self.leak_for = False, 0.0
+        elif self.open_valves() or self.maintenance > 0 or bool(inputs["flow"]) == self.leak:
+            self.leak_for = 0.0
+        else:
+            self.leak_for += dt
+            if self.leak_for >= LEAK_SEC:
+                self.leak, self.leak_for = not self.leak, 0.0
         # rain (FR-IRR-38)
         if "rain" in self.channels and inputs["rain"]:
             self.rain_left = self.cfg["rain_hold_h"] * 3600.0
@@ -492,8 +506,9 @@ class IrrigationNode(BaseNode):
         return {"outputs": outputs, "irrigation": {
             "source": self.cfg["source"], "tank": ("low" if self.tank_low else "ok") if "float" in self.channels else None,
             "flow": bool(self.last_inputs["flow"]) if "flow" in self.channels and hasattr(self, "last_inputs") else None,
+            "leak": self.leak if "flow" in self.channels else None,
             "rain": bool(self.rain_left > 0) if "rain" in self.channels else None, "rain_hold_sec": ceil(self.rain_left), "beds": beds}}
 
     def report_key(self) -> Any:
         state = self._state()["irrigation"]
-        return [state["tank"], state["rain"], state["flow"], {k: (b["state"], b["moisture"] is None) for k, b in state["beds"].items()}]
+        return [state["tank"], state["rain"], state["flow"], state["leak"], {k: (b["state"], b["moisture"] is None) for k, b in state["beds"].items()}]

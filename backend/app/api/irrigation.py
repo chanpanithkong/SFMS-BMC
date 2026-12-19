@@ -37,20 +37,23 @@ def irrigation_out(zone: Zone, node: Optional[Device], rows: Iterable[Device]) -
         bed_state = (state.get("beds") or {}).get(key) or {}
         probe = probes.get(settings.probe) if settings.probe else None
         reading = live["readings"].get(settings.probe) if settings.probe else None
+        fault = bool(reading and reading["quality"] == "fault")
+        no_probe = probe is None or not probe.is_enabled  # the node then follows the timer too (irrigation_config)
         beds.append({
             **device_out(part), "key": key, "settings": settings.out(),
             "state": bed_state.get("state"), "trigger": bed_state.get("trigger"), "remaining_sec": bed_state.get("remaining_sec"),
             "used_sec": bed_state.get("used_sec"), "valve_on": (outputs.get(key) or {}).get("on"),
-            "moisture": reading["value"] if reading else None, "moisture_fault": bool(reading and reading["quality"] == "fault"),
+            "moisture": reading["value"] if reading else None, "moisture_fault": fault,
             "probe": {**device_out(probe), "key": settings.probe} if probe else None,
-            "next": [iso(t) for t in next_runs(settings, now, LOCAL)], "dry_runs": (part.config or {}).get("dry_runs", 0),
+            "next": [iso(t) for t in next_runs(settings, now, LOCAL, probe_fault=fault or no_probe)], "dry_runs": (part.config or {}).get("dry_runs", 0),
         })
     return {
         **zone_out(zone),
         "node": {**device_out(node), **live} if node else None,
         "settings": load_irrigation(zone.settings).model_dump(),
         "status": {"source": state.get("source"), "pump": (outputs.get("pump") or {}).get("on"), "main_valve": (outputs.get("main_valve") or {}).get("on"),
-                   "tank": state.get("tank"), "flow": state.get("flow"), "rain": state.get("rain"), "rain_hold_sec": state.get("rain_hold_sec")},
+                   "tank": state.get("tank"), "flow": state.get("flow"), "leak": state.get("leak"),
+                   "rain": state.get("rain"), "rain_hold_sec": state.get("rain_hold_sec")},
         "beds": beds,
         "parts": [{**device_out(p), "key": output_key(p)} for p in parts if p.type != "bed"],
         "settings_applied": bool(node) and live["applied_version"] == node.config_version,

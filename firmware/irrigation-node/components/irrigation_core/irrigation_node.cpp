@@ -12,6 +12,7 @@ namespace {
 constexpr int32_t VALVE_DELAY = 2 * SECOND;  // between a valve and the pump (FR-IRR-27)
 constexpr int32_t NO_FLOW = 30 * SECOND;     // FR-IRR-30
 constexpr int32_t WATER_BACK = 60 * SECOND;  // FR-IRR-29
+constexpr int32_t LEAK = 60 * SECOND;        // FR-IRR-46
 constexpr int32_t SAMPLE = 10 * SECOND, PUBLISH = 30 * SECOND, SAVE = 300 * SECOND;
 constexpr int64_t DAY_MS = 86400000LL;
 const char* const MODES[] = {"timer", "moisture", "moisture_timer"};
@@ -282,6 +283,16 @@ void IrrigationNode::decide(uint32_t dt, const Inputs& inputs) {
     water_ms_ = inputs.water ? std::min(water_ms_ + static_cast<int32_t>(dt), 1000 * MINUTE) : 0;
     if (config_.pump_source && !inputs.water) tank_low_ = true;
     else if (water_ms_ >= WATER_BACK || !config_.pump_source) tank_low_ = false;
+    // leak (FR-IRR-46): flow while every valve is closed. In maintenance mode people open taps by hand
+    if (config_.flow < 0) {
+        leak_ = false;
+        leak_ms_ = 0;
+    } else if (any_valve_open() || maintenance() || inputs.flow == leak_) {
+        leak_ms_ = 0;
+    } else if ((leak_ms_ += static_cast<int32_t>(dt)) >= LEAK) {
+        leak_ = !leak_;
+        leak_ms_ = 0;
+    }
     // rain (FR-IRR-38)
     rain_left_ms_ = config_.rain >= 0 && inputs.rain ? config_.rain_hold_h * 60 * MINUTE : sub(rain_left_ms_, dt);
     // probes: a cut cable reads as a fault, never as dry soil (FR-IRR-36)
@@ -517,6 +528,10 @@ bool IrrigationNode::valve_open(const std::string& key) const {
     return std::any_of(runs_.begin(), runs_.end(), [&key](const Run& r) { return r.bed == key && r.phase != QUEUED && r.phase != SOAKING; });
 }
 
+bool IrrigationNode::any_valve_open() const {
+    return std::any_of(config_.beds.begin(), config_.beds.end(), [this](const BedSpec& s) { return valve_open(s.key); });
+}
+
 bool IrrigationNode::pumping() const {
     return config_.pump_source && !tank_low_ && std::any_of(runs_.begin(), runs_.end(), [](const Run& r) { return r.phase == WATERING && !r.result; });
 }
@@ -631,7 +646,7 @@ std::string IrrigationNode::broken_sensors() const {
 
 void IrrigationNode::add_state(cJSON* body) const {
     cJSON_AddBoolToObject(body, "time_valid", time_valid());
-    const bool any = std::any_of(config_.beds.begin(), config_.beds.end(), [this](const BedSpec& s) { return valve_open(s.key); });
+    const bool any = any_valve_open();
     cJSON* outputs = cJSON_AddObjectToObject(body, "outputs");
     const std::pair<const char*, bool> fixed[] = {{"pump", config_.pump >= 0}, {"main_valve", config_.main_valve >= 0}};
     for (const auto& [key, fitted] : fixed) {
@@ -646,6 +661,8 @@ void IrrigationNode::add_state(cJSON* body) const {
     add_text(state, "tank", config_.float_pin < 0 ? nullptr : tank_low_ ? "low" : "ok");
     if (config_.flow >= 0) cJSON_AddBoolToObject(state, "flow", last_.flow);
     else cJSON_AddNullToObject(state, "flow");
+    if (config_.flow >= 0) cJSON_AddBoolToObject(state, "leak", leak_);
+    else cJSON_AddNullToObject(state, "leak");
     if (config_.rain >= 0) cJSON_AddBoolToObject(state, "rain", rain_left_ms_ > 0);
     else cJSON_AddNullToObject(state, "rain");
     add_number(state, "rain_hold_sec", seconds(rain_left_ms_));
@@ -674,6 +691,7 @@ std::string IrrigationNode::state_key() const {
     std::string key = tank_low_ ? "L" : "-";
     key += rain_left_ms_ > 0 ? "R" : "-";
     key += pumping() ? "P" : "-";
+    key += leak_ ? "W" : "-";
     key += config_.flow >= 0 && last_.flow ? "F " : "- ";  // the screen shows flow at once (FR-IRR-43)
     for (const BedSpec& spec : config_.beds) {
         const auto run = std::find_if(runs_.begin(), runs_.end(), [&spec](const Run& r) { return r.bed == spec.key; });

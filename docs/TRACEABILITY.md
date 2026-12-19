@@ -4,8 +4,8 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
-| Done | Built and checked by a test or in the running system | 96 | 87 |
-| Built, not fully verified | Built, but a check named in the note is still open | 21 | 14 |
+| Done | Built and checked by a test or in the running system | 97 | 88 |
+| Built, not fully verified | Built, but a check named in the note is still open | 20 | 13 |
 | Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 67 | 60 |
 | Partly | Part of the requirement is built | 2 | 1 |
 | Deferred | Not built; the reason is in the note | 16 | 12 |
@@ -191,7 +191,7 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | FR-IRR-40 | Must | Bench tested | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Server tested; run, stop and stop all checked in the running app; the end of a run by the node's own timer without Wi-Fi checked in the emulator (`qemu_irrigation.py`); the real node is open |
 | FR-IRR-41 | Should | Built, not fully verified | `services/schedules.py`, `services/farm.py`, `app/[locale]/schedules/page.tsx` | `test_irrigation_api`, `test_irrigation_logic` | Server tested; the screen is not yet checked in the running app |
 | FR-IRR-42 | Must | Bench tested | `services/runtime.py`, `api/irrigation.py`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-43 | Must | Built, not fully verified | `api/irrigation.py`, `components/irrigation.tsx`, `app/[locale]/irrigation` | `test_irrigation_api` | Server tested; the running app shows source, pump, flow, rain, bed states, moisture, mode, next run, minutes today and the charts. Still to check on screen: the last calibration date and the run marks on the charts |
+| FR-IRR-43 | Must | Done | `api/irrigation.py`, `components/irrigation.tsx`, `app/[locale]/irrigation` | `test_irrigation_api`, `live-data.test.mjs` | Checked in the running app on 19 Dec 2026 in English and Khmer: every item, with the last calibration date, the waterings on the charts, and a probe fault that appears on an open page |
 | FR-IRR-44 | Must | Done | `services/runtime.py` | `test_irrigation_api` | Tested with 4 simulated zones |
 | FR-IRR-45 | Must | Done | `services/rules.py`, `services/runtime.py` | `test_irrigation_api` | Tank low, sensor fault and node time reuse the existing rules |
 

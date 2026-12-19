@@ -42,3 +42,14 @@ test("other events and pages without nodes load again", () => {
   assert.equal(applyLive(data(), { event: "device.status", data: { device_id: "a", online: false } }), "reload");
   assert.equal(applyLive({ items: [] }, state({})), "reload");
 });
+test("a soil-moisture value goes to its bed, and a probe that fails or recovers loads again", () => {
+  const bed = { id: "b1", parent_id: "a", moisture: 40, moisture_fault: false, next: [], probe: { id: "p1", key: "moisture_1" } };
+  const garden = { id: "g", node: node("a"), beds: [bed, { ...bed, id: "b2", probe: { id: "p2", key: "moisture_2" } }, { ...bed, id: "b3", probe: null }] };
+  const after = applyLive(garden, reading("a", "moisture_1", 44));
+  assert.deepEqual(after.beds.map((b) => b.moisture), [44, 40, 40]);
+  const broken = { event: "sensor.reading", data: { device_id: "a", metric: "moisture_1", value: null, quality: "fault", ts: "2026-12-17T01:00:30Z", unit: "%" } };
+  assert.equal(applyLive(garden, broken), "reload"); // the start times of moisture_timer apply now
+  const faulty = { ...garden, beds: [{ ...bed, moisture: null, moisture_fault: true }] };
+  assert.equal(applyLive(faulty, reading("a", "moisture_1", 44)), "reload");
+  assert.equal(applyLive(faulty, broken).beds[0].moisture_fault, true);
+});

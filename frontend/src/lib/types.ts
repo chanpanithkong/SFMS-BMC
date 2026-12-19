@@ -183,6 +183,7 @@ export interface IrrigationZone extends Named {
     main_valve: boolean | null;
     tank: "ok" | "low" | null;
     flow: boolean | null;
+    leak: boolean | null; // flow while every valve is closed
     rain: boolean | null;
     rain_hold_sec: number | null;
   };

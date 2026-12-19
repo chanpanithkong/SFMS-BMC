@@ -109,7 +109,7 @@ firmware/
 | Test | Command, in the `espressif/idf:v5.5.1` container with the whole project mounted |
 | --- | --- |
 | Rules of all nodes, the same tests as for the simulator, plus pins, storage, signals and messages | `pip install pytest`, then `make -C firmware/host test` (or `coverage`) |
-| Whole firmware in the ESP32 emulator against a running development server | `bash firmware/build.sh --bench`, then `python firmware/host/qemu_hydro.py`, `qemu_farm.py` or `qemu_irrigation.py` (35 checks, about 8 minutes). `qemu_irrigation.py offline` checks only the start and the watchdog, without a server |
+| Whole firmware in the ESP32 emulator against a running development server | `bash firmware/build.sh --bench`, then `python firmware/host/qemu_hydro.py`, `qemu_farm.py` or `qemu_irrigation.py` (38 checks, about 10 minutes). `qemu_irrigation.py offline` checks only the start and the watchdog, without a server |
 | Signed updates, wrong files and return to the old version in the emulator | Build the poultry test version also with `VERSION=1.0.0` and `VERSION=1.9.0` in front, then `python firmware/host/qemu_update.py` |
 
 The emulator has no Wi-Fi, sensors or output pins. Its tests take about 15 minutes each. Keep the computer awake: standby freezes the emulator, and the node then restarts with the reason `watchdog`.

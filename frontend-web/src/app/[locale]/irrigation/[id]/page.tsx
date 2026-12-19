@@ -2,9 +2,9 @@
 
 import { ArrowLeft, Droplets, RotateCcw, Settings2, Wrench } from "lucide-react";
 import { useParams } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { MetricChart, type Point } from "@/components/charts";
+import { MetricChart, type Mark, type Point } from "@/components/charts";
 import { Empty, Load, Segmented } from "@/components/common";
 import { MaintenanceDialog } from "@/components/hydro-dialogs";
 import { BedRow, GardenStatus, StopAllButton, ZoneSettingsDialog } from "@/components/irrigation";
@@ -12,6 +12,7 @@ import { useApi, useLive } from "@/components/live";
 import { Badge, Button, PageHeader, PaginationBar, Section } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
+import { api } from "@/lib/api";
 import { IRRIGATION_EVENTS, REASONS, TRIGGERS } from "@/lib/labels";
 import type { IrrigationZone, Paged, ZoneEvent } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
@@ -91,6 +92,28 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
   );
 }
 
+/** Every watering of the period: the API gives at most 100 records at a time. */
+function useRuns(zoneId: string, from: number, to: number) {
+  const [runs, setRuns] = useState<ZoneEvent[]>([]);
+  useEffect(() => {
+    let current = true;
+    const period = `from=${new Date(from).toISOString()}&to=${new Date(to).toISOString()}`;
+    (async () => {
+      const found: ZoneEvent[] = [];
+      for (let page = 1; ; page++) {
+        const part = await api<Paged<ZoneEvent>>(`/irrigation/zones/${zoneId}/events?type=irrigation&page=${page}&page_size=100&${period}`);
+        found.push(...part.items);
+        if (!part.items.length || found.length >= part.total) break;
+      }
+      if (current) setRuns(found.filter((e) => Number(e.details.minutes) > 0)); // a skipped start gave no water
+    })().catch(() => current && setRuns([]));
+    return () => {
+      current = false;
+    };
+  }, [zoneId, from, to]);
+  return runs;
+}
+
 function History({ zone, nodeId }: { zone: IrrigationZone; nodeId: string }) {
   const { tr, pick } = useAuth();
   const [range, setRange] = useState<keyof typeof RANGES>("24h");
@@ -101,6 +124,11 @@ function History({ zone, nodeId }: { zone: IrrigationZone; nodeId: string }) {
   const readings = useApi<{ series: Record<string, Point[]> }>(
     `/devices/${nodeId}/readings?from=${new Date(from).toISOString()}&to=${new Date(anchor).toISOString()}&interval=${interval}&metric=${beds.map((b) => b.probe!.key).join(",")}`
   );
+  const runs = useRuns(zone.id, from, anchor);
+  const marks = (key: string): Mark[] =>
+    runs
+      .filter((e) => e.details.channel === key)
+      .map((e) => ({ ts: e.ts, label: `${tr(TRIGGERS[String(e.details.trigger)] ?? String(e.details.trigger))} · ${tr("{n} min", { n: Number(e.details.minutes).toFixed(1) })}` }));
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -138,7 +166,9 @@ function History({ zone, nodeId }: { zone: IrrigationZone; nodeId: string }) {
                 from={from}
                 to={anchor}
                 gapMs={gap}
-                range={b.settings.mode === "moisture" ? [b.settings.start_pct, b.settings.stop_pct] : undefined}
+                marks={marks(b.key)}
+                marksLabel={msg("Waterings: {count}")}
+                range={b.settings.mode !== "timer" ? [b.settings.start_pct, b.settings.stop_pct] : undefined}
               />
             ))}
           </div>

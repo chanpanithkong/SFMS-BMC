@@ -120,6 +120,7 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <Badge>{zone.settings.source === "pump" ? tr("Water pump") : tr("Mains pressure")}</Badge>
           {status.tank && <Badge tone={status.tank === "ok" ? "emerald" : "red"}>{status.tank === "ok" ? tr("Tank OK") : tr("Tank water low")}</Badge>}
+          {status.leak && <Badge tone="red">{tr("Water leak")}</Badge>}
           {status.pump !== null && <Badge tone={status.pump ? "emerald" : "neutral"}>{status.pump ? tr("Pump ON") : tr("Pump OFF")}</Badge>}
           {status.rain && (
             <Badge tone="blue">

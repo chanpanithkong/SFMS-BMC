@@ -1,6 +1,6 @@
 # SHF System & Device Connection Diagrams
 
-Visual overview of how the **Raspberry Pi server**, **local network**, and **all four ESP32 zone types** connect together ([SRS.md](SRS.md) v1.7, [HARDWARE_CHECKLIST.md](HARDWARE_CHECKLIST.md)).
+Visual overview of how the **Raspberry Pi server**, **local network**, and **all four ESP32 zone types** connect together ([SRS.md](SRS.md) v1.8, [HARDWARE_CHECKLIST.md](HARDWARE_CHECKLIST.md)).
 
 ---
 

@@ -99,9 +99,10 @@ def irrigation_config(zone: Any, parts: Iterable[Any], key_of: Any) -> Dict[str,
     return {**load_irrigation(zone.settings).model_dump(), "beds": beds}
 
 
-def next_runs(settings: BedSettings, after: datetime, local: Any, count: int = 3) -> List[datetime]:
-    """Next timer starts of a bed, for the Irrigation page (FR-IRR-43)."""
-    if settings.mode == "moisture" or not settings.times:
+def next_runs(settings: BedSettings, after: datetime, local: Any, count: int = 3, probe_fault: bool = False) -> List[datetime]:
+    """Next timer starts of a bed, for the Irrigation page (FR-IRR-43). `moisture_timer` uses its timer only while the probe is faulty (FR-IRR-36)."""
+    by_clock = settings.mode == "timer" or (settings.mode == "moisture_timer" and probe_fault)
+    if not by_clock or not settings.times:
         return []
     found: List[datetime] = []
     start = after.astimezone(local)

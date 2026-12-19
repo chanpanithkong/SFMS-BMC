@@ -167,6 +167,19 @@ def run_checks(g, node):
     g.put(flow=1)
     check("tank and flow are recorded", until(lambda: {"tank_low", "no_flow"} <= {r["result"] for r in g.records()}, 30), [r["result"] for r in g.records()][:5])
 
+    # leak: flow while every valve is closed (FR-IRR-46)
+    def leaking():
+        return any(a["details"].get("code") == "irrigation_leak" and a.get("zone_id") == g.zone for a in api("GET", "/alerts")["items"])
+    g.put(flow=0)
+    check("no leak at first", until(lambda: g.zone_view()["status"]["leak"] is False and not leaking(), 75))
+    g.put(flow=1)
+    begin = time.monotonic()
+    check("flow with closed valves raises the leak alert within 75 s", until(lambda: g.zone_view()["status"]["leak"] is True and leaking(), 75), f"{time.monotonic() - begin:.1f} s")
+    g.put(flow=0)
+    begin = time.monotonic()
+    check("the leak alert ends within 75 s after the flow", until(lambda: g.zone_view()["status"]["leak"] is False and not leaking(), 75), f"{time.monotonic() - begin:.1f} s")
+    g.put(flow=1)
+
     # calibration of the probe (FR-IRR-37)
     url = f"/irrigation/zones/{g.zone}/beds/{g.bed('Bed A')['id']}/calibrate"
     api("PATCH", f"/irrigation/zones/{g.zone}/settings", {"beds": {g.bed("Bed A")["id"]: {"probe": "moisture_1"}}})

@@ -29,6 +29,7 @@ There are no fixed pins: each part gets its pin when an admin adds it under **De
 | Float, flow, rain | The output pins and 34 to 36, 39 | Contact between the pin and GND. Pins 34 to 39 have no internal pull-up: fit **10 kΩ to 3.3 V** there |
 
 - Every contact reads as "no water", "no flow" or "no rain" when its cable is cut, so a broken float cable stops the pump.
+- Fit the flow sensor on the supply pipe **before** the main valve and the bed valves. It then also finds leaks (FR-IRR-46): flow while every valve is closed. A tap that people use after the sensor raises the same alert, and a drip below the smallest flow of the sensor is not found.
 - For relay boards that switch ON at 0 V, choose `SFMS_OUTPUT_ACTIVE_LOW` and fit the 10 kΩ resistors to 3.3 V instead.
 - When a pin changes on the Devices page, the node stores the new pins and restarts with every output OFF.
 - Bury the probes at the depth of the roots, upright, with the electronics above the soil and out of the rain.
@@ -52,8 +53,9 @@ There are no fixed pins: each part gets its pin when an admin adds it under **De
 | 6 | Water a bed for 2 minutes with *Water now* | Main and bed valve open, the pump starts 2 s later; at the end the pump stops first and the valves close 2 s later |
 | 7 | Lift the float switch out of the water during a run | The pump stops within 1 s, the run ends with *tank water low* and an alert is raised |
 | 8 | With a flow sensor, close the hand valve of the supply during a run | The run stops within 40 s with *no water flow* and a critical alert |
-| 9 | Run a bed past its daily limit | The node stops it at the limit and records it |
-| 10 | Wet the rain sensor | Timed and moisture starts are skipped; *Water now* still works |
+| 9 | With a flow sensor, every valve closed and no maintenance mode, let water run through the sensor, for example from a tap after it | A critical *water leak* alert within 75 s. It clears within 75 s after the tap is closed |
+| 10 | Run a bed past its daily limit | The node stops it at the limit and records it |
+| 11 | Wet the rain sensor | Timed and moisture starts are skipped; *Water now* still works |
 
 ## 5. Try it without hardware
 
@@ -61,6 +63,7 @@ There are no fixed pins: each part gets its pin when an admin adds it under **De
 python -m simulator setup --zones 0 --houses 0 --coops 0 --gardens 1
 python -m simulator fault garden-1 tank_low     # the float switch reads low
 python -m simulator fault garden-1 no_flow      # water stops flowing during a run
+python -m simulator fault garden-1 leak         # water flows with every valve closed
 python -m simulator fault garden-1 rain
 python -m simulator fault garden-1 probe_fault  # every probe reads as cut
 python -m simulator fault garden-1 blocked      # watering does not raise the moisture

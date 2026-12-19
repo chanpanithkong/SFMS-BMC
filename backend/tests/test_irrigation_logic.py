@@ -402,3 +402,50 @@ def test_rain_skips_timer_runs_but_not_manual_ones():
     assert command(node, "bed_3", "run", duration_sec=600) == "ok"
     run(node, 3600)
     assert node.state()["irrigation"]["rain"] is False
+
+
+def leak(node):
+    return node.state()["irrigation"]["leak"]
+
+
+def test_flow_with_closed_valves_is_a_leak():
+    node = make()
+    node.faults.add("leak")
+    run(node, 50)
+    node.faults.clear()
+    run(node, 2)
+    node.faults.add("leak")  # the gap starts the time again
+    run(node, 58)
+    assert leak(node) is False
+    run(node, 4)
+    assert leak(node) is True and not any(outputs(node).values())
+    assert command(node, "bed_1", "run", duration_sec=120) == "ok"  # watering goes on
+    run(node, 130)
+    assert leak(node) is True and records(node, "done")
+    node.faults.clear()
+    run(node, 58)
+    assert leak(node) is True
+    run(node, 4)
+    assert leak(node) is False
+
+
+def test_normal_watering_is_not_a_leak():
+    node = make()
+    command(node, "bed_1", "run", duration_sec=300)
+    for _ in range(420):
+        run(node, 1)
+        assert leak(node) is False
+    assert records(node, "done")
+
+
+def test_no_leak_in_maintenance_or_without_a_flow_sensor():
+    node = make()
+    assert command(node, "node", "maintenance", duration_sec=300) == "ok"
+    node.faults.add("leak")
+    run(node, 290)
+    assert leak(node) is False
+    run(node, 80)  # the mode ended and the water still flows
+    assert leak(node) is True
+    configure(node, {k: v for k, v in PUMP.items() if k != "flow"})
+    run(node, 70)
+    assert leak(node) is None

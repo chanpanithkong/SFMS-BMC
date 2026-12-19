@@ -447,6 +447,7 @@ class Runtime:
             return
         state, subject = node.state.get("irrigation") or {}, node.subject
         await engine.condition("tank_low", state.get("source") == "pump" and state.get("tank") == "low", subject)
+        await engine.condition("irrigation_leak", state.get("leak") is True, subject)
         await engine.condition("node_time", node.state.get("time_valid") is False, subject)
         faults = sorted(m for m, r in node.readings.items() if r["quality"] == "fault")
         await engine.condition("sensor_fault", bool(faults), subject, metrics=faults)

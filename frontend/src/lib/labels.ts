@@ -46,7 +46,7 @@ export const PART_TYPES: Record<string, string> = {
 export const BED_MODES: Record<string, string> = {
   timer: msg("By the clock"),
   moisture: msg("When the soil is dry"),
-  moisture_timer: msg("By the clock, skipped when the soil is wet"),
+  moisture_timer: msg("When the soil is dry, by the clock if the probe fails"),
 };
 
 export const BED_STATES: Record<string, string> = {

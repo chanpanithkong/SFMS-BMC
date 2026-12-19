@@ -152,6 +152,25 @@ async def test_low_tank_and_no_flow_raise_alerts(client, user, make_garden, env,
     assert answer.status_code == 409 and answer.json()["code"] == "tank_low"
 
 
+async def test_a_leak_raises_and_clears_its_alert(client, admin, user, make_garden, env, titles):
+    zone, _, sim, _ = await make_garden()
+    title = "Water leak: flow while all valves are closed"
+    sim.faults.add("leak")
+    await env.advance(40)
+    assert title not in titles()
+    await env.advance(35)
+    assert title in titles() and (await garden_now(client, user, zone))["status"]["leak"] is True
+    active = {a["details"]["code"]: a for a in (await client.get("/api/alerts", headers=user)).json()["items"]}
+    assert active["irrigation_leak"]["severity"] == "critical"
+    rule = next(r for r in (await client.get("/api/admin/alert-rules", headers=admin)).json() if r["code"] == "irrigation_leak")
+    assert (await client.delete(f"/api/admin/alert-rules/{rule['id']}", headers=admin)).status_code == 409
+    sim.faults.clear()
+    await env.advance(75)
+    now = (await client.get("/api/alerts", headers=user)).json()["items"]
+    assert "irrigation_leak" not in {a["details"]["code"] for a in now}
+    assert (await garden_now(client, user, zone))["status"]["leak"] is False
+
+
 async def test_moisture_that_does_not_rise(client, admin, user, make_garden, env, titles):
     zone, _, sim, garden = await make_garden()
     tomatoes = beds(garden)["Tomatoes"]["id"]
@@ -258,6 +277,9 @@ def test_next_timer_starts():
     assert bed.times[1].days == [7]
     assert [t.strftime("%a %H:%M") for t in next_runs(bed, friday_7, LOCAL)] == ["Fri 17:00", "Sun 06:30", "Mon 17:00"]
     assert next_runs(BedSettings(mode="moisture", probe="moisture_1", times=bed.times), friday_7, LOCAL) == []
+    fallback = BedSettings(mode="moisture_timer", probe="moisture_1", times=bed.times)
+    assert next_runs(fallback, friday_7, LOCAL) == []  # waters by moisture; the timer is only for a faulty probe (FR-IRR-36)
+    assert len(next_runs(fallback, friday_7, LOCAL, probe_fault=True)) == 3
     for wrong in ({"at": "06:00", "days": [8], "minutes": 5}, {"at": "25:00", "days": [1], "minutes": 5}):
         with pytest.raises(ValueError):
             BedSettings(times=[wrong])

@@ -108,6 +108,7 @@ private:
                 double after, const char* reason);
     const char* calibrate(const std::string& probe, const char* point, cJSON* data);
     bool valve_open(const std::string& key) const;
+    bool any_valve_open() const;
     bool pumping() const;
     int slots() const { return config_.pump_source ? 1 : config_.beds_at_once; }
 
@@ -133,6 +134,8 @@ private:
     int64_t uptime_ms_ = 0;
     int32_t water_ms_ = 60000;
     bool tank_low_ = false;
+    bool leak_ = false;
+    int32_t leak_ms_ = 0;  // time in which the flow did not agree with leak_
     int32_t rain_left_ms_ = 0;
     int32_t sample_in_ = 0, publish_in_ = 2000, save_in_ = 300000;  // ms
     // stored

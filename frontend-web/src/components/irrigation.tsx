@@ -33,6 +33,10 @@ export function GardenStatus({ zone }: { zone: IrrigationZone }) {
       {s.pump && <Badge tone="emerald" dot>{tr("Pump running")}</Badge>}
       {!zone.parts.some((p) => p.type === "flow" && p.is_enabled) ? (
         <Badge>{tr("No flow sensor: a dry pipe is not detected")}</Badge>
+      ) : s.leak ? (
+        <Badge tone="rose" dot>
+          {tr("Water leak: flow with all valves closed")}
+        </Badge>
       ) : s.flow ? (
         <Badge tone="emerald">{tr("Water flowing")}</Badge>
       ) : (
@@ -108,6 +112,9 @@ export function BedRow({ zone, bed, onChange, compact = false }: { zone: Irrigat
           {tr(BED_MODES[bed.settings.mode])}
           {!bed.is_enabled && ` · ${tr("Disabled")}`}
         </p>
+        {!compact && bed.probe && (
+          <p className="text-xs text-muted-foreground">{bed.probe.calibrated_at ? tr("Calibrated {date}", { date: format.date(bed.probe.calibrated_at) }) : tr("Not calibrated yet")}</p>
+        )}
       </div>
       <Moisture bed={bed} />
       <div className="text-xs text-muted-foreground">
@@ -312,7 +319,7 @@ export function BedSettingsDialog({ zone, bed, onClose, onDone }: { zone: Irriga
         {usesClock && (
           <fieldset>
             <legend className="mb-1 text-base font-semibold">{tr("Start times")}</legend>
-            <p className="mb-3 text-muted-foreground">{form.mode === "moisture_timer" ? tr("A start is skipped when the soil is already at the stop level.") : tr("Up to 4 start times.")}</p>
+            <p className="mb-3 text-muted-foreground">{form.mode === "moisture_timer" ? tr("Used only while the moisture probe is faulty. Up to 4 start times.") : tr("Up to 4 start times.")}</p>
             <div className="space-y-3">
               {form.times.map((t, i) => (
                 <div key={i} className="space-y-2 rounded-lg border border-border bg-muted/40 p-3">
@@ -358,19 +365,15 @@ export function BedSettingsDialog({ zone, bed, onClose, onDone }: { zone: Irriga
           <fieldset>
             <legend className="mb-3 text-base font-semibold">{tr("Soil moisture")}</legend>
             <div className="grid gap-4 sm:grid-cols-2">
-              {form.mode === "moisture" && number("start_pct", msg("Start below (%)"), 10, 80)}
+              {number("start_pct", msg("Start below (%)"), 10, 80)}
               {number("stop_pct", msg("Stop at (%)"), 15, 95)}
-              {form.mode === "moisture" && number("rest_min", msg("Rest after a run (minutes)"), 30, 1440)}
-              {form.mode === "moisture" && (
-                <>
-                  <Field label="Allowed from">
-                    <Input className="h-11" type="time" required value={form.from} onChange={(e) => set({ from: e.target.value })} />
-                  </Field>
-                  <Field label="Allowed until">
-                    <Input className="h-11" type="time" required value={form.to} onChange={(e) => set({ to: e.target.value })} />
-                  </Field>
-                </>
-              )}
+              {number("rest_min", msg("Rest after a run (minutes)"), 30, 1440)}
+              <Field label="Allowed from">
+                <Input className="h-11" type="time" required value={form.from} onChange={(e) => set({ from: e.target.value })} />
+              </Field>
+              <Field label="Allowed until">
+                <Input className="h-11" type="time" required value={form.to} onChange={(e) => set({ to: e.target.value })} />
+              </Field>
             </div>
           </fieldset>
         )}

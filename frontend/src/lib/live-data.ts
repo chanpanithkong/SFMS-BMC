@@ -43,8 +43,11 @@ export function applyLive<T>(data: T, { event, data: body }: LiveEvent): T | "re
   if (!some(data, (v) => v.id === id && isNode(v))) return data;
   if (event === "sensor.reading") {
     const { metric, value, quality, ts, unit } = body;
+    const isBed = (v: Item) => "moisture_fault" in v && v.parent_id === id && isItem(v.probe) && v.probe.key === metric;
+    if (some(data, (v) => isBed(v) && v.moisture_fault !== (quality === "fault"))) return "reload"; // the server works out the next start again
     return map(data, (v) => {
       if (v.id === id && isNode(v)) return { ...v, last_seen_at: ts, readings: { ...(v.readings as Item), [String(metric)]: { value, quality, ts, unit } } };
+      if (isBed(v)) return { ...v, moisture: value };
       if (metric === "level" && "level_litres" in v && isItem(v.node) && v.node.id === id && isItem(v.settings))
         return { ...v, level_litres: typeof value === "number" ? Math.round((value * Number(v.settings.tank_capacity_l)) / 10) / 10 : null };
       return v;

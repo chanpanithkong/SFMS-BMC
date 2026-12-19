@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | SHF-SRS-001 |
-| Version | 1.7 (Draft for review) |
-| Date | 2026-12-18 |
+| Version | 1.8 (Draft for review) |
+| Date | 2026-12-19 |
 | Standard | ISO/IEC/IEEE 29148:2018, using the section layout of IEEE 830-1998 |
 | Status | Not yet approved. The open decisions in [Appendix A](#appendix-a--open-issues-and-decisions-needed) need an answer before baseline. |
 
@@ -22,6 +22,7 @@
 | 1.5 | 2026-12-17 | Decision OI-10: there will be two or more reservoirs. FR-HYDRO-26 added; A-02 now assigns one node to each hydroponic zone; IF-HW-08 allows a shared backup supply. |
 | 1.6 | 2026-12-17 | Owner decisions for building: one web app with an administration area instead of a separate `frontend-admin`, and delivery in phases, hydroponics first (section 1.2). Repository structure, container list, screens and API summary updated to match. OI-01 decided. No requirement was added, withdrawn or changed in meaning. |
 | 1.7 | 2026-12-18 | Decision OI-12 reversed: soil irrigation is in scope again, as section 3.9 (FR-IRR-21 to FR-IRR-45). Water source, number of beds, sensors and watering mode are settings. A-09, IF-HW-09, OI-16 to OI-18, the irrigation screen, API group and defaults added. FR-ADMIN-04, FR-ALERT-13, FR-SCHED-03, section 2.3 and the traceability matrix extended. |
+| 1.8 | 2026-12-19 | Water-leak alert added as FR-IRR-46, with its built-in rule in FR-IRR-45, its state in FR-IRR-43 and its fixed time in Appendix B. |
 
 ### Contents
 
@@ -445,7 +446,7 @@ flowchart TD
 | FR-IRR-19 | Offline fallback schedule | FR-HYDRO-01 |
 | FR-IRR-20 | Zones sharing one pump | None; one pump per zone |
 
-Soil irrigation returned in version 1.7 with new identifiers: see section 3.9, FR-IRR-21 to FR-IRR-45.
+Soil irrigation returned in version 1.7 with new identifiers: see section 3.9, FR-IRR-21 to FR-IRR-46.
 
 ### 3.5 FR-SCHED – Scheduling
 
@@ -577,9 +578,10 @@ FR-IRR-01 to FR-IRR-20 of version 1.0 stay withdrawn ([Withdrawn requirements](#
 | FR-IRR-40 | Must | A `user` or `admin` shall be able to run a bed for 1 to 60 minutes, within its limits, stop a running bed, and stop every bed of the zone with one button. Each run command shall include `duration_sec`, and the node shall end the run by its own timer. | Commands without a duration, or outside the range, are refused by backend and firmware. With Wi-Fi removed after a 10-minute run starts, the valve closes at 10 minutes (± 2 s). | T |
 | FR-IRR-41 | Should | A bed valve may be the target of a schedule (FR-SCHED-01) with the action "run" and a mandatory duration. The pump and the main valve shall not be schedulable. Scheduled runs shall count against the bed's daily limit. | A schedule without a duration, or for the pump, returns 422. A scheduled run that would pass the daily limit is refused and recorded as `rejected`. | T |
 | FR-IRR-42 | Must | The node shall record every run with bed, trigger (`timer`, `moisture`, `manual`, `schedule`), start time, minutes, result (`done`, `stopped`, `run_limit`, `daily_limit`, `tank_low`, `no_flow`, `interrupted`, `skipped`, `skipped_rain`), and moisture before and after. Records made offline shall be sent later. | Each result can be produced in test and appears once in the zone history with its own time. | T |
-| FR-IRR-43 | Must | The UI shall show for each irrigation zone: water source and its state (pump, tank, flow, rain), and for each bed: valve state with the reason, moisture with its fault state, mode, next planned run, minutes used today against the daily limit, last calibration, and moisture charts for 24 hours, 7 days and 30 days that mark each run. | Values match stored data. A bed without a probe shows "No probe" instead of a moisture value. | T |
+| FR-IRR-43 | Must | The UI shall show for each irrigation zone: water source and its state (pump, tank, flow, leak, rain), and for each bed: valve state with the reason, moisture with its fault state, mode, next planned run, minutes used today against the daily limit, last calibration, and moisture charts for 24 hours, 7 days and 30 days that mark each run. | Values match stored data. A bed without a probe shows "No probe" instead of a moisture value. | T |
 | FR-IRR-44 | Must | The system shall support at least 4 irrigation zones. A fault, maintenance mode or low tank in one zone shall not affect another zone or any other area of the system. | With 4 simulated zones, a low tank in one zone stops only that zone's runs. | T |
-| FR-IRR-45 | Must | Tank low, no flow, moisture probe fault, daily limit reached, run without moisture increase and an interrupted run shall have built-in alert rules under FR-ALERT-13. | Each event raises its alert on a new installation. Deleting one of these rules returns 409. | T |
+| FR-IRR-45 | Must | Tank low, no flow, water leak, moisture probe fault, daily limit reached, run without moisture increase and an interrupted run shall have built-in alert rules under FR-ALERT-13. | Each event raises its alert on a new installation. Deleting one of these rules returns 409. | T |
+| FR-IRR-46 | Should | When a flow sensor is fitted and water flows for 60 s without a gap while every bed valve is closed, the node shall report a leak, and a `critical` alert shall be raised. The leak shall end after 60 s without flow while every bed valve is closed. Flow during maintenance mode shall not count, because taps are opened by hand then. A leak shall not block watering. | With every valve closed, flow raises the alert within 75 s and flow of 50 s does not. The alert clears within 75 s after the flow stops. No leak is reported during a run, in maintenance mode or without a flow sensor. | T |
 
 Watering decision in the node, for one bed:
 
@@ -912,7 +914,7 @@ erDiagram
 | BG-5 Security | Allow only authorised people and devices, and keep records | FR-AUTH-01 to FR-AUTH-10, FR-ADMIN-01, FR-ADMIN-02, FR-ADMIN-06 to FR-ADMIN-08 | IF-WS-01, IF-MQTT-02, IF-TG-01 | NFR-SEC-01 to NFR-SEC-15 |
 | BG-6 Monitoring | Detect faults early and keep the system maintainable | FR-ALERT-01 to FR-ALERT-15, FR-ADMIN-03 to FR-ADMIN-05, FR-ADMIN-09 to FR-ADMIN-14 | IF-WS-01, IF-TG-01 | NFR-PERF-02 to NFR-PERF-04, NFR-PERF-06, NFR-REL-08, NFR-REL-09, NFR-OPS-01 to NFR-OPS-12 |
 | BG-7 EN/KH | Let every user work in English or Khmer | FR-I18N-01 to FR-I18N-09, FR-ALERT-07, FR-ALERT-08, FR-ADMIN-08 | IF-UI-01, IF-API-01 | NFR-PERF-05 |
-| BG-8 Irrigation | Water plant beds enough, without dry-running the pump, flooding or wasting water | FR-IRR-21 to FR-IRR-45, FR-SCHED-03, FR-ADMIN-04, FR-ALERT-13 | IF-HW-01, IF-HW-03 to IF-HW-05, IF-HW-09, IF-MQTT-01, IF-MQTT-02 | NFR-REL-01 to NFR-REL-03, NFR-REL-10 to NFR-REL-12, NFR-OPS-10 |
+| BG-8 Irrigation | Water plant beds enough, without dry-running the pump, flooding or wasting water | FR-IRR-21 to FR-IRR-46, FR-SCHED-03, FR-ADMIN-04, FR-ALERT-13 | IF-HW-01, IF-HW-03 to IF-HW-05, IF-HW-09, IF-MQTT-01, IF-MQTT-02 | NFR-REL-01 to NFR-REL-03, NFR-REL-10 to NFR-REL-12, NFR-OPS-10 |
 
 ---
 
@@ -983,6 +985,7 @@ Each item has a working assumption, used in this version until the owner decides
 | Rain hold time | 6 hours | 0 to 48 hours | FR-IRR-38 |
 | Valve and pump delay | 2 s | Fixed in firmware | FR-IRR-27 |
 | No-flow stop | 30 s | Fixed in firmware | FR-IRR-30 |
+| Leak detection and its end | 60 s each | Fixed in firmware | FR-IRR-46 |
 | Low-water release | 60 s of steady water | Fixed in firmware | FR-IRR-29 |
 
 The hydroponic defaults are starting values. Dose size and lockout depend on reservoir volume, pump flow and concentrate strength. Before automatic dosing is enabled, they shall be set on site from measured test doses, with the pH and EC checked by a hand-held meter.

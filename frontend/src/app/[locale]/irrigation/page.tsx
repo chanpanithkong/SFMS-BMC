@@ -47,6 +47,7 @@ export default function IrrigationListPage() {
                           {irr && <Badge>{tr("{count} beds", { count: irr.beds.length })}</Badge>}
                           {activeBeds > 0 && <Badge tone="emerald">{tr("Watering")}: {activeBeds}</Badge>}
                           {irr?.status.tank === "low" && <Badge tone="red">{tr("Tank water low")}</Badge>}
+                          {irr?.status.leak && <Badge tone="red">{tr("Water leak")}</Badge>}
                           {irr?.status.rain && <Badge tone="blue">{tr("Rain")}</Badge>}
                         </div>
                       </div>

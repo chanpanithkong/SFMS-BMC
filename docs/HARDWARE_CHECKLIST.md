@@ -1,6 +1,6 @@
 # SHF Hardware & Device Checklist
 
-Procurement, wiring, and pre-commissioning checklist for the **Smart Home, Poultry Farm, Hydroponic Lettuce, and Soil Irrigation System** ([SRS.md](SRS.md) v1.7).
+Procurement, wiring, and pre-commissioning checklist for the **Smart Home, Poultry Farm, Hydroponic Lettuce, and Soil Irrigation System** ([SRS.md](SRS.md) v1.8).
 
 > **Safety (`C-08`, `IF-HW-02`–`04`):** All 230 V AC mains wiring, MCBs, 30 mA RCDs, contactors, and manual isolators must be installed and inspected by a qualified electrician.
 
