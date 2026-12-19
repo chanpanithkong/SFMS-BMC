@@ -1,9 +1,23 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Line,
+  LineChart,
+  ReferenceArea,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip as ChartTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useAuth } from "@/components/auth-provider";
 import { Button, Section } from "@/components/ui";
+import { msg } from "@/i18n/key";
 import { useFormat } from "@/lib/use-format";
 
 export interface Point {
@@ -15,6 +29,13 @@ export interface Point {
 export interface Mark {
   ts: string;
   label: string;
+}
+export interface BarDatum {
+  label: string;
+  value: number;
+  max?: number;
+  color?: string;
+  detail?: string;
 }
 
 function niceScale(low: number, high: number, digits: number) {
@@ -46,6 +67,7 @@ export function MetricChart({
   range,
   limit,
   marks = [],
+  marksLabel = msg("Doses: {count}"),
 }: {
   title: string;
   unit: string;
@@ -57,6 +79,7 @@ export function MetricChart({
   range?: [number, number];
   limit?: number;
   marks?: Mark[];
+  marksLabel?: string;
 }) {
   const { tr } = useAuth();
   const format = useFormat();
@@ -197,10 +220,121 @@ export function MetricChart({
             {marks.length > 0 && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-3 border-l border-dashed border-muted-foreground" aria-hidden />
-                {tr("Doses: {count}", { count: marks.length })}
+                {tr(marksLabel, { count: marks.length })}
               </span>
             )}
           </figcaption>
+        </figure>
+      )}
+    </Section>
+  );
+}
+
+export function BarMetricChart({
+  title,
+  unit,
+  data,
+  limit,
+  limitLabel,
+  className,
+}: {
+  title: string;
+  unit?: string;
+  data: BarDatum[];
+  limit?: number;
+  limitLabel?: string;
+  className?: string;
+}) {
+  const { tr } = useAuth();
+  const [table, setTable] = useState(false);
+
+  const maxVal = Math.max(1, ...data.map((d) => d.value), ...(limit !== undefined ? [limit] : []));
+
+  return (
+    <Section
+      title={title}
+      description={unit}
+      className={className}
+      actions={
+        <Button variant="outline" size="sm" aria-pressed={table} onClick={() => setTable(!table)} disabled={!data.length}>
+          {table ? tr("Show chart") : tr("Show table")}
+        </Button>
+      }
+    >
+      {!data.length ? (
+        <p className="grid h-52 place-items-center text-sm text-muted-foreground">{tr("No data for this period.")}</p>
+      ) : table ? (
+        <div className="scrollbar-thin h-52 overflow-y-auto" tabIndex={0} role="region" aria-label={tr(title)}>
+          <table className="w-full text-sm tabular-nums">
+            <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
+              <tr>
+                <th className="py-1.5">{tr("Name")}</th>
+                <th className="text-right">{tr("Value")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((d) => (
+                <tr key={d.label} className="border-t border-border">
+                  <td className="py-1.5">{d.label}</td>
+                  <td className="text-right">
+                    {d.detail ?? `${d.value}${unit ? ` ${unit}` : ""}`}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <figure>
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
+                <CartesianGrid vertical={false} stroke="var(--border)" />
+                {limit !== undefined && <ReferenceLine y={limit} stroke="var(--danger)" strokeDasharray="4 4" />}
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                  stroke="var(--border)"
+                  tickLine={false}
+                />
+                <YAxis
+                  domain={[0, Math.ceil(maxVal * 1.15)]}
+                  allowDecimals={false}
+                  width={36}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <ChartTooltip
+                  isAnimationActive={false}
+                  cursor={{ fill: "var(--muted)", opacity: 0.4 }}
+                  content={({ active, payload }) => {
+                    const row = payload?.[0]?.payload as BarDatum | undefined;
+                    if (!active || !row) return null;
+                    return (
+                      <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
+                        <p className="font-medium">{row.label}</p>
+                        <p className="mt-0.5 text-sm font-semibold tabular-nums">
+                          {row.detail ?? `${row.value}${unit ? ` ${unit}` : ""}`}
+                        </p>
+                      </div>
+                    );
+                  }}
+                />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={44} isAnimationActive={false}>
+                  {data.map((entry, idx) => (
+                    <Cell key={entry.label + idx} fill={entry.color ?? "var(--chart-1)"} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          {limit !== undefined && limitLabel && (
+            <figcaption className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="w-4 border-t-2 border-dashed border-danger" aria-hidden />
+              {tr(limitLabel, { limit })}
+            </figcaption>
+          )}
         </figure>
       )}
     </Section>

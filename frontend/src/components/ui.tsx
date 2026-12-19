@@ -104,7 +104,7 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
 }
 
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("rounded-xl border border-border bg-card text-card-foreground shadow-sm", className)}>{children}</div>;
+  return <div className={cn("overflow-hidden rounded-2xl border border-zinc-200/90 bg-white text-card-foreground shadow-sm", className)}>{children}</div>;
 }
 
 export function Section({
@@ -124,7 +124,7 @@ export function Section({
 }) {
   const { tr } = useAuth();
   return (
-    <section className={cn("rounded-xl border border-border bg-card text-card-foreground shadow-sm", className)}>
+    <section className={cn("overflow-hidden rounded-2xl border border-zinc-200/90 bg-white text-card-foreground shadow-sm", className)}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
         <div>
           <h2 className="text-sm font-semibold">{tr(title)}</h2>

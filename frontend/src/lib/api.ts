@@ -29,17 +29,6 @@ export class ApiError extends Error {
   }
 }
 
-const ALLOWED_MUTATION_PATHS = new Set([
-  "/auth/login",
-  "/auth/refresh",
-  "/auth/logout",
-  "/auth/change-password",
-  "/auth/ws-ticket",
-  "/me",
-  "/me/telegram-link",
-  "/me/quiet-hours",
-]);
-
 let token = "";
 let refreshing: Promise<Session> | null = null;
 let onSession: (session: Session | null) => void = () => {};
@@ -54,11 +43,11 @@ export function startSession(session: Session | null) {
 }
 
 async function request(path: string, method: string, body?: unknown): Promise<Response> {
-  if (method !== "GET" && !ALLOWED_MUTATION_PATHS.has(path)) {
+  if (path.startsWith("/admin/")) {
     throw new ApiError(
-      "read_only_app",
-      "This viewer app is read-only and cannot change devices or settings.",
-      "កម្មវិធីមើលនេះសម្រាប់តែមើលប៉ុណ្ណោះ មិនអាចបញ្ជាឧបករណ៍ ឬកែការកំណត់បានទេ។",
+      "forbidden",
+      "Administration is not available in this app.",
+      "ការគ្រប់គ្រងប្រព័ន្ធមិនមាននៅក្នុងកម្មវិធីនេះទេ។",
       403
     );
   }

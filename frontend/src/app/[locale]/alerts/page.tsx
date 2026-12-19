@@ -1,12 +1,14 @@
 "use client";
 
-import { Bell } from "lucide-react";
+import { Bell, Check } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { BarMetricChart } from "@/components/charts";
 import { Empty, Load, Segmented, SeverityBadge } from "@/components/common";
-import { useApi } from "@/components/live";
-import { Badge, Card, PageHeader, PaginationBar, Select } from "@/components/ui";
+import { useApi, useLive } from "@/components/live";
+import { Badge, Button, Card, PageHeader, PaginationBar, Select } from "@/components/ui";
 import { msg } from "@/i18n/key";
+import { api } from "@/lib/api";
 import { SEVERITIES } from "@/lib/labels";
 import type { Alert, Paged, Zone } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
@@ -14,13 +16,16 @@ import { useFormat } from "@/lib/use-format";
 const PAGE_SIZE = 25;
 
 export default function AlertsPage() {
-  const { tr, pick } = useAuth();
+  const { tr, pick, can, errorText } = useAuth();
+  const { connected, notify } = useLive();
   const format = useFormat();
   const [scope, setScope] = useState<"active" | "all">("active");
   const [severity, setSeverity] = useState("");
   const [zoneId, setZoneId] = useState("");
   const [page, setPage] = useState(1);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
+  const canAck = can("alerts.ack");
   const zones = useApi<Zone[]>("/zones");
   const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
   if (scope === "active") params.set("active", "true");
@@ -29,11 +34,24 @@ export default function AlertsPage() {
 
   const alerts = useApi<Paged<Alert>>(`/alerts?${params.toString()}`, ["alert."]);
 
+  const acknowledge = async (id: string) => {
+    setBusyId(id);
+    try {
+      await api(`/alerts/${id}/ack`, "POST");
+      notify(tr("Alert acknowledged."));
+      void alerts.reload();
+    } catch (err) {
+      notify(errorText(err), false);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
     <>
       <PageHeader
         title={tr("Alerts")}
-        subtitle={tr("Read-only log of active and past alerts.")}
+        subtitle={tr(canAck ? "Active and past alerts." : "Read-only log of active and past alerts.")}
         icon={Bell}
       />
 
@@ -84,7 +102,16 @@ export default function AlertsPage() {
 
       <Load of={alerts}>
         {(data) => (
-          <Card>
+          <div className="space-y-4">
+            <BarMetricChart
+              title="Alerts by severity"
+              data={[
+                { label: tr("Critical"), value: data.items.filter((a) => a.severity === "critical").length, color: "#e11d48" },
+                { label: tr("Warning"), value: data.items.filter((a) => a.severity === "warning").length, color: "#f59e0b" },
+                { label: tr("Info"), value: data.items.filter((a) => a.severity === "info").length, color: "#3b82f6" },
+              ]}
+            />
+            <Card>
             {data.items.length ? (
               <ul className="divide-y divide-border">
                 {data.items.map((a) => (
@@ -101,7 +128,20 @@ export default function AlertsPage() {
                           <Badge tone="red">{tr("Active")}</Badge>
                         )}
                       </div>
-                      <span className="text-xs text-muted-foreground tabular-nums">{format.dateTime(a.raised_at)}</span>
+                      <div className="flex items-center gap-2">
+                        {canAck && !a.cleared_at && !a.acked_at && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!connected || busyId === a.id}
+                            onClick={() => void acknowledge(a.id)}
+                          >
+                            <Check className="size-3.5" />
+                            {tr("Acknowledge")}
+                          </Button>
+                        )}
+                        <span className="text-xs text-muted-foreground tabular-nums">{format.dateTime(a.raised_at)}</span>
+                      </div>
                     </div>
                     {pick(a.details, "hint") && <p className="text-xs text-muted-foreground">{pick(a.details, "hint")}</p>}
                     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
@@ -117,7 +157,7 @@ export default function AlertsPage() {
                       )}
                       {a.acked_at && (
                         <span>
-                          {tr("Acknowledged")}: {a.acked_by ?? "–"} ({format.dateTime(a.acked_at)})
+                          {tr("Acknowledged")}: {format.dateTime(a.acked_at)}
                         </span>
                       )}
                       {a.cleared_at && (
@@ -133,7 +173,8 @@ export default function AlertsPage() {
               <Empty text="No alerts match these filters." />
             )}
             <PaginationBar page={data.page} total={data.total} pageSize={data.page_size} onPage={setPage} />
-          </Card>
+            </Card>
+          </div>
         )}
       </Load>
     </>

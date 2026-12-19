@@ -8,6 +8,7 @@ import { AppShell } from "@/components/app-shell";
 import { AuthProvider } from "@/components/auth-provider";
 import { LiveProvider } from "@/components/live";
 import { routing } from "@/i18n/routing";
+import { ThemePreferencesProvider } from "@/lib/theme-preferences";
 import "../globals.css";
 
 const geist = localFont({
@@ -32,8 +33,8 @@ const khmer = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "SHF Viewer — Smart Home and Farm",
-  description: "Read-only monitoring for Smart Home, Poultry Farm, Hydroponics and Soil Irrigation.",
+  title: "SHF — Smart Home and Farm",
+  description: "Live monitoring for Smart Home, Poultry Farm, Hydroponics and Soil Irrigation.",
 };
 
 export default async function LocaleLayout({
@@ -48,14 +49,16 @@ export default async function LocaleLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} className={`${geist.variable} ${geistMono.variable} ${khmer.variable}`} suppressHydrationWarning>
+    <html lang={locale} data-font-scale="xl" className={`${geist.variable} ${geistMono.variable} ${khmer.variable}`} suppressHydrationWarning>
       <body>
         <NextIntlClientProvider messages={messages} locale={locale} timeZone="Asia/Phnom_Penh">
-          <AuthProvider>
-            <LiveProvider>
-              <AppShell>{children}</AppShell>
-            </LiveProvider>
-          </AuthProvider>
+          <ThemePreferencesProvider>
+            <AuthProvider>
+              <LiveProvider>
+                <AppShell>{children}</AppShell>
+              </LiveProvider>
+            </AuthProvider>
+          </ThemePreferencesProvider>
         </NextIntlClientProvider>
       </body>
     </html>

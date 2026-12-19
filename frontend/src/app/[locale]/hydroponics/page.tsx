@@ -10,6 +10,7 @@ import { Link } from "@/i18n/routing";
 import { CIRCULATION } from "@/lib/labels";
 import type { Zone } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
+import { ZONE_THEMES } from "@/lib/zone-colors";
 
 export default function HydroponicsListPage() {
   const { tr, pick } = useAuth();
@@ -34,7 +35,9 @@ export default function HydroponicsListPage() {
                 const circ = node?.state.circulation;
                 return (
                   <Link key={z.id} href={`/hydroponics/${z.id}`} className="group block">
-                    <Card className="flex h-full flex-col justify-between p-4 transition-colors group-hover:border-primary/50">
+                    <Card className={`flex h-full flex-col justify-between transition-colors group-hover:border-emerald-400 ${ZONE_THEMES.hydroponic.cardBg}`}>
+                      <div className={`h-1.5 w-full ${ZONE_THEMES.hydroponic.stripe}`} />
+                      <div className="flex flex-1 flex-col justify-between p-4">
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <h2 className="font-semibold group-hover:text-primary">{pick(z)}</h2>
@@ -71,12 +74,13 @@ export default function HydroponicsListPage() {
                         </div>
                       </div>
 
-                      <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
+                      <div className="mt-4 flex items-center justify-between border-t border-black/10 pt-3 text-xs text-muted-foreground">
                         <span className="tabular-nums">{node ? format.seconds(node.last_seen_at) : tr("No device")}</span>
                         <span className="inline-flex items-center gap-1 font-medium text-primary">
                           {tr("Details")}
                           <ArrowRight className="size-3.5" />
                         </span>
+                      </div>
                       </div>
                     </Card>
                   </Link>

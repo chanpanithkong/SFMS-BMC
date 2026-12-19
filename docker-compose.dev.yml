@@ -5,4 +5,4 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     networks: [internal, edge] # an internal network cannot publish ports
     environment:
-      ALLOWED_ORIGINS: '["https://localhost","http://localhost:3000"]'
+      ALLOWED_ORIGINS: '["https://localhost","https://localhost:8443","http://localhost:3000","http://localhost:3002"]'

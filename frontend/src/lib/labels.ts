@@ -1,6 +1,5 @@
 import { msg } from "@/i18n/key";
 
-export const ROLE_NAMES: Record<string, string> = { admin: msg("Admin"), user: msg("User"), viewer: msg("Viewer") };
 export const ZONE_TYPES: Record<string, string> = { house: msg("House"), poultry: msg("Poultry"), hydroponic: msg("Hydroponic"), irrigation: msg("Irrigation") };
 export const SEVERITIES: Record<string, string> = { info: msg("Info"), warning: msg("Warning"), critical: msg("Critical") };
 

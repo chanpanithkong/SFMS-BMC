@@ -1,18 +1,20 @@
 "use client";
 
-import { ArrowLeft, BatteryCharging, Droplets, RotateCcw, Sprout } from "lucide-react";
+import { ArrowLeft, BatteryCharging, Droplets, Pause, Play, RotateCcw, Sprout } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { MetricChart, type Mark, type Point } from "@/components/charts";
+import { BarMetricChart, MetricChart, type Mark, type Point } from "@/components/charts";
 import { Empty, Load, MetricTile, OnlineBadge, Segmented } from "@/components/common";
-import { useApi } from "@/components/live";
+import { useApi, useLive } from "@/components/live";
 import { Badge, Button, PageHeader, PaginationBar, Section } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
+import { api } from "@/lib/api";
 import { CIRCULATION, DOSING, HYDRO_EVENTS, LIQUIDS, REASONS, TOPUP } from "@/lib/labels";
 import type { Channel, HydroZone, Paged, ZoneEvent } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
+import { ZONE_THEMES } from "@/lib/zone-colors";
 
 const DAY = 86400000;
 const RANGES = {
@@ -24,13 +26,29 @@ const RANGES = {
 export default function HydroponicsDetailPage() {
   const { id } = useParams<{ id: string }>();
   const zone = useApi<HydroZone>(`/hydroponics/zones/${id}`, ["device.", "sensor.", "hydro."]);
-  return <Load of={zone}>{(z) => <HydroView zone={z} />}</Load>;
+  return <Load of={zone}>{(z) => <HydroView zone={z} reload={zone.reload} />}</Load>;
 }
 
-function HydroView({ zone }: { zone: HydroZone }) {
-  const { tr, pick } = useAuth();
+function HydroView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
+  const { tr, pick, can, errorText } = useAuth();
+  const { connected, notify } = useLive();
   const format = useFormat();
+  const [busy, setBusy] = useState(false);
+  const canControl = can("control");
   const { node, settings } = zone;
+
+  const controlCirc = async (action: "run" | "pause") => {
+    setBusy(true);
+    try {
+      await api(`/hydroponics/zones/${zone.id}/circulation/${action}`, "POST", { duration_sec: 600 });
+      notify(tr("Command confirmed."));
+      reload();
+    } catch (err) {
+      notify(errorText(err), false);
+    } finally {
+      setBusy(false);
+    }
+  };
   const r = node?.readings ?? {};
   const st = node?.state;
 
@@ -65,7 +83,27 @@ function HydroView({ zone }: { zone: HydroZone }) {
         {tr("All hydroponic zones")}
       </Link>
 
-      <PageHeader title={pick(zone)} icon={Sprout} action={node && <OnlineBadge online={node.online} />} />
+      <PageHeader
+        title={pick(zone)}
+        icon={Sprout}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {canControl && node && (
+              <>
+                <Button variant="primary" size="sm" disabled={busy || !connected || !node.online} onClick={() => void controlCirc("run")}>
+                  <Play className="size-3.5" />
+                  {tr("Run 10 min")}
+                </Button>
+                <Button variant="outline" size="sm" disabled={busy || !connected || !node.online} onClick={() => void controlCirc("pause")}>
+                  <Pause className="size-3.5" />
+                  {tr("Pause 10 min")}
+                </Button>
+              </>
+            )}
+            {node && <OnlineBadge online={node.online} />}
+          </div>
+        }
+      />
 
       {node && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -140,7 +178,7 @@ function HydroView({ zone }: { zone: HydroZone }) {
 
       {/* Dosing & calibration status (read-only) */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Dosing">
+        <Section title="Dosing" className={ZONE_THEMES.hydroponic.cardBg}>
           {st?.dosing ? (
             <div className="space-y-3 text-sm">
               <div className="flex flex-wrap gap-2">
@@ -233,6 +271,19 @@ function HydroView({ zone }: { zone: HydroZone }) {
             <MetricChart title="Solution temperature" unit="°C" digits={1} points={readings.data?.series.solution_temp ?? []} from={from} to={anchor} gapMs={gap} limit={settings.temp_warning} />
             <MetricChart title="Tank level" unit="%" digits={0} points={readings.data?.series.level ?? []} from={from} to={anchor} gapMs={gap} />
           </div>
+          {st?.dosing && (
+            <BarMetricChart
+              title="Daily dosing usage"
+              unit="s"
+              limit={settings.daily_limit_sec}
+              limitLabel={msg("Daily limit {limit} s")}
+              data={channels.map((ch) => ({
+                label: tr(LIQUIDS[ch]),
+                value: Math.round((st.dosing!.used_ms[ch] ?? 0) / 1000),
+                color: st.dosing!.limited.includes(ch) ? "#e11d48" : "#10b981",
+              }))}
+            />
+          )}
         </div>
       )}
 

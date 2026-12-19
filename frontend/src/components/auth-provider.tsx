@@ -14,6 +14,7 @@ interface AuthValue {
   status: "loading" | "ready" | "unreachable";
   retry: () => void;
   logout: () => Promise<void>;
+  can: (capability: string) => boolean;
   lang: Locale;
   setLang: (lang: Locale) => void;
   tr: (text: string, values?: Values) => string;
@@ -102,6 +103,7 @@ function Provider({ children }: { children: React.ReactNode }) {
         await api("/auth/logout", "POST").catch(() => undefined);
         startSession(null);
       },
+      can: (capability) => !!user?.capabilities.includes(capability),
       lang,
       setLang,
       tr,

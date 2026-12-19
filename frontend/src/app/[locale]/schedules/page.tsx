@@ -3,6 +3,7 @@
 import { CalendarClock } from "lucide-react";
 import React from "react";
 import { useAuth } from "@/components/auth-provider";
+import { BarMetricChart } from "@/components/charts";
 import { Empty, Load } from "@/components/common";
 import { useApi } from "@/components/live";
 import { Badge, Card, PageHeader } from "@/components/ui";
@@ -26,7 +27,16 @@ export default function SchedulesPage() {
       <Load of={schedules}>
         {(list) =>
           list.length ? (
-            <div className="space-y-3">
+            <div className="space-y-4">
+              <BarMetricChart
+                title="Enabled schedules by day"
+                data={DAYS.map((day, idx) => ({
+                  label: tr(day),
+                  value: list.filter((s) => s.is_enabled && s.days_of_week.includes(idx + 1)).length,
+                  color: "#004e3b",
+                }))}
+              />
+              <div className="space-y-3">
               {list.map((s) => (
                 <Card key={s.id} className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -74,6 +84,7 @@ export default function SchedulesPage() {
                   </div>
                 </Card>
               ))}
+              </div>
             </div>
           ) : (
             <Card>

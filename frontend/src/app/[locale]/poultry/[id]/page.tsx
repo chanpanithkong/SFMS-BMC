@@ -4,15 +4,17 @@ import { AlertTriangle, ArrowLeft, Bird, Power, RotateCcw } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { MetricChart, type Point } from "@/components/charts";
+import { BarMetricChart, MetricChart, type Point } from "@/components/charts";
 import { Empty, Load, MetricTile, OnlineBadge, Segmented } from "@/components/common";
-import { useApi } from "@/components/live";
+import { useApi, useLive } from "@/components/live";
 import { Badge, Button, Card, PageHeader, PaginationBar, Section } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
+import { api } from "@/lib/api";
 import { FAILSAFES, PART_TYPES, POULTRY_EVENTS, REASONS, SOURCES } from "@/lib/labels";
-import type { Paged, PoultryZone, ZoneEvent } from "@/lib/types";
+import type { Output, Paged, PoultryZone, ZoneEvent } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
+import { ZONE_THEMES } from "@/lib/zone-colors";
 
 const DAY = 86400000;
 const RANGES = {
@@ -24,13 +26,29 @@ const RANGES = {
 export default function PoultryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const zone = useApi<PoultryZone>(`/poultry/zones/${id}`, ["device.", "sensor."]);
-  return <Load of={zone}>{(z) => <PoultryView zone={z} />}</Load>;
+  return <Load of={zone}>{(z) => <PoultryView zone={z} reload={zone.reload} />}</Load>;
 }
 
-function PoultryView({ zone }: { zone: PoultryZone }) {
-  const { tr, pick } = useAuth();
+function PoultryView({ zone, reload }: { zone: PoultryZone; reload: () => void }) {
+  const { tr, pick, can, errorText } = useAuth();
+  const { connected, notify } = useLive();
   const format = useFormat();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const canControl = can("control");
   const { node } = zone;
+
+  const sendOutput = async (o: Output, action: "on" | "off" | "auto") => {
+    setBusyId(o.id);
+    try {
+      await api(`/devices/${o.id}/commands`, "POST", action === "auto" ? { action } : { action, duration_sec: 3600 });
+      notify(tr("Command confirmed."));
+      reload();
+    } catch (err) {
+      notify(errorText(err), false);
+    } finally {
+      setBusyId(null);
+    }
+  };
   const r = node?.readings ?? {};
   const failsafes = node?.state.failsafes ?? [];
 
@@ -114,25 +132,40 @@ function PoultryView({ zone }: { zone: PoultryZone }) {
         />
       </div>
 
-      {/* Read-only outputs */}
-      <Section title="Outputs">
+      {/* Outputs (role-aware: controls shown for user/admin, read-only for viewer) */}
+      <Section title="Outputs" className={ZONE_THEMES.poultry.cardBg}>
         {zone.outputs.length ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            {zone.outputs.map((o) => (
-              <Card key={o.id} className="p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-semibold">{pick(o) || tr(PART_TYPES[o.type] ?? o.type)}</p>
-                  <Badge tone={!o.online ? "neutral" : o.on ? "emerald" : "neutral"}>
-                    <Power className="size-3" />
-                    {!o.online ? tr("Offline") : o.on ? tr("ON") : tr("OFF")}
-                  </Badge>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {o.source ? tr(SOURCES[o.source] ?? FAILSAFES[o.source] ?? o.source) : "–"}
-                  {o.remaining_sec ? ` · ${format.duration(o.remaining_sec)}` : ""}
-                </p>
-              </Card>
-            ))}
+            {zone.outputs.map((o) => {
+              const disabled = !connected || !o.online || o.maintenance || busyId === o.id;
+              return (
+                <Card key={o.id} className="p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold">{pick(o) || tr(PART_TYPES[o.type] ?? o.type)}</p>
+                    <Badge tone={!o.online ? "neutral" : o.on ? "emerald" : "neutral"}>
+                      <Power className="size-3" />
+                      {!o.online ? tr("Offline") : o.on ? tr("ON") : tr("OFF")}
+                    </Badge>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {o.source ? tr(SOURCES[o.source] ?? FAILSAFES[o.source] ?? o.source) : "–"}
+                    {o.remaining_sec ? ` · ${format.duration(o.remaining_sec)}` : ""}
+                  </p>
+                  {canControl && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <Button variant={o.on ? "outline" : "primary"} size="sm" disabled={disabled} onClick={() => void sendOutput(o, o.on ? "off" : "on")}>
+                        {o.on ? tr("Turn off") : tr("Turn on")}
+                      </Button>
+                      {o.source === "override" && (
+                        <Button variant="outline" size="sm" disabled={disabled} onClick={() => void sendOutput(o, "auto")}>
+                          {tr("Back to automatic")}
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </Card>
+              );
+            })}
           </div>
         ) : (
           <Empty text="No outputs configured." />
@@ -169,6 +202,17 @@ function PoultryView({ zone }: { zone: PoultryZone }) {
             <MetricChart title="Brooder temperature" unit="°C" digits={1} points={readings.data?.series.brooder_temp ?? []} from={from} to={anchor} gapMs={gap} range={[setpoint - 1, setpoint + 1]} />
             <MetricChart title="Drinking water temperature" unit="°C" digits={1} points={readings.data?.series.water_temp ?? []} from={from} to={anchor} gapMs={gap} />
           </div>
+          {zone.outputs.length > 0 && (
+            <BarMetricChart
+              title="Output status"
+              data={zone.outputs.map((o) => ({
+                label: pick(o) || tr(PART_TYPES[o.type] ?? o.type),
+                value: o.on ? 1 : 0,
+                color: o.on ? "#f59e0b" : "#cbd5e1",
+                detail: !o.online ? tr("Offline") : o.on ? tr("ON") : tr("OFF"),
+              }))}
+            />
+          )}
         </div>
       )}
 
