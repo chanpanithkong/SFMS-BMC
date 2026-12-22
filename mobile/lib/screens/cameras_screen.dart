@@ -1,83 +1,82 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/format.dart';
+import '../core/labels.dart';
+import '../core/theme.dart';
 import '../widgets/ui_kit.dart';
+import 'alerts_screen.dart';
 
-class CamerasScreen extends StatefulWidget {
+class CamerasScreen extends StatelessWidget {
   const CamerasScreen({super.key});
 
   @override
-  State<CamerasScreen> createState() => _CamerasScreenState();
+  Widget build(BuildContext context) => LiveList<List<Json>>(
+        events: const ['camera.'],
+        load: (api) async => asList(await api.request('/cameras')),
+        builder: (context, cameras, reload) {
+          final app = AppScope.of(context);
+          return [
+            if (cameras.isEmpty)
+              EmptyState(icon: Icons.videocam_off_rounded, title: app.tr('No cameras yet'), text: app.tr('An admin adds cameras on the website.'))
+            else
+              _Refresher(reload),
+            for (final c in cameras)
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    CardHeader(
+                      icon: Icons.videocam_rounded,
+                      color: Tone.info.color(context),
+                      title: app.pick(c),
+                      subtitle: c['zone'] == null ? null : app.pick(asMap(c['zone'])),
+                      trailing: c['online'] == null ? StatusBadge(app.tr('Checking')) : OnlineBadge(c['online'] == true),
+                    ),
+                    const SizedBox(height: 12),
+                    if (c['online'] == false) ...[
+                      Notice(app.tr(cameraReasons[c['reason']] ?? 'The camera cannot be reached. Check its address, its power and the network.'), tone: Tone.bad, icon: Icons.videocam_off_rounded),
+                      const SizedBox(height: 12),
+                    ],
+                    if (c['photo_ts'] != null)
+                      PhotoTile(path: '/cameras/${c['id']}/photo?t=${Uri.encodeQueryComponent('${c['photo_ts']}')}', title: app.pick(c), time: app.dateTime(c['photo_ts']))
+                    else
+                      Muted(app.tr('No photo yet')),
+                  ],
+                ),
+              ),
+          ];
+        },
+      );
 }
 
-class _CamerasScreenState extends State<CamerasScreen> {
-  List<Map<String, dynamic>> _cameras = [];
-  bool _loading = true;
-  int _refreshTick = 0;
+/// Asks for newer photos while the page is open.
+class _Refresher extends StatefulWidget {
+  const _Refresher(this.reload);
+
+  final Future<void> Function() reload;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _cameras.isEmpty) _load();
-  }
+  State<_Refresher> createState() => _RefresherState();
+}
 
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final list = await app.api.request('/cameras') as List<dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _cameras = list.whereType<Map<String, dynamic>>().toList();
-        _refreshTick++;
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
+class _RefresherState extends State<_Refresher> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) => widget.reload());
   }
 
   @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_cameras.isEmpty) return Center(child: Text(app.tr('No data yet.')));
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _cameras.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 14),
-        itemBuilder: (context, i) {
-          final c = _cameras[i];
-          final online = c['online'] == true;
-          final zone = c['zone'] as Map<String, dynamic>?;
-          return SectionCard(
-            title: app.pick(c),
-            subtitle: zone != null ? app.pick(zone) : null,
-            trailing: StatusBadge(label: online ? app.tr('Online') : app.tr('Offline'), tone: online ? BadgeTone.emerald : BadgeTone.rose),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AuthPhotoView(apiPath: '/cameras/${c['id']}/photo?t=$_refreshTick', height: 200),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () => setState(() => _refreshTick++),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: Text(app.tr('Refresh')),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
   }
+
+  @override
+  Widget build(BuildContext context) => Muted(AppScope.of(context).tr('The photos renew by themselves. Live video is on the website.'));
 }

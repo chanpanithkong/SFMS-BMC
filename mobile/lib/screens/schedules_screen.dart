@@ -1,106 +1,125 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/format.dart';
+import '../core/labels.dart';
+import '../core/theme.dart';
 import '../widgets/ui_kit.dart';
+import 'house_screen.dart';
 
-class SchedulesScreen extends StatefulWidget {
+class SchedulesScreen extends StatelessWidget {
   const SchedulesScreen({super.key});
 
   @override
-  State<SchedulesScreen> createState() => _SchedulesScreenState();
+  Widget build(BuildContext context) => LiveList<List<Json>>(
+        events: const ['schedule.'],
+        load: (api) async => asList(await api.request('/schedules'))..sort((a, b) => '${a['time_local']}'.compareTo('${b['time_local']}')),
+        builder: (context, items, reload) {
+          final app = AppScope.of(context);
+          return [
+            if (items.isEmpty) EmptyState(icon: Icons.event_available_rounded, title: app.tr('No schedules yet'), text: app.tr('Add schedules on the website. They then work by themselves.')),
+            for (final s in items) _ScheduleCard(s, key: ValueKey(s['id']), reload: reload),
+          ];
+        },
+      );
 }
 
-class _SchedulesScreenState extends State<SchedulesScreen> {
-  List<Map<String, dynamic>> _schedules = [];
-  bool _loading = true;
-  bool _busy = false;
+class _ScheduleCard extends StatefulWidget {
+  const _ScheduleCard(this.schedule, {super.key, required this.reload});
+
+  final Json schedule;
+  final Future<void> Function() reload;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _schedules.isEmpty) _load();
+  State<_ScheduleCard> createState() => _ScheduleCardState();
+}
+
+class _ScheduleCardState extends State<_ScheduleCard> {
+  bool? _wanted; // shown at once, until the server has answered
+
+  Future<void> _toggle(bool on) async {
+    setState(() => _wanted = on);
+    await act(context, (api) => api.request('/schedules/${widget.schedule['id']}', method: 'PATCH', body: {'is_enabled': on}));
+    await widget.reload();
+    if (mounted) setState(() => _wanted = null);
   }
 
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final list = await app.api.request('/schedules') as List<dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _schedules = list.whereType<Map<String, dynamic>>().toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  Future<void> _toggle(Map<String, dynamic> s, bool enabled) async {
-    final app = AppScope.of(context);
-    setState(() => _busy = true);
-    try {
-      await app.api.request('/schedules/${s['id']}', method: 'PATCH', body: {'is_enabled': enabled});
-      await _load();
-    } catch (e) {
-      if (mounted) showApiSnack(context, e, isError: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _delete(Map<String, dynamic> s) async {
-    final app = AppScope.of(context);
-    final ok = await showConfirmDialog(context, title: app.tr('Delete'), message: '${app.pick(s['device'] as Map<String, dynamic>?)} @ ${s['time_local']}', danger: true);
-    if (!ok) return;
-    setState(() => _busy = true);
-    try {
-      await app.api.request('/schedules/${s['id']}', method: 'DELETE');
-      await _load();
-    } catch (e) {
-      if (mounted) showApiSnack(context, e, isError: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  Future<void> _delete() async {
+    final app = AppScope.read(context);
+    final s = widget.schedule;
+    final ok = await confirmSheet(
+      context,
+      icon: Icons.delete_outline_rounded,
+      title: app.tr('Delete this schedule?'),
+      text: '${app.pick(asMap(s['device']))} · ${s['time_local']}',
+      action: app.tr('Delete'),
+      danger: true,
+    );
+    if (!ok || !mounted) return;
+    await act(context, (api) => api.request('/schedules/${s['id']}', method: 'DELETE'), done: app.tr('Deleted'));
+    await widget.reload();
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_schedules.isEmpty) return Center(child: Text(app.tr('No data yet.')));
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _schedules.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          final s = _schedules[i];
-          final device = s['device'] as Map<String, dynamic>?;
-          final zone = s['zone'] as Map<String, dynamic>?;
-          final enabled = s['is_enabled'] == true;
-          return Card(
-            child: ListTile(
-              title: Text('${app.pick(device)} · ${s['time_local']} (${(s['action'] ?? '').toString().toUpperCase()})',
-                  style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text(app.pick(zone)),
-              trailing: app.can('control')
-                  ? Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Switch(value: enabled, onChanged: _busy ? null : (v) => _toggle(s, v)),
-                        IconButton(icon: const Icon(Icons.delete_outline), onPressed: _busy ? null : () => _delete(s)),
-                      ],
-                    )
-                  : StatusBadge(label: enabled ? 'ON' : 'OFF', tone: enabled ? BadgeTone.emerald : BadgeTone.slate),
+    final s = widget.schedule;
+    final cs = Theme.of(context).colorScheme;
+    final on = _wanted ?? s['is_enabled'] == true;
+    final may = app.can('schedules') && (s['safety_class'] != 'high_power' || app.can('schedules.high_power'));
+    final chosen = (s['days_of_week'] as List? ?? const []).toSet();
+    final next = s['next'] is List && (s['next'] as List).isNotEmpty ? (s['next'] as List).first : null;
+    final minutes = ((s['duration_sec'] as num?) ?? 0) ~/ 60;
+    final place = Place.of(asMap(s['zone'])['type']);
+    return Opacity(
+      opacity: on ? 1 : 0.65,
+      child: AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('${s['time_local']}', style: const TextStyle(fontSize: 34, height: 1.2, fontWeight: FontWeight.w800))),
+                if (may) Switch(value: on, onChanged: _wanted == null ? _toggle : null) else StatusBadge(on ? app.tr('On') : app.tr('Off'), tone: on ? Tone.good : Tone.neutral),
+              ],
             ),
-          );
-        },
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (var d = 1; d <= 7; d++)
+                  Expanded(
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: chosen.contains(d) ? cs.primaryContainer : cs.surfaceContainerHighest.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(10)),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          app.tr(days[d - 1]),
+                          semanticsLabel: chosen.contains(d) ? app.tr(days[d - 1]) : '',
+                          style: TextStyle(fontSize: 11, height: 1.5, fontWeight: chosen.contains(d) ? FontWeight.w700 : FontWeight.w400, color: chosen.contains(d) ? cs.onPrimaryContainer : cs.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            CardHeader(
+              icon: outputIcon(s['device_type']),
+              color: place?.color(context) ?? cs.primary,
+              title: app.pick(asMap(s['device'])),
+              subtitle: [
+                app.tr(actions[s['action']] ?? 'Turn on'),
+                if (minutes > 0) app.tr('{n} min', {'n': minutes}),
+                app.pick(asMap(s['zone'])),
+              ].join(' · '),
+              trailing: may ? IconButton(tooltip: app.tr('Delete'), icon: const Icon(Icons.delete_outline_rounded), onPressed: _delete) : null,
+            ),
+            if (on && next != null) ...[const SizedBox(height: 8), Muted(app.tr('Next {time}', {'time': app.dateTime(next)}))],
+          ],
+        ),
       ),
     );
   }

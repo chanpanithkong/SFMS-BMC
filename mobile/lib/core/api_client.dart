@@ -127,8 +127,8 @@ class ShfApiClient {
     } catch (e) {
       throw ApiError(
         code: 'offline',
-        messageEn: 'No connection to the server ($baseUrl): $e',
-        messageKm: 'គ្មានការតភ្ជាប់ទៅម៉ាស៊ីនបម្រើទេ ($baseUrl): $e',
+        messageEn: 'No connection to the server. Check the Wi-Fi and the server address.',
+        messageKm: 'គ្មានការតភ្ជាប់ទៅម៉ាស៊ីនបម្រើទេ។ សូមពិនិត្យ Wi-Fi និងអាសយដ្ឋានម៉ាស៊ីនបម្រើ។',
       );
     }
   }
@@ -177,7 +177,21 @@ class ShfApiClient {
     await onRefreshCookieChanged?.call(null);
   }
 
+  Future<Map<String, dynamic>> changePassword(String current, String next) async {
+    final res = await _signedIn('POST', '/auth/change-password', body: {'current_password': current, 'new_password': next});
+    _captureRefreshCookie(res);
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    accessToken = data['access_token'] as String?;
+    return data;
+  }
+
   Future<dynamic> request(String path, {String method = 'GET', Object? body}) async {
+    final res = await _signedIn(method, path, body: body);
+    if (res.statusCode == 204 || res.body.isEmpty) return null;
+    return jsonDecode(res.body);
+  }
+
+  Future<http.Response> _signedIn(String method, String path, {Object? body}) async {
     var res = await _raw(method, path, body: body);
     if (res.statusCode == 401) {
       final err = _parseError(res);
@@ -190,8 +204,7 @@ class ShfApiClient {
       res = await _raw(method, path, body: body);
     }
     if (res.statusCode < 200 || res.statusCode >= 300) throw _parseError(res);
-    if (res.statusCode == 204 || res.body.isEmpty) return null;
-    return jsonDecode(res.body);
+    return res;
   }
 
   Future<Uint8List> getBytes(String path) async {

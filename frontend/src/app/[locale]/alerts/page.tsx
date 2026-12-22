@@ -1,12 +1,11 @@
 "use client";
 
-import { Bell, Check } from "lucide-react";
+import { Bell, BellRing, Check, CheckCircle2 } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { BarMetricChart } from "@/components/charts";
 import { Empty, Load, Segmented, SeverityBadge } from "@/components/common";
 import { useApi, useLive } from "@/components/live";
-import { Badge, Button, Card, PageHeader, PaginationBar, Select } from "@/components/ui";
+import { Badge, Button, Card, PageHeader, PaginationBar, Select, cn } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { api } from "@/lib/api";
 import { SEVERITIES } from "@/lib/labels";
@@ -103,23 +102,19 @@ export default function AlertsPage() {
       <Load of={alerts}>
         {(data) => (
           <div className="space-y-4">
-            <BarMetricChart
-              title="Alerts by severity"
-              data={[
-                { label: tr("Critical"), value: data.items.filter((a) => a.severity === "critical").length, color: "#e11d48" },
-                { label: tr("Warning"), value: data.items.filter((a) => a.severity === "warning").length, color: "#f59e0b" },
-                { label: tr("Info"), value: data.items.filter((a) => a.severity === "info").length, color: "#3b82f6" },
-              ]}
-            />
             <Card>
             {data.items.length ? (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-border/70">
                 {data.items.map((a) => (
-                  <li key={a.id} className="space-y-1.5 p-4">
+                  <li key={a.id} className="flex gap-3.5 p-4 sm:px-5">
+                    <span aria-hidden className={cn("grid size-11 shrink-0 place-items-center rounded-lg", a.cleared_at ? "bg-success-soft text-success" : a.severity === "critical" ? "bg-danger-soft text-danger" : a.severity === "warning" ? "bg-warning-soft text-warning" : "bg-info-soft text-info")}>
+                      {a.cleared_at ? <CheckCircle2 className="size-5" /> : <BellRing className="size-5" />}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <SeverityBadge severity={a.severity} />
-                        <span className="font-medium">{pick(a.details, "title")}</span>
+                        <span className="font-bold">{pick(a.details, "title")}</span>
                         {a.cleared_at ? (
                           <Badge tone="emerald">{tr("Cleared")}</Badge>
                         ) : a.acked_at ? (
@@ -131,8 +126,7 @@ export default function AlertsPage() {
                       <div className="flex items-center gap-2">
                         {canAck && !a.cleared_at && !a.acked_at && (
                           <Button
-                            variant="outline"
-                            size="sm"
+                            variant="soft"
                             disabled={!connected || busyId === a.id}
                             onClick={() => void acknowledge(a.id)}
                           >
@@ -166,11 +160,12 @@ export default function AlertsPage() {
                         </span>
                       )}
                     </div>
+                    </div>
                   </li>
                 ))}
               </ul>
             ) : (
-              <Empty text="No alerts match these filters." />
+              <Empty icon={CheckCircle2} text="No alerts match these filters." />
             )}
             <PaginationBar page={data.page} total={data.total} pageSize={data.page_size} onPage={setPage} />
             </Card>

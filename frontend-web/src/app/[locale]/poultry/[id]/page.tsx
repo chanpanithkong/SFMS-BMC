@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Egg, RotateCcw, Settings2, Wrench } from "lucide-react";
+import { ArrowLeft, CalendarClock, Egg, RotateCcw, Settings2, ToggleRight, Wrench } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
@@ -9,6 +9,7 @@ import { MetricChart, type Point } from "@/components/charts";
 import { Empty, Load, OnlineBadge, Segmented } from "@/components/common";
 import { BROODER_CUT_OFF, COOP_METRICS, CoopValue, Failsafes, useSensorName } from "@/components/farm";
 import { MaintenanceDialog } from "@/components/hydro-dialogs";
+import { PLACES } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
 import { OutputRow } from "@/components/outputs";
 import { PoultrySettingsDialog } from "@/components/poultry-settings";
@@ -40,13 +41,14 @@ function CoopView({ zone, reload }: { zone: PoultryZone; reload: () => void }) {
 
   return (
     <>
-      <Link href="/poultry" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <Link href="/poultry" className="mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
         <ArrowLeft className="size-4" />
         {tr("All coops")}
       </Link>
       <PageHeader
         title={pick(zone)}
         icon={Egg}
+        tone={PLACES.poultry.tone}
         action={
           <>
             {can("maintenance") && node && (
@@ -72,7 +74,7 @@ function CoopView({ zone, reload }: { zone: PoultryZone; reload: () => void }) {
           {(node.state.maintenance_sec ?? 0) > 0 && <Badge tone="amber">{tr("Maintenance mode")}</Badge>}
         </div>
       ) : (
-        <p className="mb-4 rounded-lg border border-border bg-card p-4 text-sm">{tr("This zone has no device yet. An admin can register one under Devices.")}</p>
+        <p className="mb-4 rounded-xl border border-border bg-card p-5 text-sm">{tr("This zone has no device yet. An admin can register one under Devices.")}</p>
       )}
       <div className="mb-4 empty:hidden">
         <Failsafes zone={zone} />
@@ -80,9 +82,9 @@ function CoopView({ zone, reload }: { zone: PoultryZone; reload: () => void }) {
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {COOP_METRICS.map((m) => (
-          <Card key={m} className="p-4">
+          <Card key={m} className="flex flex-col p-2">
             <CoopValue zone={zone} metric={m} large />
-            <p className="mt-2 text-xs text-muted-foreground">
+            <p className="px-3 py-2 text-xs text-muted-foreground empty:hidden">
               {m === "temperature" && tr("Fan on above {on} °C, off below {off} °C", { on: s.fan_on, off: s.fan_off })}
               {m === "brooder_temp" && tr("Target {value} °C", { value: setpoint })}
             </p>
@@ -92,18 +94,18 @@ function CoopView({ zone, reload }: { zone: PoultryZone; reload: () => void }) {
 
       <ZoneCameras zoneId={zone.id} className="mb-5" />
       <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
-        <Section title="Fan, heat lamp and lights" description="A manual command ends by itself. Then the automatic rules continue." flush>
+        <Section title="Fan, heat lamp and lights" description="A manual command ends by itself. Then the automatic rules continue." icon={ToggleRight} flush>
           {zone.outputs.length ? (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/70">
               {zone.outputs.map((o) => (
-                <OutputRow key={o.id} output={o} poultry onChange={reload} />
+                <OutputRow key={o.id} output={o} onChange={reload} />
               ))}
             </ul>
           ) : (
             <Empty text="No data" />
           )}
         </Section>
-        <Section title="Programmes">
+        <Section title="Programmes" icon={CalendarClock}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-sm">
             <dt className="text-muted-foreground">{tr("Lights")}</dt>
             <dd>{s.light_hours === 0 ? tr("Always off") : s.light_hours === 24 ? tr("Always on") : tr("{from} to {to}, {hours} hours", { from: s.lights_on, to: until, hours: s.light_hours })}</dd>
@@ -154,7 +156,7 @@ function History({ zone, nodeId, setpoint }: { zone: PoultryZone; nodeId: string
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{tr("History")}</h2>
+        <h2 className="text-lg font-bold tracking-tight">{tr("History")}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             label="Period"
@@ -219,11 +221,11 @@ function Events({ zone }: { zone: PoultryZone }) {
         {(d) =>
           d.items.length ? (
             <div className="px-4 pb-3 sm:px-5">
-              <ul className="divide-y divide-border text-sm">
+              <ul className="divide-y divide-border/70 text-sm">
                 {d.items.map((e) => (
-                  <li key={e.id} className="grid gap-x-4 py-2.5 sm:grid-cols-[11rem_11rem_1fr]">
+                  <li key={e.id} className="grid gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[11rem_11rem_1fr]">
                     <span className="text-muted-foreground tabular-nums">{format.seconds(e.ts)}</span>
-                    <span className="font-medium">{tr(POULTRY_EVENTS[e.type] ?? e.type)}</span>
+                    <span className="font-semibold">{tr(POULTRY_EVENTS[e.type] ?? e.type)}</span>
                     <span className="min-w-0 break-words">{describe(e)}</span>
                   </li>
                 ))}

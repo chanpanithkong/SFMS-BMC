@@ -23,3 +23,24 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-400.ttf
+          weight: 400
+        - asset: assets/fonts/Geist-500.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-600.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-700.ttf
+          weight: 700
+        - asset: assets/fonts/Geist-800.ttf
+          weight: 800
+    - family: NotoSansKhmer
+      fonts:
+        - asset: assets/fonts/NotoSansKhmer-400.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSansKhmer-600.ttf
+          weight: 600
+        - asset: assets/fonts/NotoSansKhmer-700.ttf
+          weight: 700

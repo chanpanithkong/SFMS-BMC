@@ -1,11 +1,12 @@
 "use client";
 
-import { Egg, House as HouseIcon, PowerOff, TriangleAlert } from "lucide-react";
+import { ChevronRight, CupSoda, Droplet, Egg, Heater, House as HouseIcon, PowerOff, Thermometer, TriangleAlert } from "lucide-react";
 import React from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Empty, OnlineBadge, useAction } from "@/components/common";
+import { Bubble, PLACES } from "@/components/kit";
 import { useLive } from "@/components/live";
-import { OutputRow } from "@/components/outputs";
+import { OutputTile } from "@/components/outputs";
 import { Badge, Button, Card, cn } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
@@ -29,24 +30,28 @@ export function HouseZone({ zone, onChange }: { zone: Zone; onChange: () => void
     });
     onChange();
   };
+  const on = outputs.filter((o) => o.on && o.online).length;
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-        <h2 className="flex min-w-0 items-center gap-2 break-words text-base font-semibold">
-          <HouseIcon className="size-4 shrink-0 text-primary" />
-          {pick(zone)}
-        </h2>
+    <Card>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <Bubble icon={HouseIcon} tone={PLACES.house.tone} />
+          <div className="min-w-0">
+            <h3 className="break-words text-base font-bold">{pick(zone)}</h3>
+            <p className="text-sm text-muted-foreground">{on ? tr("Switched on: {n}", { n: on }) : tr("Everything is off")}</p>
+          </div>
+        </div>
         {can("control") && simple.length > 0 && (
-          <Button variant="outline" size="lg" disabled={busy || !connected} onClick={() => void allOff()}>
+          <Button variant="soft" size="lg" disabled={busy || !connected} onClick={() => void allOff()}>
             <PowerOff className="size-4" />
             {tr("All lamps and fans off")}
           </Button>
         )}
       </div>
       {outputs.length ? (
-        <ul className="divide-y divide-border">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 px-4 pb-4 sm:grid-cols-[repeat(auto-fill,minmax(190px,1fr))] sm:px-5 sm:pb-5">
           {outputs.map((o) => (
-            <OutputRow key={o.id} output={o} onChange={onChange} />
+            <OutputTile key={o.id} output={o} onChange={onChange} />
           ))}
         </ul>
       ) : (
@@ -57,6 +62,7 @@ export function HouseZone({ zone, onChange }: { zone: Zone; onChange: () => void
 }
 
 export const COOP_METRICS = ["temperature", "humidity", "brooder_temp", "water_temp"] as const;
+const METRIC_ICONS = { temperature: Thermometer, humidity: Droplet, brooder_temp: Heater, water_temp: CupSoda } as const;
 export type CoopMetric = (typeof COOP_METRICS)[number];
 export const BROODER_CUT_OFF = 38; // fixed in the firmware (FR-POULTRY-09)
 
@@ -86,18 +92,24 @@ export function CoopValue({ zone, metric, large }: { zone: PoultryZone; metric: 
   const { tr } = useAuth();
   const format = useFormat();
   const name = useSensorName(zone);
+  const Icon = METRIC_ICONS[metric];
   const reading = zone.node?.readings[metric];
   const { text, tone } = coopJudge(zone, metric);
   return (
-    <div className="min-w-0">
-      <p className="break-words text-xs text-muted-foreground">{name(metric)}</p>
-      <p className={cn("font-semibold tabular-nums", large ? "text-2xl" : "text-lg", tone === "slate" && "text-muted-foreground")}>
-        {format.number(reading?.value, metric === "humidity" ? 0 : 1)}
-        <span className="ml-1 text-xs font-normal text-muted-foreground">{metric === "humidity" ? "%" : "°C"}</span>
+    <div className="flex h-full min-w-0 flex-col rounded-lg bg-foreground/[0.035] p-3">
+      <p className="flex items-start gap-1.5 text-xs font-medium text-muted-foreground">
+        <Icon aria-hidden className="mt-px size-4 shrink-0 text-poultry" />
+        <span className="min-w-0 break-words">{name(metric)}</span>
       </p>
-      <Badge tone={tone} className="mt-1 whitespace-normal">
-        {tr(text)}
-      </Badge>
+      <p className={cn("mt-1 font-bold tabular-nums", large ? "text-3xl" : "text-xl", tone === "slate" && "text-muted-foreground")}>
+        {format.number(reading?.value, metric === "humidity" ? 0 : 1)}
+        <span className="ml-1 text-sm font-medium text-muted-foreground">{metric === "humidity" ? "%" : "°C"}</span>
+      </p>
+      <div className="mt-auto pt-2">
+        <Badge tone={tone} className="whitespace-normal">
+          {tr(text)}
+        </Badge>
+      </div>
     </div>
   );
 }
@@ -112,7 +124,7 @@ export function Failsafes({ zone }: { zone: PoultryZone }) {
   return (
     <ul className="space-y-2" aria-label={tr("Active safety rules")}>
       {active.map((f) => (
-        <li key={f} className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-sm font-medium text-warning">
+        <li key={f} className="flex gap-2.5 rounded-xl border border-warning/25 bg-warning-soft px-4 py-3 text-sm font-semibold text-warning">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           {tr(FAILSAFES[f] ?? f)}
         </li>
@@ -125,20 +137,19 @@ export function CoopCard({ zone }: { zone: PoultryZone }) {
   const { tr, pick } = useAuth();
   return (
     <Card interactive className="h-full">
-      <Link href={`/poultry/${zone.id}`} className="block h-full rounded-xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex min-w-0 items-center gap-2 break-words text-base font-semibold">
-            <Egg className="size-4 shrink-0 text-primary" />
-            {pick(zone)}
-          </h3>
+      <Link href={`/poultry/${zone.id}`} className="block h-full rounded-xl p-4 sm:p-5">
+        <div className="flex items-center gap-3.5">
+          <Bubble icon={Egg} tone={PLACES.poultry.tone} />
+          <h3 className="min-w-0 flex-1 break-words text-base font-bold">{pick(zone)}</h3>
           {zone.node ? <OnlineBadge online={zone.node.online} /> : <Badge tone="slate">{tr("No device")}</Badge>}
+          <ChevronRight aria-hidden className="-ml-1.5 size-5 shrink-0 text-muted-foreground" />
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-2">
           {COOP_METRICS.map((m) => (
             <CoopValue key={m} zone={zone} metric={m} />
           ))}
         </div>
-        <div className="mt-4 flex flex-wrap gap-1.5 border-t border-border pt-3">
+        <div className="mt-4 flex flex-wrap gap-1.5">
           {zone.outputs.map((o) => (
             <Badge key={o.id} tone={o.online && o.on ? "emerald" : "slate"} className="whitespace-normal">
               {`${pick(o)}: ${o.on === null || !o.online ? tr("Unknown") : o.on ? tr("On") : tr("Off")}`}

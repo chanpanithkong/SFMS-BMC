@@ -10,7 +10,6 @@ export interface ThemePreset {
   id: ThemeColorId;
   label: string;
   swatch: string;
-  bgPreview: string;
 }
 
 export interface FontScaleOption {
@@ -21,11 +20,11 @@ export interface FontScaleOption {
 }
 
 export const THEME_PRESETS: ThemePreset[] = [
-  { id: "emerald", label: msg("Emerald"), swatch: "#004e3b", bgPreview: "#f4f4f2" },
-  { id: "ocean", label: msg("Ocean"), swatch: "#1e40af", bgPreview: "#f1f5f9" },
-  { id: "amber", label: msg("Amber"), swatch: "#9a3412", bgPreview: "#faf7f2" },
-  { id: "rose", label: msg("Rose"), swatch: "#9f1239", bgPreview: "#faf5f6" },
-  { id: "indigo", label: msg("Indigo"), swatch: "#3730a3", bgPreview: "#f3f4fa" },
+  { id: "emerald", label: msg("Emerald"), swatch: "#00695f" },
+  { id: "ocean", label: msg("Ocean"), swatch: "#1d5fc4" },
+  { id: "amber", label: msg("Amber"), swatch: "#a04a12" },
+  { id: "rose", label: msg("Rose"), swatch: "#b02a4c" },
+  { id: "indigo", label: msg("Indigo"), swatch: "#4b47b8" },
 ];
 
 export const FONT_SCALES: FontScaleOption[] = [

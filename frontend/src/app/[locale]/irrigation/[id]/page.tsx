@@ -1,20 +1,21 @@
 "use client";
 
-import { ArrowLeft, CloudRain, Droplets, Play, RotateCcw, Square } from "lucide-react";
+import { ArrowLeft, CloudRain, Droplets, RotateCcw, ScrollText, Square, Trees } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { BarMetricChart, MetricChart, type Mark, type Point } from "@/components/charts";
+import { MetricChart, type Mark, type Point } from "@/components/charts";
 import { Empty, Load, OnlineBadge, Segmented } from "@/components/common";
+import { Bubble, PLACES } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
-import { Badge, Button, PageHeader, PaginationBar, Section } from "@/components/ui";
+import { Badge, Button, PageHeader, PaginationBar, Section, cn } from "@/components/ui";
+import { MoistureBar } from "@/components/zone-cards";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
 import { api } from "@/lib/api";
 import { BED_MODES, BED_STATES, IRRIGATION_EVENTS, REASONS, TRIGGERS } from "@/lib/labels";
 import type { IrrigationZone, Paged, ZoneEvent } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
-import { ZONE_THEMES } from "@/lib/zone-colors";
 
 const DAY = 86400000;
 const RANGES = {
@@ -95,18 +96,19 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
 
   return (
     <div className="space-y-5">
-      <Link href="/irrigation" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <Link href="/irrigation" className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
         <ArrowLeft className="size-4" />
         {tr("All gardens")}
       </Link>
 
       <PageHeader
         title={pick(zone)}
-        icon={Droplets}
+        icon={PLACES.irrigation.icon}
+        tone={PLACES.irrigation.tone}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {canControl && node && (
-              <Button variant="danger" size="sm" disabled={busyId === "all" || !connected || !node.online} onClick={() => void stopAll()}>
+              <Button variant="danger" disabled={busyId === "all" || !connected || !node.online} onClick={() => void stopAll()}>
                 <Square className="size-3.5" />
                 {tr("Stop all")}
               </Button>
@@ -134,66 +136,68 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
       )}
 
       {/* Beds list (role-aware: Water/Stop controls for user/admin, read-only for viewer) */}
-      <Section title="Beds" flush className={ZONE_THEMES.irrigation.cardBg}>
+      <Section title="Beds" icon={Trees}>
         {zone.beds.length ? (
-          <ul className="divide-y divide-sky-200/70">
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {zone.beds.map((b) => {
               const usedMin = Math.round((b.used_sec ?? 0) / 60);
+              const limit = b.settings.daily_limit_min;
+              const busy = b.valve_on || (!!b.state && ["queued", "opening", "soaking"].includes(b.state));
               const disabled = !connected || !node?.online || busyId === b.id;
               return (
-                <li key={b.id} className="space-y-2 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">{pick(b)}</span>
-                      <Badge tone={b.valve_on ? "emerald" : b.state === "queued" || b.state === "soaking" ? "blue" : "neutral"}>
-                        {b.state ? tr(BED_STATES[b.state] ?? b.state) : tr("Idle")}
-                      </Badge>
-                      {b.remaining_sec ? <Badge tone="blue">{format.duration(b.remaining_sec)}</Badge> : null}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <div className="text-sm font-medium tabular-nums">
-                        {b.probe ? (
-                          b.moisture_fault ? (
-                            <Badge tone="red">{tr("Probe fault")}</Badge>
-                          ) : (
-                            <span>{format.number(b.moisture, 0)} %</span>
-                          )
-                        ) : (
-                          <span className="text-xs text-muted-foreground">{tr("No probe")}</span>
-                        )}
-                      </div>
-                      {canControl && node && (
-                        b.valve_on || b.state === "queued" || b.state === "opening" || b.state === "soaking" ? (
-                          <Button variant="outline" size="sm" disabled={disabled} onClick={() => void stopBed(b.id)}>
-                            <Square className="size-3" />
-                            {tr("Stop")}
-                          </Button>
-                        ) : (
-                          <Button variant="primary" size="sm" disabled={disabled} onClick={() => void runBed(b.id)}>
-                            <Play className="size-3" />
-                            {tr("Water 10 min")}
-                          </Button>
-                        )
-                      )}
+                <li key={b.id} className={cn("flex min-w-0 flex-col rounded-xl border p-4", b.valve_on ? "border-irrigation/50 bg-irrigation/[0.08]" : "border-border/70 bg-foreground/[0.02]")}>
+                  <div className="flex items-start gap-3">
+                    <Bubble icon={Trees} tone={b.valve_on ? "bg-irrigation text-white" : PLACES.irrigation.tone} />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words font-bold">{pick(b)}</h3>
+                      <p className="text-xs text-muted-foreground">{tr(BED_MODES[b.settings.mode] ?? b.settings.mode)}</p>
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground tabular-nums">
-                    <span>{tr(BED_MODES[b.settings.mode] ?? b.settings.mode)}</span>
-                    <span>
-                      {`${tr("Today")}: ${usedMin} / ${b.settings.daily_limit_min} min`}
-                    </span>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    <Badge tone={b.valve_on ? "emerald" : busy ? "blue" : "neutral"}>{b.state ? tr(BED_STATES[b.state] ?? b.state) : tr("Idle")}</Badge>
+                    {b.remaining_sec ? <Badge tone="blue">{format.duration(b.remaining_sec)}</Badge> : null}
+                    {b.probe && b.moisture_fault && <Badge tone="red">{tr("Probe fault")}</Badge>}
+                  </div>
+                  {b.probe && !b.moisture_fault ? (
+                    <div className="mt-4">
+                      <div className="mb-1.5 flex items-baseline justify-between text-sm">
+                        <span className="text-muted-foreground">{tr("Soil moisture")}</span>
+                        <span className="text-xl font-bold tabular-nums">{format.number(b.moisture, 0)} %</span>
+                      </div>
+                      <MoistureBar bed={b} />
+                    </div>
+                  ) : (
+                    !b.probe && <p className="mt-4 text-sm text-muted-foreground">{tr("No probe")}</p>
+                  )}
+                  <dl className="mt-4 mb-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs tabular-nums [&>dt]:text-muted-foreground">
+                    <dt>{tr("Today")}</dt>
+                    <dd className={cn("font-medium", usedMin >= limit && "text-danger")}>{`${usedMin} / ${format.duration(limit * 60)}`}</dd>
                     {b.next.length > 0 && (
-                      <span>
-                        {tr("Next")}: {format.dateTime(b.next[0])}
-                      </span>
+                      <>
+                        <dt>{tr("Next")}</dt>
+                        <dd className="font-medium">{format.dateTime(b.next[0])}</dd>
+                      </>
                     )}
                     {b.probe?.calibrated_at && (
-                      <span>
-                        {tr("Calibrated")}: {format.date(b.probe.calibrated_at)}
-                      </span>
+                      <>
+                        <dt>{tr("Calibrated")}</dt>
+                        <dd className="font-medium">{format.date(b.probe.calibrated_at)}</dd>
+                      </>
                     )}
-                  </div>
+                  </dl>
+                  {canControl &&
+                    node &&
+                    (busy ? (
+                      <Button variant="outline" className="mt-auto w-full" disabled={disabled} onClick={() => void stopBed(b.id)}>
+                        <Square className="size-4" />
+                        {tr("Stop")}
+                      </Button>
+                    ) : (
+                      <Button className="mt-auto w-full" disabled={disabled} onClick={() => void runBed(b.id)}>
+                        <Droplets className="size-4" />
+                        {tr("Water 10 min")}
+                      </Button>
+                    ))}
                 </li>
               );
             })}
@@ -203,28 +207,11 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
         )}
       </Section>
 
-      {/* Daily watering usage bar chart for all beds */}
-      {zone.beds.length > 0 && (
-        <BarMetricChart
-          title="Daily watering usage"
-          unit="min"
-          data={zone.beds.map((b) => {
-            const usedMin = Math.round((b.used_sec ?? 0) / 60);
-            return {
-              label: pick(b),
-              value: usedMin,
-              color: usedMin >= b.settings.daily_limit_min ? "#e11d48" : b.valve_on ? "#10b981" : "#0284c7",
-              detail: `${usedMin} / ${b.settings.daily_limit_min} min`,
-            };
-          })}
-        />
-      )}
-
       {/* Soil moisture history */}
       {node && bedsWithProbes.length > 0 && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">{tr("Soil moisture history")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{tr("Soil moisture history")}</h2>
             <div className="flex items-center gap-2">
               <Segmented
                 label="Period"
@@ -273,11 +260,11 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
       )}
 
       {/* Recent events */}
-      <Section title="Recent events" flush>
+      <Section title="Recent events" icon={ScrollText} flush>
         {events.data?.items.length ? (
-          <ul className="divide-y divide-border text-sm">
+          <ul className="divide-y divide-border/70 text-sm">
             {events.data.items.map((ev) => (
-              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge>{tr(IRRIGATION_EVENTS[ev.type] ?? ev.type)}</Badge>
                   {ev.details.trigger ? <span className="text-xs text-muted-foreground">{tr(TRIGGERS[String(ev.details.trigger)] ?? String(ev.details.trigger))}</span> : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Droplets, RotateCcw, Settings2, Wrench } from "lucide-react";
+import { ArrowLeft, Droplets, RotateCcw, Settings2, Shrub, Wrench } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
@@ -8,7 +8,8 @@ import { ZoneCameras } from "@/components/cameras";
 import { MetricChart, type Mark, type Point } from "@/components/charts";
 import { Empty, Load, Segmented } from "@/components/common";
 import { MaintenanceDialog } from "@/components/hydro-dialogs";
-import { BedRow, GardenStatus, StopAllButton, ZoneSettingsDialog } from "@/components/irrigation";
+import { BedCard, BEDS, GardenStatus, StopAllButton, ZoneSettingsDialog } from "@/components/irrigation";
+import { PLACES } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
 import { Badge, Button, PageHeader, PaginationBar, Section } from "@/components/ui";
 import { msg } from "@/i18n/key";
@@ -35,13 +36,14 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
   const { node } = zone;
   return (
     <>
-      <Link href="/irrigation" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <Link href="/irrigation" className="mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
         <ArrowLeft className="size-4" />
         {tr("All gardens")}
       </Link>
       <PageHeader
         title={pick(zone)}
         icon={Droplets}
+        tone={PLACES.irrigation.tone}
         action={
           <>
             {can("control") && node && <StopAllButton zone={zone} onDone={reload} />}
@@ -67,15 +69,15 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
           {!zone.settings_applied && <Badge tone="amber">{tr("New settings are not yet confirmed by the device")}</Badge>}
         </div>
       ) : (
-        <p className="mb-4 rounded-lg border border-border bg-card p-4 text-sm">{tr("This zone has no device yet. An admin can register one under Devices.")}</p>
+        <p className="mb-4 rounded-xl border border-border bg-card p-5 text-sm">{tr("This zone has no device yet. An admin can register one under Devices.")}</p>
       )}
 
       <ZoneCameras zoneId={zone.id} className="mb-5" />
-      <Section title="Beds" description="Water now runs for the minutes you choose. The device stops at the run and daily limits of each bed." flush className="mb-5">
+      <Section title="Beds" description="Water now runs for the minutes you choose. The device stops at the run and daily limits of each bed." icon={Shrub} className="mb-5">
         {zone.beds.length ? (
-          <ul className="divide-y divide-border">
+          <ul className={BEDS}>
             {zone.beds.map((b) => (
-              <BedRow key={b.id} zone={zone} bed={b} onChange={reload} />
+              <BedCard key={b.id} zone={zone} bed={b} onChange={reload} />
             ))}
           </ul>
         ) : (
@@ -134,7 +136,7 @@ function History({ zone, nodeId }: { zone: IrrigationZone; nodeId: string }) {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{tr("Soil moisture history")}</h2>
+        <h2 className="text-lg font-bold tracking-tight">{tr("Soil moisture history")}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             label="Period"
@@ -209,11 +211,11 @@ function Events({ zone }: { zone: IrrigationZone }) {
         {(d) =>
           d.items.length ? (
             <div className="px-4 pb-3 sm:px-5">
-              <ul className="divide-y divide-border text-sm">
+              <ul className="divide-y divide-border/70 text-sm">
                 {d.items.map((e) => (
-                  <li key={e.id} className="grid gap-x-4 py-2.5 sm:grid-cols-[11rem_9rem_1fr]">
+                  <li key={e.id} className="grid gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[11rem_9rem_1fr]">
                     <span className="text-muted-foreground tabular-nums">{format.seconds(e.ts)}</span>
-                    <span className="font-medium">{tr(IRRIGATION_EVENTS[e.type] ?? e.type)}</span>
+                    <span className="font-semibold">{tr(IRRIGATION_EVENTS[e.type] ?? e.type)}</span>
                     <span className="min-w-0 break-words">{describe(e)}</span>
                   </li>
                 ))}

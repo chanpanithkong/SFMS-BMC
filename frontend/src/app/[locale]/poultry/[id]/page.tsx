@@ -1,20 +1,21 @@
 "use client";
 
-import { AlertTriangle, ArrowLeft, Bird, Power, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Power, RotateCcw, ScrollText, ToggleRight } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { BarMetricChart, MetricChart, type Point } from "@/components/charts";
+import { MetricChart, type Point } from "@/components/charts";
 import { Empty, Load, MetricTile, OnlineBadge, Segmented } from "@/components/common";
+import { Bubble, PLACES } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
-import { Badge, Button, Card, PageHeader, PaginationBar, Section } from "@/components/ui";
+import { Badge, Button, PageHeader, PaginationBar, Section, cn } from "@/components/ui";
+import { judge, OUTPUT_ICONS } from "@/components/zone-cards";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
 import { api } from "@/lib/api";
 import { FAILSAFES, PART_TYPES, POULTRY_EVENTS, REASONS, SOURCES } from "@/lib/labels";
-import type { Output, Paged, PoultryZone, ZoneEvent } from "@/lib/types";
+import type { Output, Paged, PoultryZone, Reading, ZoneEvent } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
-import { ZONE_THEMES } from "@/lib/zone-colors";
 
 const DAY = 86400000;
 const RANGES = {
@@ -27,6 +28,12 @@ export default function PoultryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const zone = useApi<PoultryZone>(`/poultry/zones/${id}`, ["device.", "sensor."]);
   return <Load of={zone}>{(z) => <PoultryView zone={z} reload={zone.reload} />}</Load>;
+}
+
+/** A value without limits: only whether its sensor works. */
+function plain(reading: Reading | undefined) {
+  const judged = judge(reading, -Infinity, Infinity);
+  return judged.tone === "emerald" ? undefined : judged;
 }
 
 function PoultryView({ zone, reload }: { zone: PoultryZone; reload: () => void }) {
@@ -70,14 +77,15 @@ function PoultryView({ zone, reload }: { zone: PoultryZone; reload: () => void }
 
   return (
     <div className="space-y-5">
-      <Link href="/poultry" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <Link href="/poultry" className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
         <ArrowLeft className="size-4" />
         {tr("All poultry zones")}
       </Link>
 
       <PageHeader
         title={pick(zone)}
-        icon={Bird}
+        icon={PLACES.poultry.icon}
+        tone={PLACES.poultry.tone}
         action={node && <OnlineBadge online={node.online} />}
       />
 
@@ -90,7 +98,7 @@ function PoultryView({ zone, reload }: { zone: PoultryZone; reload: () => void }
       )}
 
       {failsafes.length > 0 && (
-        <div className="rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning">
+        <div className="rounded-xl bg-warning-soft p-4 text-sm text-warning">
           <p className="mb-1 flex items-center gap-2 font-semibold">
             <AlertTriangle className="size-4 shrink-0" />
             {tr("Active safety rules")}
@@ -103,80 +111,78 @@ function PoultryView({ zone, reload }: { zone: PoultryZone; reload: () => void }
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <MetricTile
           label={tr("Air temperature")}
-          value={r.temperature?.quality === "fault" ? tr("Fault") : format.number(r.temperature?.value, 1)}
-          unit={r.temperature?.quality === "fault" ? undefined : "°C"}
+          value={format.number(r.temperature?.value, 1)}
+          unit="°C"
+          badge={judge(r.temperature, -Infinity, zone.settings.fan_on)}
           sub={tr("Fan ON above {on} °C / OFF below {off} °C", { on: zone.settings.fan_on, off: zone.settings.fan_off })}
-          tone={r.temperature?.quality === "fault" ? "bad" : (r.temperature?.value ?? 0) >= zone.settings.fan_on ? "warn" : "neutral"}
         />
-        <MetricTile
-          label={tr("Humidity")}
-          value={r.humidity?.quality === "fault" ? tr("Fault") : format.number(r.humidity?.value, 0)}
-          unit={r.humidity?.quality === "fault" ? undefined : "%"}
-          tone={r.humidity?.quality === "fault" ? "bad" : "neutral"}
-        />
+        <MetricTile label={tr("Humidity")} value={format.number(r.humidity?.value, 0)} unit="%" badge={plain(r.humidity)} />
         <MetricTile
           label={tr("Brooder temperature")}
-          value={r.brooder_temp?.quality === "fault" ? tr("Fault") : format.number(r.brooder_temp?.value, 1)}
-          unit={r.brooder_temp?.quality === "fault" ? undefined : "°C"}
+          value={format.number(r.brooder_temp?.value, 1)}
+          unit="°C"
+          badge={judge(r.brooder_temp, setpoint - 2, setpoint + 2)}
           sub={tr("Target {setpoint} °C", { setpoint })}
-          tone={r.brooder_temp?.quality === "fault" ? "bad" : "neutral"}
         />
-        <MetricTile
-          label={tr("Drinking water temperature")}
-          value={r.water_temp?.quality === "fault" ? tr("Fault") : format.number(r.water_temp?.value, 1)}
-          unit={r.water_temp?.quality === "fault" ? undefined : "°C"}
-          tone={r.water_temp?.quality === "fault" ? "bad" : "neutral"}
-        />
+        <MetricTile label={tr("Drinking water temperature")} value={format.number(r.water_temp?.value, 1)} unit="°C" badge={plain(r.water_temp)} />
       </div>
 
       {/* Outputs (role-aware: controls shown for user/admin, read-only for viewer) */}
-      <Section title="Outputs" className={ZONE_THEMES.poultry.cardBg}>
+      <Section title="Outputs" icon={ToggleRight}>
         {zone.outputs.length ? (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <ul className="grid gap-3 md:grid-cols-3">
             {zone.outputs.map((o) => {
-              const disabled = !connected || !o.online || o.maintenance || busyId === o.id;
+              const on = o.online && !!o.on;
+              const mode = o.source === "override" ? (o.on ? "on" : "off") : "auto";
+              const name = pick(o) || tr(PART_TYPES[o.type] ?? o.type);
               return (
-                <Card key={o.id} className="p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-semibold">{pick(o) || tr(PART_TYPES[o.type] ?? o.type)}</p>
-                    <Badge tone={!o.online ? "neutral" : o.on ? "emerald" : "neutral"}>
-                      <Power className="size-3" />
-                      {!o.online ? tr("Offline") : o.on ? tr("ON") : tr("OFF")}
-                    </Badge>
+                <li key={o.id} className={cn("flex flex-col rounded-xl border p-4", on ? "border-poultry/50 bg-poultry/[0.07]" : "border-border/70 bg-foreground/[0.02]")}>
+                  <div className="flex items-center gap-3">
+                    <Bubble icon={OUTPUT_ICONS[o.type] ?? Power} tone={on ? "bg-poultry text-white" : "bg-foreground/[0.07] text-muted-foreground"} />
+                    <p className="min-w-0 flex-1 break-words font-bold">{name}</p>
+                    <Badge tone={on ? "emerald" : "neutral"}>{!o.online ? tr("Offline") : on ? tr("On") : tr("Off")}</Badge>
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">
+                  <p className="mt-3 text-xs text-muted-foreground">
                     {o.source ? tr(SOURCES[o.source] ?? FAILSAFES[o.source] ?? o.source) : "–"}
                     {o.remaining_sec ? ` · ${format.duration(o.remaining_sec)}` : ""}
                   </p>
                   {canControl && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      <Button variant={o.on ? "outline" : "primary"} size="sm" disabled={disabled} onClick={() => void sendOutput(o, o.on ? "off" : "on")}>
-                        {o.on ? tr("Turn off") : tr("Turn on")}
-                      </Button>
-                      {o.source === "override" && (
-                        <Button variant="outline" size="sm" disabled={disabled} onClick={() => void sendOutput(o, "auto")}>
-                          {tr("Back to automatic")}
-                        </Button>
-                      )}
+                    <div role="group" aria-label={name} className="mt-3 grid grid-cols-3 rounded-lg bg-foreground/[0.06] p-1">
+                      {(["auto", "on", "off"] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          aria-pressed={mode === m}
+                          disabled={!connected || !o.online || o.maintenance || busyId === o.id}
+                          onClick={() => mode !== m && void sendOutput(o, m)}
+                          className={cn(
+                            "min-h-11 cursor-pointer rounded-md px-1 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                            mode === m ? "bg-primary font-bold text-primary-foreground shadow-sm" : "font-medium text-muted-foreground hover:bg-card hover:text-foreground"
+                          )}
+                        >
+                          {m === "auto" ? tr("Auto") : m === "on" ? tr("On") : tr("Off")}
+                        </button>
+                      ))}
                     </div>
                   )}
-                </Card>
+                </li>
               );
             })}
-          </div>
+          </ul>
         ) : (
           <Empty text="No outputs configured." />
         )}
+        {canControl && zone.outputs.length > 0 && <p className="mt-4 text-xs text-muted-foreground">{tr("On and Off by hand last 60 minutes. Then the automatic rules continue.")}</p>}
       </Section>
 
       {/* History charts */}
       {node && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">{tr("History")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{tr("History")}</h2>
             <div className="flex items-center gap-2">
               <Segmented
                 label="Period"
@@ -202,26 +208,15 @@ function PoultryView({ zone, reload }: { zone: PoultryZone; reload: () => void }
             <MetricChart title="Brooder temperature" unit="°C" digits={1} points={readings.data?.series.brooder_temp ?? []} from={from} to={anchor} gapMs={gap} range={[setpoint - 1, setpoint + 1]} />
             <MetricChart title="Drinking water temperature" unit="°C" digits={1} points={readings.data?.series.water_temp ?? []} from={from} to={anchor} gapMs={gap} />
           </div>
-          {zone.outputs.length > 0 && (
-            <BarMetricChart
-              title="Output status"
-              data={zone.outputs.map((o) => ({
-                label: pick(o) || tr(PART_TYPES[o.type] ?? o.type),
-                value: o.on ? 1 : 0,
-                color: o.on ? "#f59e0b" : "#cbd5e1",
-                detail: !o.online ? tr("Offline") : o.on ? tr("ON") : tr("OFF"),
-              }))}
-            />
-          )}
         </div>
       )}
 
       {/* Recent events */}
-      <Section title="Recent events" flush>
+      <Section title="Recent events" icon={ScrollText} flush>
         {events.data?.items.length ? (
-          <ul className="divide-y divide-border text-sm">
+          <ul className="divide-y divide-border/70 text-sm">
             {events.data.items.map((ev) => (
-              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge>{tr(POULTRY_EVENTS[ev.type] ?? ev.type)}</Badge>
                   {ev.result && <span>{tr(REASONS[ev.result] ?? ev.result)}</span>}

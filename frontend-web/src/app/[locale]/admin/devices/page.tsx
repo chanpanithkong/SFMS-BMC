@@ -6,6 +6,7 @@ import { useAuth } from "@/components/auth-provider";
 import { Check, Confirm, Empty, Field, FormButtons, Load, OnlineBadge, useAction } from "@/components/common";
 import { MaintenanceDialog } from "@/components/hydro-dialogs";
 import { type Firmware, FirmwareCard, newer } from "@/components/firmware";
+import { Bubble, MoreMenu, PLACES } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
 import { PartsDialog } from "@/components/node-parts";
 import { Badge, Button, Card, Input, Modal, PageHeader, Select } from "@/components/ui";
@@ -68,13 +69,16 @@ export default function DevicesPage() {
               {d.items.map((n) => {
                 const weak = n.heartbeat.rssi !== undefined && n.heartbeat.rssi < -80;
                 return (
-                  <Card key={n.id} className="p-4 sm:p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h2 className="break-words text-base font-semibold">{pick(n)}</h2>
-                        <p className="text-sm text-muted-foreground">
-                          {tr(NODE_TYPES[n.type] ?? n.type)} · {zoneName(n.zone_id)}
-                        </p>
+                  <Card key={n.id} className="flex h-full flex-col p-4 sm:p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <Bubble icon={PLACES[ZONE_OF[n.type]]?.icon ?? Cpu} tone={PLACES[ZONE_OF[n.type]]?.tone} />
+                        <div className="min-w-0">
+                          <h2 className="break-words text-base font-bold">{pick(n)}</h2>
+                          <p className="text-sm text-muted-foreground">
+                            {tr(NODE_TYPES[n.type] ?? n.type)} · {zoneName(n.zone_id)}
+                          </p>
+                        </div>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {n.is_enabled ? <OnlineBadge online={n.online} /> : <Badge>{tr("Disabled")}</Badge>}
@@ -83,7 +87,7 @@ export default function DevicesPage() {
                         {n.online && n.state.update && <Badge tone="amber">{tr("Installing new firmware")}</Badge>}
                       </div>
                     </div>
-                    <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg bg-foreground/[0.035] p-4 text-sm sm:grid-cols-3">
                       {[
                         [tr("Device ID"), <code key="u">{n.device_uid}</code>],
                         [tr("Last message"), format.seconds(n.last_seen_at)],
@@ -105,7 +109,7 @@ export default function DevicesPage() {
                       ].map(([label, value], i) => (
                         <div key={i} className="min-w-0">
                           <dt className="text-xs text-muted-foreground">{label}</dt>
-                          <dd className="break-words">{value}</dd>
+                          <dd className="break-words font-medium">{value}</dd>
                         </div>
                       ))}
                     </dl>
@@ -115,7 +119,7 @@ export default function DevicesPage() {
                         {format.seconds(n.last_update.ts)})
                       </p>
                     )}
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
+                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
                       {fileFor(n) && (
                         <Button size="lg" disabled={!connected || !n.online || !!n.state.update} onClick={() => setAction({ kind: "update", node: n })}>
                           <Download className="size-4" />
@@ -132,18 +136,16 @@ export default function DevicesPage() {
                           {tr("Sensors and outputs")}
                         </Button>
                       )}
-                      <Button variant="outline" size="lg" disabled={!connected || !n.online} onClick={() => setAction({ kind: "maintenance", node: n })}>
-                        <Wrench className="size-4" />
-                        {tr("Maintenance")}
-                      </Button>
-                      <Button variant="outline" size="lg" disabled={!connected} onClick={() => setAction({ kind: "rotate", node: n })}>
-                        <KeyRound className="size-4" />
-                        {tr("New MQTT password")}
-                      </Button>
-                      <Button variant="outline" size="lg" className="text-danger" disabled={!connected} onClick={() => setAction({ kind: "remove", node: n })}>
-                        <Trash2 className="size-4" />
-                        {tr("Remove")}
-                      </Button>
+                      <div className="ml-auto">
+                        <MoreMenu
+                          name={pick(n)}
+                          items={[
+                            { label: msg("Maintenance"), icon: Wrench, disabled: !connected || !n.online, onClick: () => setAction({ kind: "maintenance", node: n }) },
+                            { label: msg("New MQTT password"), icon: KeyRound, disabled: !connected, onClick: () => setAction({ kind: "rotate", node: n }) },
+                            { label: msg("Remove"), icon: Trash2, danger: true, disabled: !connected, onClick: () => setAction({ kind: "remove", node: n }) },
+                          ]}
+                        />
+                      </div>
                     </div>
                   </Card>
                 );

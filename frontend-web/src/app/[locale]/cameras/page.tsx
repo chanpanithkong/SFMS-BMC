@@ -21,7 +21,7 @@ export default function CamerasPage() {
               ))}
             </div>
           ) : (
-            <Empty text="There are no cameras yet. An admin can add them under Administration, Cameras." />
+            <Empty text="There are no cameras yet. An admin can add them under Administration, Cameras." icon={Cctv} />
           )
         }
       </Load>

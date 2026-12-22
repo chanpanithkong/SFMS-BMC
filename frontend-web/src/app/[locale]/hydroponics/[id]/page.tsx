@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, FlaskConical, Pause, Play, RotateCcw, Settings2, Sprout, Wrench } from "lucide-react";
+import { ArrowLeft, FlaskConical, Pause, Play, RotateCcw, Settings2, Sprout, Waves, Wrench } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
@@ -9,6 +9,7 @@ import { type Mark, MetricChart, type Point } from "@/components/charts";
 import { Confirm, Empty, Load, OnlineBadge, Segmented, useAction, useCountdown } from "@/components/common";
 import { CirculationBadge, DIGITS, METRIC_KEYS, MetricValue, SupplyBadge } from "@/components/hydro";
 import { CalibrationDialog, CirculationDialog, DoseDialog, MaintenanceDialog, SettingsDialog } from "@/components/hydro-dialogs";
+import { PLACES, Tank } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
 import { Badge, Button, Card, PageHeader, PaginationBar, Section, Select } from "@/components/ui";
 import { msg } from "@/i18n/key";
@@ -54,13 +55,14 @@ function ZoneView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
 
   return (
     <>
-      <Link href="/hydroponics" className="mb-3 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <Link href="/hydroponics" className="mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
         <ArrowLeft className="size-4" />
         {tr("All hydroponic zones")}
       </Link>
       <PageHeader
         title={pick(zone)}
         icon={Sprout}
+        tone={PLACES.hydroponic.tone}
         action={
           can("settings") && (
             <Button variant="outline" size="lg" onClick={() => setDialog("settings")}>
@@ -77,14 +79,21 @@ function ZoneView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
           {!zone.settings_applied && <Badge tone="amber">{tr("New settings are not yet confirmed by the device")}</Badge>}
         </div>
       ) : (
-        <p className="mb-4 rounded-lg border border-border bg-card p-4 text-sm">{tr("This zone has no device yet. An admin can register one under Devices.")}</p>
+        <p className="mb-4 rounded-xl border border-border bg-card p-5 text-sm">{tr("This zone has no device yet. An admin can register one under Devices.")}</p>
       )}
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {METRIC_KEYS.map((m) => (
-          <Card key={m} className="p-4">
-            <MetricValue zone={zone} metric={m} large />
-            <p className="mt-2 text-xs text-muted-foreground">
+          <Card key={m} className="flex flex-col p-4 sm:p-5">
+            {m === "level" ? (
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <MetricValue zone={zone} metric={m} large />
+                <Tank level={node?.readings.level?.quality === "good" ? node.readings.level.value : null} dim={!node?.online} className="h-24 w-20" />
+              </div>
+            ) : (
+              <MetricValue zone={zone} metric={m} large />
+            )}
+            <p className="mt-auto pt-3 text-xs text-muted-foreground">
               {m === "ph" && tr("Target {min} to {max}", { min: zone.settings.ph_min, max: zone.settings.ph_max })}
               {m === "ec" && tr("Target {min} to {max}", { min: zone.settings.ec_min, max: zone.settings.ec_max })}
               {m === "solution_temp" && tr("Warning above {limit}", { limit: `${zone.settings.temp_warning} °C` })}
@@ -96,7 +105,7 @@ function ZoneView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
 
       <ZoneCameras zoneId={zone.id} className="mb-5" />
       <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
-        <Section title="Circulation and power">
+        <Section title="Circulation and power" icon={Waves}>
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-3 text-sm">
             <dt className="text-muted-foreground">{tr("Pump")}</dt>
             <dd>
@@ -228,7 +237,7 @@ function Dosing({ zone, usable, reload, onDose, onCalibrate }: { zone: HydroZone
   };
 
   return (
-    <Section title="Dosing and calibration">
+    <Section title="Dosing and calibration" icon={FlaskConical}>
       {loop("ph", msg("Automatic pH dosing"))}
       {loop("ec", msg("Automatic nutrient dosing"))}
       <div className="mt-3 space-y-3 text-sm">
@@ -253,7 +262,7 @@ function Dosing({ zone, usable, reload, onDose, onCalibrate }: { zone: HydroZone
                       <span>{tr(LIQUIDS[c])}</span>
                       <span className="tabular-nums">{tr("{n} s", { n: Math.round(used) })}</span>
                     </div>
-                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-foreground/[0.09]" aria-hidden>
                       <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (used / zone.settings.daily_limit_sec) * 100)}%` }} />
                     </div>
                     {dosing.limited.includes(c) && <p className="text-xs text-danger">{tr("Daily limit reached")}</p>}
@@ -334,7 +343,7 @@ function History({ zone, nodeId }: { zone: HydroZone; nodeId: string }) {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{tr("History")}</h2>
+        <h2 className="text-lg font-bold tracking-tight">{tr("History")}</h2>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             label="Period"
@@ -429,11 +438,11 @@ function Events({ zoneId, format }: { zoneId: string; format: ReturnType<typeof 
         {(d) =>
           d.items.length ? (
             <div className="px-4 pb-3 sm:px-5">
-              <ul className="divide-y divide-border text-sm">
+              <ul className="divide-y divide-border/70 text-sm">
                 {d.items.map((e) => (
-                  <li key={e.id} className="grid gap-x-4 py-2.5 sm:grid-cols-[11rem_9rem_1fr]">
+                  <li key={e.id} className="grid gap-x-4 gap-y-0.5 py-3 sm:grid-cols-[11rem_9rem_1fr]">
                     <span className="text-muted-foreground tabular-nums">{format.seconds(e.ts)}</span>
-                    <span className="font-medium">{tr(HYDRO_EVENTS[e.type] ?? e.type)}</span>
+                    <span className="font-semibold">{tr(HYDRO_EVENTS[e.type] ?? e.type)}</span>
                     <span className="min-w-0 break-words">{describe(e)}</span>
                   </li>
                 ))}

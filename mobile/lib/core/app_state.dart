@@ -33,6 +33,7 @@ class AppState extends ChangeNotifier {
   WebSocketChannel? _ws;
   Timer? _wsReconnect;
   bool _disposed = false;
+  bool _langChosen = false; // on the sign-in page: it then wins over the language of the account
 
   AppState() {
     api = ShfApiClient(
@@ -52,7 +53,7 @@ class AppState extends ChangeNotifier {
     return false;
   }
 
-  String tr(String text) => AppI18n.tr(lang, text);
+  String tr(String text, [Map<String, Object?> values = const {}]) => AppI18n.tr(lang, text, values);
   String pick(Map<String, dynamic>? item, {String fallback = ''}) => AppI18n.pick(lang, item, fallback: fallback);
 
   Future<void> init() async {
@@ -111,10 +112,20 @@ class AppState extends ChangeNotifier {
   Future<void> login(String username, String password, {String? otp}) async {
     final data = await api.login(username, password, otp: otp);
     user = data['user'] as Map<String, dynamic>;
+    final chosen = _langChosen ? lang : null;
+    _langChosen = false;
     lang = (user?['preferred_lang'] ?? lang).toString();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kLang, lang);
     _connectWs();
+    notifyListeners();
+    if (chosen != null && chosen != lang) await setLanguage(chosen);
+  }
+
+  /// The server ends every session of the user and starts a new one for this app.
+  Future<void> changePassword(String current, String next) async {
+    final data = await api.changePassword(current, next);
+    user = data['user'] as Map<String, dynamic>? ?? await api.request('/me') as Map<String, dynamic>;
     notifyListeners();
   }
 
@@ -126,6 +137,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setLanguage(String newLang) async {
     lang = newLang;
+    _langChosen = !isAuthenticated;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kLang, lang);
     notifyListeners();
@@ -137,10 +149,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleTheme() async {
-    themeMode = themeMode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
+  Future<void> setTheme(ThemeMode mode) async {
+    themeMode = mode;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kTheme, themeMode == ThemeMode.dark ? 'dark' : 'light');
+    await prefs.setString(_kTheme, themeMode.name);
     notifyListeners();
   }
 
@@ -158,14 +170,16 @@ class AppState extends ChangeNotifier {
       final ticket = await api.wsTicket();
       final wsBase = serverUrl.replaceFirst(RegExp(r'^https://'), 'wss://').replaceFirst(RegExp(r'^http://'), 'ws://');
       final uri = Uri.parse('$wsBase/ws?ticket=$ticket');
-      _ws = await connectWebSocket(
+      final ws = _ws = await connectWebSocket(
         uri,
         origin: serverUrl,
         trustSelfSigned: trustSelfSigned,
       );
+      await ws.ready;
+      if (ws != _ws) return; // signed out in the meantime
       wsConnected = true;
       notifyListeners();
-      _ws!.stream.listen(
+      ws.stream.listen(
         (raw) {
           try {
             final msg = jsonDecode(raw.toString());
@@ -174,8 +188,8 @@ class AppState extends ChangeNotifier {
             }
           } catch (_) {}
         },
-        onDone: _scheduleReconnect,
-        onError: (_) => _scheduleReconnect(),
+        onDone: () => ws == _ws ? _scheduleReconnect() : null,
+        onError: (_) => ws == _ws ? _scheduleReconnect() : null,
         cancelOnError: true,
       );
     } catch (_) {
@@ -218,4 +232,7 @@ class AppScope extends InheritedNotifier<AppState> {
     assert(scope != null, 'AppScope not found in widget tree');
     return scope!.notifier!;
   }
+
+  /// For callbacks: does not rebuild the widget when the state changes.
+  static AppState read(BuildContext context) => context.getInheritedWidgetOfExactType<AppScope>()!.notifier!;
 }

@@ -2,46 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
-/* RMS-BMC Mobile inspired design system: warm neutral canvas, crisp white cards,
-   5 switchable theme palettes (emerald, ocean, amber, rose, indigo), 4 font scales,
-   status stripes/glows, and Khmer Unicode typography support. */
+/* The same look as the main website: soft canvas, white cards, one colour for each kind of place,
+   a coloured top bar and hero that follow the chosen theme, 4 font sizes, and Khmer typography. */
 :root {
   --radius: 0.75rem;
-  --background-ch: 0.962 0.003 106; /* #f4f4f2 warm canvas */
-  --foreground-ch: 0.145 0.005 286; /* #09090b */
+  /* Large coloured areas: the hero, the menu and the sign-in page. Only the hue and strength change with the accent. */
+  --hero-h: 182;
+  --hero-c: 0.092;
+  --hero: linear-gradient(135deg, oklch(0.36 calc(var(--hero-c) * 0.75) var(--hero-h)), oklch(0.47 var(--hero-c) var(--hero-h)) 60%, oklch(0.55 calc(var(--hero-c) * 1.1) calc(var(--hero-h) - 4)));
+  --hero-tall: linear-gradient(185deg, oklch(0.4 calc(var(--hero-c) * 0.8) var(--hero-h)), oklch(0.31 calc(var(--hero-c) * 0.6) var(--hero-h)));
+  --leaf-ch: 0.84 0.14 84;
+  --shadow-card: 0 1px 2px 0 oklch(0.36 0.06 182 / 0.05), 0 10px 28px -14px oklch(0.36 0.06 182 / 0.18);
+  /* One colour for each kind of place */
+  --house-ch: 0.525 0.145 55;
+  --poultry-ch: 0.535 0.18 37;
+  --hydro-ch: 0.505 0.118 162;
+  --irrigation-ch: 0.5 0.125 240;
+  --water: oklch(0.67 0.15 235);
+  --water-deep: oklch(0.56 0.15 243);
+  --background-ch: 0.972 0.007 165;
+  --foreground-ch: 0.22 0.03 185;
   --card-ch: 1 0 0;
-  --card-foreground-ch: 0.145 0.005 286;
+  --card-foreground-ch: 0.22 0.03 185;
   --popover-ch: 1 0 0;
-  --popover-foreground-ch: 0.145 0.005 286;
-  --primary-ch: 0.365 0.075 166; /* #004e3b emerald-900 */
-  --primary-foreground-ch: 0.99 0 0;
-  --secondary-ch: 0.955 0.003 286;
-  --secondary-foreground-ch: 0.27 0.006 286;
-  --muted-ch: 0.96 0.003 286;
-  --muted-foreground-ch: 0.52 0.01 286;
-  --accent-ch: 0.96 0.025 164;
-  --accent-foreground-ch: 0.32 0.07 166;
+  --popover-foreground-ch: 0.22 0.03 185;
+  --primary-ch: 0.485 0.092 182;
+  --primary-foreground-ch: 0.985 0.01 165;
+  --secondary-ch: 0.95 0.01 172;
+  --secondary-foreground-ch: 0.24 0.03 190;
+  --muted-ch: 0.957 0.009 170;
+  --muted-foreground-ch: 0.46 0.018 195;
+  --accent-ch: 0.938 0.035 172;
+  --accent-foreground-ch: 0.33 0.07 180;
   --gold-ch: 0.72 0.13 80;
   --gold-foreground-ch: 0.28 0.06 70;
-  --destructive-ch: 0.55 0.2 25;
-  --border-ch: 0.9 0.004 286;
-  --input-ch: 0.87 0.005 286;
-  --ring-ch: 0.43 0.09 166;
-  --success-ch: 0.46 0.12 155;
-  --success-soft-ch: 0.955 0.04 155;
-  --warning-ch: 0.52 0.14 68;
-  --warning-soft-ch: 0.96 0.055 88;
-  --info-ch: 0.48 0.14 248;
-  --info-soft-ch: 0.955 0.035 248;
-  --danger-ch: 0.53 0.2 22;
-  --danger-soft-ch: 0.955 0.035 22;
-  --sidebar-ch: 0.985 0.002 106;
-  --sidebar-foreground-ch: 0.32 0.008 286;
-  --sidebar-primary-ch: 0.365 0.075 166;
-  --sidebar-primary-foreground-ch: 0.99 0 0;
-  --sidebar-accent-ch: 0.95 0.028 164;
-  --sidebar-accent-foreground-ch: 0.32 0.07 166;
-  --sidebar-border-ch: 0.9 0.004 286;
+  --destructive-ch: 0.55 0.2 27;
+  --border-ch: 0.905 0.01 172;
+  --input-ch: 0.815 0.012 175;
+  --ring-ch: 0.56 0.1 182;
+  --success-ch: 0.46 0.115 155;
+  --success-soft-ch: 0.945 0.04 155;
+  --warning-ch: 0.5 0.125 70;
+  --warning-soft-ch: 0.955 0.06 90;
+  --info-ch: 0.48 0.135 245;
+  --info-soft-ch: 0.945 0.035 245;
+  --danger-ch: 0.52 0.19 27;
+  --danger-soft-ch: 0.95 0.035 27;
+  --sidebar-ch: 0.33 0.06 183;
+  --sidebar-foreground-ch: 0.93 0.015 175;
+  --sidebar-primary-ch: 0.82 0.14 84;
+  --sidebar-primary-foreground-ch: 0.985 0.01 165;
+  --sidebar-accent-ch: 0.42 0.07 183;
+  --sidebar-accent-foreground-ch: 1 0 0;
+  --sidebar-border-ch: 0.45 0.06 183;
 
   --background: oklch(var(--background-ch));
   --foreground: oklch(var(--foreground-ch));
@@ -71,8 +84,8 @@
   --info-soft: oklch(var(--info-soft-ch));
   --danger: oklch(var(--danger-ch));
   --danger-soft: oklch(var(--danger-soft-ch));
-  --chart-1: oklch(0.42 0.1 166);
-  --chart-2: oklch(0.72 0.13 80);
+  --chart-1: oklch(0.52 0.1 178);
+  --chart-2: oklch(0.74 0.13 80);
   --chart-3: oklch(0.56 0.13 245);
   --chart-4: oklch(0.62 0.17 30);
   --chart-5: oklch(0.6 0.12 300);
@@ -85,41 +98,13 @@
   --sidebar-border: oklch(var(--sidebar-border-ch));
 }
 
-/* 5 RMS-BMC Theme Presets */
-html[data-pos-theme="ocean"] {
-  --background-ch: 0.96 0.008 250;
-  --primary-ch: 0.42 0.15 260;
-  --ring-ch: 0.5 0.15 260;
-  --accent-ch: 0.955 0.025 255;
-  --accent-foreground-ch: 0.36 0.13 260;
-  --chart-1: oklch(0.48 0.16 260);
-}
-html[data-pos-theme="amber"] {
-  --background-ch: 0.975 0.008 80;
-  --primary-ch: 0.45 0.13 42;
-  --ring-ch: 0.55 0.14 42;
-  --accent-ch: 0.96 0.03 65;
-  --accent-foreground-ch: 0.38 0.12 42;
-  --chart-1: oklch(0.56 0.15 45);
-}
-html[data-pos-theme="rose"] {
-  --background-ch: 0.97 0.008 5;
-  --primary-ch: 0.44 0.17 12;
-  --ring-ch: 0.54 0.17 12;
-  --accent-ch: 0.955 0.025 12;
-  --accent-foreground-ch: 0.38 0.15 12;
-  --chart-1: oklch(0.54 0.18 12);
-}
-html[data-pos-theme="indigo"] {
-  --background-ch: 0.965 0.008 275;
-  --primary-ch: 0.41 0.16 276;
-  --ring-ch: 0.52 0.16 276;
-  --accent-ch: 0.955 0.025 276;
-  --accent-foreground-ch: 0.35 0.14 276;
-  --chart-1: oklch(0.5 0.17 276);
-}
+/* The 5 themes. The hue also colours the top bar, the hero and the sign-in page. */
+html[data-pos-theme="ocean"] { --hero-h: 255; --hero-c: 0.15; --background-ch: 0.972 0.007 250; --primary-ch: 0.48 0.16 257; --ring-ch: 0.58 0.15 257; --accent-ch: 0.945 0.028 255; --accent-foreground-ch: 0.32 0.09 257; --chart-1: oklch(0.55 0.15 255); }
+html[data-pos-theme="amber"] { --hero-h: 48; --hero-c: 0.11; --background-ch: 0.975 0.008 80; --primary-ch: 0.5 0.13 45; --ring-ch: 0.6 0.13 45; --accent-ch: 0.945 0.032 65; --accent-foreground-ch: 0.34 0.09 45; --chart-1: oklch(0.58 0.14 47); }
+html[data-pos-theme="rose"] { --hero-h: 12; --hero-c: 0.15; --background-ch: 0.973 0.007 8; --primary-ch: 0.5 0.17 12; --ring-ch: 0.6 0.16 12; --accent-ch: 0.945 0.028 12; --accent-foreground-ch: 0.34 0.1 12; --chart-1: oklch(0.56 0.17 12); }
+html[data-pos-theme="indigo"] { --hero-h: 278; --hero-c: 0.16; --background-ch: 0.972 0.007 278; --primary-ch: 0.47 0.17 277; --ring-ch: 0.57 0.16 277; --accent-ch: 0.945 0.028 277; --accent-foreground-ch: 0.32 0.1 277; --chart-1: oklch(0.54 0.17 277); }
 
-/* 4 RMS-BMC Font Scales */
+/* 4 font sizes */
 html[data-font-scale="sm"] { font-size: 14px; }
 html[data-font-scale="md"] { font-size: 16px; }
 html[data-font-scale="lg"] { font-size: 18px; }
@@ -169,19 +154,6 @@ html[lang="km"][data-font-scale="xl"] { font-size: 21px; }
   scrollbar-width: none;
 }
 
-@keyframes shfAlertGlow {
-  0%, 100% {
-    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.2), 0 1px 2px 0 rgba(0, 0, 0, 0.04);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgba(225, 29, 72, 0.12), 0 4px 12px -2px rgba(225, 29, 72, 0.16);
-  }
-}
-
-.shf-card-alert {
-  animation: shfAlertGlow 2.2s ease-in-out infinite;
-}
-
 /* Khmer typography rules (FR-I18N-07) */
 html[lang="km"] body *,
 :lang(km) {
@@ -201,4 +173,17 @@ html[lang="km"] body *,
 .scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent) transparent;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(1rem); }
+}
+@keyframes wave {
+  to { transform: translateX(-50%); }
+}
+.rise {
+  animation: rise 180ms ease-out;
+}
+.wave {
+  animation: wave 7s linear infinite;
 }

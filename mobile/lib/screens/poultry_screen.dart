@@ -1,140 +1,156 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/format.dart';
+import '../core/labels.dart';
+import '../core/theme.dart';
 import '../widgets/ui_kit.dart';
+import 'farm_screen.dart';
+import 'house_screen.dart';
 
-class PoultryScreen extends StatefulWidget {
-  const PoultryScreen({super.key});
+class PoultryCard extends StatelessWidget {
+  const PoultryCard(this.zone, {super.key, required this.reload});
+
+  final Json zone;
+  final Future<void> Function() reload;
 
   @override
-  State<PoultryScreen> createState() => _PoultryScreenState();
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    final node = asMap(zone['node']);
+    final settings = asMap(zone['settings']);
+    final color = Place.poultry.color(context);
+    final rules = (asMap(node['state'])['failsafes'] as List? ?? const []).toSet();
+    Widget metric(String key, String label, IconData icon, Tone tone, int digits, String unit) {
+      final r = reading(node, key);
+      return Metric(icon: icon, label: app.tr(label), color: tone.color(context), value: r == null ? '–' : (r.fault ? app.tr('Sensor fault') : '${r.value.toStringAsFixed(digits)} $unit'));
+    }
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: spaced([
+          CardHeader(
+            icon: Place.poultry.icon,
+            color: color,
+            title: app.pick(zone),
+            subtitle: zone['flock_day'] == null ? null : app.tr('Day {n} of the flock', {'n': zone['flock_day']}),
+            trailing: node.isEmpty ? null : OnlineBadge(node['online'] == true),
+          ),
+          ...nodeNotices(context, node),
+          for (final r in rules) Notice(app.tr(failsafes[r] ?? 'A safety rule is active'), icon: Icons.shield_rounded),
+          if (node.isNotEmpty)
+            Tiles(
+              gap: 10,
+              children: [
+                metric('temperature', 'Air temperature', Icons.thermostat_rounded, Tone.warn, 1, '°C'),
+                metric('humidity', 'Humidity', Icons.water_drop_outlined, Tone.info, 0, '%'),
+                metric('brooder_temp', 'Brooder temperature', Icons.egg_alt_rounded, Tone.warn, 1, '°C'),
+                metric('water_temp', 'Drinking water temperature', Icons.local_drink_rounded, Tone.info, 1, '°C'),
+              ],
+            ),
+          Muted(app.tr('The fan starts at {on} °C and stops at {off} °C. The heat lamp keeps {lamp} °C.', {
+            'on': settings['fan_on'] ?? '–',
+            'off': settings['fan_off'] ?? '–',
+            'lamp': asMap(node['state'])['setpoint'] ?? settings['lamp_setpoint'] ?? '–',
+          })),
+          for (final o in asList(zone['outputs'])) _OutputRow(o, reload: reload),
+        ]),
+      ),
+    );
+  }
 }
 
-class _PoultryScreenState extends State<PoultryScreen> {
-  List<Map<String, dynamic>> _zones = [];
-  bool _loading = true;
+/// Automatic, on or off. By hand it always ends after a time, then the coop is automatic again.
+class _OutputRow extends StatefulWidget {
+  const _OutputRow(this.output, {required this.reload});
+
+  final Json output;
+  final Future<void> Function() reload;
+
+  @override
+  State<_OutputRow> createState() => _OutputRowState();
+}
+
+class _OutputRowState extends State<_OutputRow> {
   bool _busy = false;
-  StreamSubscription? _sub;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_sub == null) {
-      _sub = AppScope.of(context).events.listen((_) => _load(silent: true));
-      _load();
+  Future<void> _choose(String action) async {
+    final app = AppScope.read(context);
+    final o = widget.output;
+    final body = <String, Object>{'action': action};
+    if (action != 'auto') {
+      final minutes = await minutesSheet(
+        context,
+        title: '${app.pick(o)}: ${app.tr(actions[action]!)}',
+        icon: outputIcon(o['type']),
+        color: Place.poultry.color(context),
+        action: app.tr(actions[action]!),
+        max: 720,
+        initial: 60,
+        text: app.tr('Then it is automatic again.'),
+        warning: o['type'] == 'heat_lamp' && action == 'on' ? app.tr('The safety rules for heat stay active.') : null,
+      );
+      if (minutes == null) return;
+      body['duration_sec'] = minutes * 60;
     }
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load({bool silent = false}) async {
-    final app = AppScope.of(context);
-    if (!silent) setState(() => _loading = true);
-    try {
-      final all = await app.api.request('/zones') as List<dynamic>;
-      final poultryZones = all.whereType<Map<String, dynamic>>().where((z) => z['type'] == 'poultry').toList();
-      final detailed = <Map<String, dynamic>>[];
-      for (final z in poultryZones) {
-        final d = await app.api.request('/poultry/zones/${z['id']}') as Map<String, dynamic>;
-        detailed.add(d);
-      }
-      if (!mounted) return;
-      setState(() {
-        _zones = detailed;
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  Future<void> _cmd(String deviceId, String action) async {
-    final app = AppScope.of(context);
+    if (!mounted) return;
     setState(() => _busy = true);
-    try {
-      await app.api.request('/devices/$deviceId/commands', method: 'POST', body: {'action': action});
-      await _load(silent: true);
-    } catch (e) {
-      if (mounted) showApiSnack(context, e, isError: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  String _reading(Map<String, dynamic>? node, String key, String unit) {
-    final r = (node?['readings'] as Map<String, dynamic>?)?[key] as Map<String, dynamic>?;
-    final v = r?['value'];
-    if (v is num) return '${v.toStringAsFixed(1)} $unit';
-    return '–';
+    await act(context, (api) => api.request('/devices/${o['id']}/commands', method: 'POST', body: body), done: app.tr('Done'));
+    await widget.reload();
+    if (mounted) setState(() => _busy = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_zones.isEmpty) return Center(child: Text(app.tr('No data yet.')));
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _zones.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 14),
-        itemBuilder: (context, i) {
-          final z = _zones[i];
-          final node = z['node'] as Map<String, dynamic>?;
-          final online = node?['online'] == true;
-          final outputs = (z['outputs'] as List<dynamic>? ?? []).whereType<Map<String, dynamic>>().toList();
-          final settings = z['settings'] as Map<String, dynamic>? ?? {};
-          return SectionCard(
-            title: app.pick(z),
-            subtitle: 'Fan ${settings['fan_on'] ?? '–'}/${settings['fan_off'] ?? '–'} °C · Lamp ${settings['lamp_setpoint'] ?? '–'} °C',
-            trailing: StatusBadge(label: online ? app.tr('Online') : app.tr('Offline'), tone: online ? BadgeTone.emerald : BadgeTone.rose),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+    final o = widget.output;
+    final on = o['on'] == true;
+    final byHand = o['source'] == 'override';
+    final ready = o['online'] == true && o['is_enabled'] != false && o['maintenance'] != true && !_busy;
+    final left = (o['remaining_sec'] as num?)?.toInt() ?? 0;
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: cs.surfaceContainerHighest.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconBubble(outputIcon(o['type']), color: on ? Place.poultry.color(context) : cs.onSurfaceVariant, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusBadge(label: 'Air ${_reading(node, 'air_temp', '°C')}', tone: BadgeTone.blue, icon: Icons.thermostat),
-                    StatusBadge(label: 'RH ${_reading(node, 'humidity', '%')}', tone: BadgeTone.blue, icon: Icons.water_drop_outlined),
-                    StatusBadge(label: 'Brooder ${_reading(node, 'brooder_temp', '°C')}', tone: BadgeTone.amber, icon: Icons.wb_sunny_outlined),
-                    StatusBadge(label: 'Water ${_reading(node, 'water_temp', '°C')}', tone: BadgeTone.slate),
+                    Text(app.pick(o), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w700)),
+                    if (byHand && left > 0)
+                      Countdown(seconds: left, since: o['state_ts'], style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant))
+                    else
+                      Muted(app.tr(sources[o['source']] ?? failsafes[o['source']] ?? 'Waiting for the device')),
                   ],
                 ),
-                const SizedBox(height: 12),
-                ...outputs.map((o) {
-                  final isOn = o['on'] == true;
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(app.pick(o), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text('${isOn ? 'ON' : 'OFF'} · ${o['source'] ?? 'auto'}'),
-                    trailing: app.can('control')
-                        ? Wrap(
-                            spacing: 4,
-                            children: [
-                              OutlinedButton(onPressed: _busy ? null : () => _cmd(o['id'].toString(), 'on'), child: const Text('ON')),
-                              OutlinedButton(onPressed: _busy ? null : () => _cmd(o['id'].toString(), 'off'), child: const Text('OFF')),
-                              TextButton(onPressed: _busy ? null : () => _cmd(o['id'].toString(), 'auto'), child: Text(app.tr('Auto'))),
-                            ],
-                          )
-                        : StatusBadge(label: isOn ? 'ON' : 'OFF', tone: isOn ? BadgeTone.emerald : BadgeTone.slate),
-                  );
-                }),
+              ),
+              StatusBadge(on ? app.tr('On') : app.tr('Off'), tone: on ? Tone.good : Tone.neutral),
+            ],
+          ),
+          if (app.can('control')) ...[
+            const SizedBox(height: 10),
+            SegmentedButton<String>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: 'auto', label: Text(app.tr('Auto'))),
+                ButtonSegment(value: 'on', label: Text(app.tr('On'))),
+                ButtonSegment(value: 'off', label: Text(app.tr('Off'))),
               ],
+              emptySelectionAllowed: true,
+              selected: {byHand ? (on ? 'on' : 'off') : 'auto'},
+              // Pressing the chosen one again gives an empty set: that sets a new time for it
+              onSelectionChanged: ready ? (s) => _choose(s.isEmpty ? (byHand ? (on ? 'on' : 'off') : 'auto') : s.first) : null,
             ),
-          );
-        },
+          ],
+        ],
       ),
     );
   }

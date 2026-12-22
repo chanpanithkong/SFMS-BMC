@@ -3,6 +3,7 @@
 import { Cctv, ImageOff, Loader2, Maximize2, Play, Square, X } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { Bubble } from "@/components/kit";
 import { useApi } from "@/components/live";
 import { LiveVideo } from "@/components/live-video";
 import { Badge, Button, Card, cn, Modal } from "@/components/ui";
@@ -52,7 +53,7 @@ export function CameraCard({ camera, showZone = true }: { camera: Camera; showZo
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
         <div className="min-w-0">
-          <h3 className="break-words text-sm font-semibold">{name}</h3>
+          <h3 className="break-words text-base font-bold">{name}</h3>
           {showZone && <p className="text-xs text-muted-foreground">{camera.zone ? pick(camera.zone) : tr("No zone")}</p>}
         </div>
         <CameraBadge camera={camera} />
@@ -149,8 +150,8 @@ export function ZoneCameras({ zoneId, className }: { zoneId: string; className?:
   if (!data?.length) return null;
   return (
     <section className={className}>
-      <h2 className="mb-3 flex items-center gap-2 text-base font-semibold">
-        <Cctv className="size-4 text-primary" aria-hidden />
+      <h2 className="mb-3 flex items-center gap-3 text-lg font-bold tracking-tight">
+        <Bubble icon={Cctv} size="sm" />
         {tr("Cameras")}
       </h2>
       <div className="grid items-start gap-4 md:grid-cols-2">

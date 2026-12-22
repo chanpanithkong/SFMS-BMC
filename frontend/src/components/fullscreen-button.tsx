@@ -2,7 +2,9 @@
 
 import { Maximize2, Minimize2 } from "lucide-react";
 import React, { useEffect, useState } from "react";
+import { BAR_BUTTON } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
+import { cn } from "@/components/ui";
 
 interface FullscreenDoc extends Document {
   webkitFullscreenElement?: Element | null;
@@ -55,9 +57,9 @@ export function FullscreenButton() {
       onClick={() => void toggle()}
       aria-label={tr(full ? "Exit Fullscreen" : "Enter Fullscreen")}
       aria-pressed={full}
-      className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-zinc-200 bg-white px-2.5 text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50"
+      className={cn("hidden sm:flex", BAR_BUTTON)}
     >
-      {full ? <Minimize2 className="size-4 text-primary" /> : <Maximize2 className="size-4" />}
+      {full ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
     </button>
   );
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import { CheckCircle2, CloudRain, Droplets, Loader2, Play, Plus, Settings2, Square, Trash2, TriangleAlert } from "lucide-react";
+import { CheckCircle2, ChevronRight, CloudRain, Droplets, Loader2, Plus, Settings2, Shrub, Square, Trash2, TriangleAlert } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { Field, FormButtons, OnlineBadge, useAction, useCountdown } from "@/components/common";
+import { Empty, Field, FormButtons, Minutes, OnlineBadge, useAction, useCountdown } from "@/components/common";
+import { Bubble, PLACES } from "@/components/kit";
 import { useLive } from "@/components/live";
 import { Badge, Button, Card, Input, Modal, Select, cn } from "@/components/ui";
 import { msg } from "@/i18n/key";
@@ -63,17 +64,21 @@ function Moisture({ bed }: { bed: Bed }) {
   const s = bed.settings;
   const value = Math.max(0, Math.min(100, bed.moisture));
   return (
-    <div className="flex min-w-36 items-center gap-2" title={tr("Moisture {value} %", { value: value.toFixed(0) })}>
-      <div className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} aria-label={tr("Soil moisture")}>
-        <div className={cn("h-full rounded-full", value < s.start_pct ? "bg-warning" : "bg-primary")} style={{ width: `${value}%` }} />
+    <div className="grid min-w-0 gap-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">{tr("Soil moisture")}</span>
+        <span className={cn("text-lg font-bold tabular-nums", value < s.start_pct && "text-warning")}>{value.toFixed(0)} %</span>
+      </div>
+      <div className="relative h-3 overflow-hidden rounded-full bg-foreground/[0.09]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)} aria-label={tr("Soil moisture")}>
+        <div className={cn("h-full rounded-full transition-[width] duration-500", value < s.start_pct ? "bg-warning" : "bg-irrigation")} style={{ width: `${value}%` }} />
         {s.mode !== "timer" && (
           <>
-            <span className="absolute inset-y-0 w-0.5 bg-foreground/50" style={{ left: `${s.start_pct}%` }} />
-            <span className="absolute inset-y-0 w-0.5 bg-foreground/50" style={{ left: `${s.stop_pct}%` }} />
+            <span className="absolute inset-y-0 w-0.5 bg-card ring-1 ring-foreground/50" style={{ left: `${s.start_pct}%` }} />
+            <span className="absolute inset-y-0 w-0.5 bg-card ring-1 ring-foreground/50" style={{ left: `${s.stop_pct}%` }} />
           </>
         )}
       </div>
-      <span className="w-11 text-right font-semibold tabular-nums">{value.toFixed(0)} %</span>
+      {s.mode !== "timer" && <p className="text-xs text-muted-foreground">{tr("Waters below {start} %, stops at {stop} %", { start: s.start_pct, stop: s.stop_pct })}</p>}
     </div>
   );
 }
@@ -95,7 +100,7 @@ function BedStateBadge({ bed, since }: { bed: Bed; since?: string }) {
 }
 
 /** One bed: state, moisture, water used today, next start and its buttons (FR-IRR-43). */
-export function BedRow({ zone, bed, onChange, compact = false }: { zone: IrrigationZone; bed: Bed; onChange: () => void; compact?: boolean }) {
+export function BedCard({ zone, bed, onChange, compact = false }: { zone: IrrigationZone; bed: Bed; onChange: () => void; compact?: boolean }) {
   const { tr, pick, can } = useAuth();
   const { connected } = useLive();
   const format = useFormat();
@@ -105,38 +110,39 @@ export function BedRow({ zone, bed, onChange, compact = false }: { zone: Irrigat
   const active = ACTIVE.has(bed.state ?? "idle");
   const used = Math.round((bed.used_sec ?? 0) / 60);
   return (
-    <li className="grid gap-3 px-4 py-3 sm:px-5 lg:grid-cols-[minmax(10rem,1.2fr)_minmax(9rem,1fr)_minmax(8rem,1fr)_auto] lg:items-center">
-      <div className="min-w-0">
-        <p className="break-words font-medium">{pick(bed)}</p>
-        <p className="text-xs text-muted-foreground">
-          {tr(BED_MODES[bed.settings.mode])}
-          {!bed.is_enabled && ` · ${tr("Disabled")}`}
-        </p>
-        {!compact && bed.probe && (
-          <p className="text-xs text-muted-foreground">{bed.probe.calibrated_at ? tr("Calibrated {date}", { date: format.date(bed.probe.calibrated_at) }) : tr("Not calibrated yet")}</p>
-        )}
+    <li className={cn("flex min-w-0 flex-col gap-4 rounded-xl border p-4", bed.state === "watering" ? "border-irrigation/60 bg-irrigation/[0.07]" : "border-border/60 bg-foreground/[0.025]", !compact && "sm:p-5")}>
+      <div className="flex items-start gap-3">
+        <Bubble icon={Shrub} tone={bed.state === "watering" ? "bg-irrigation text-card" : PLACES.irrigation.tone} />
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm font-bold">{pick(bed)}</p>
+          <p className="text-xs text-muted-foreground">
+            {tr(BED_MODES[bed.settings.mode])}
+            {!bed.is_enabled && ` · ${tr("Disabled")}`}
+          </p>
+          <div className="mt-2">
+            <BedStateBadge bed={bed} since={zone.node?.state.ts} />
+          </div>
+        </div>
       </div>
       <Moisture bed={bed} />
-      <div className="text-xs text-muted-foreground">
-        <BedStateBadge bed={bed} since={zone.node?.state.ts} />
-        {!compact && (
-          <p className="mt-1 tabular-nums">
-            {tr("Today {used} of {limit} min", { used, limit: bed.settings.daily_limit_min })}
-            {bed.next[0] && ` · ${tr("Next {time}", { time: format.time(bed.next[0]) })}`}
-          </p>
-        )}
-      </div>
       {!compact && (
-        <div className="flex flex-wrap gap-2 lg:justify-end">
+        <div className="grid gap-0.5 text-xs text-muted-foreground tabular-nums">
+          <p>{tr("Today {used} of {limit} min", { used, limit: bed.settings.daily_limit_min })}</p>
+          {bed.next[0] && <p>{tr("Next {time}", { time: format.time(bed.next[0]) })}</p>}
+          {bed.probe && <p>{bed.probe.calibrated_at ? tr("Calibrated {date}", { date: format.date(bed.probe.calibrated_at) }) : tr("Not calibrated yet")}</p>}
+        </div>
+      )}
+      {!compact && (
+        <div className="mt-auto flex flex-wrap gap-2">
           {can("control") &&
             (active ? (
-              <Button variant="outline" size="lg" disabled={busy || !online} onClick={() => run(() => api(`/irrigation/zones/${zone.id}/beds/${bed.id}/stop`, "POST"), tr("Watering stopped.")).then(onChange)}>
+              <Button variant="danger" size="lg" className="flex-1" disabled={busy || !online} onClick={() => run(() => api(`/irrigation/zones/${zone.id}/beds/${bed.id}/stop`, "POST"), tr("Watering stopped.")).then(onChange)}>
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Square className="size-4" />}
                 {tr("Stop")}
               </Button>
             ) : (
-              <Button size="lg" disabled={!online || !bed.is_enabled} onClick={() => setDialog("run")}>
-                <Play className="size-4" />
+              <Button size="lg" className="flex-1 whitespace-nowrap" disabled={!online || !bed.is_enabled} onClick={() => setDialog("run")}>
+                <Droplets className="size-4" />
                 {tr("Water now")}
               </Button>
             ))}
@@ -159,26 +165,29 @@ export function BedRow({ zone, bed, onChange, compact = false }: { zone: Irrigat
   );
 }
 
+export const BEDS = "mt-4 grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3";
+
 /** Summary of an irrigation zone for the dashboard and the list page. */
 export function GardenCard({ zone, onChange }: { zone: IrrigationZone; onChange: () => void }) {
   const { tr, pick } = useAuth();
   return (
-    <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
-        <Link href={`/irrigation/${zone.id}`} className="flex min-h-11 items-center gap-2 text-base font-semibold text-primary hover:underline">
-          <Droplets className="size-5" />
-          {pick(zone)}
+    <Card className="p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href={`/irrigation/${zone.id}`} className="group flex min-h-11 min-w-0 items-center gap-3.5 rounded-lg text-base font-bold">
+          <Bubble icon={Droplets} tone={PLACES.irrigation.tone} />
+          <span className="min-w-0 break-words underline-offset-4 group-hover:underline">{pick(zone)}</span>
+          <ChevronRight aria-hidden className="-ml-2 size-5 shrink-0 text-muted-foreground" />
         </Link>
         <GardenStatus zone={zone} />
       </div>
       {zone.beds.length ? (
-        <ul className="divide-y divide-border">
+        <ul className={BEDS}>
           {zone.beds.map((b) => (
-            <BedRow key={b.id} zone={zone} bed={b} onChange={onChange} compact />
+            <BedCard key={b.id} zone={zone} bed={b} onChange={onChange} compact />
           ))}
         </ul>
       ) : (
-        <p className="px-5 py-4 text-sm text-muted-foreground">{tr("No beds yet. An admin adds bed valves under Devices.")}</p>
+        <Empty text="No beds yet. An admin adds bed valves under Devices." />
       )}
     </Card>
   );
@@ -207,9 +216,7 @@ function RunDialog({ zone, bed, onClose, onDone }: { zone: IrrigationZone; bed: 
         <p>
           {tr("Bed")}: <b>{pick(bed)}</b>
         </p>
-        <Field label="Minutes" hint={tr("1 to 60. The device stops at the run limit of this bed: {limit} min.", { limit: bed.settings.run_limit_min })}>
-          <Input className="h-11" type="number" inputMode="numeric" required min={1} max={60} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-        </Field>
+        <Minutes label="Minutes" hint={tr("1 to 60. The device stops at the run limit of this bed: {limit} min.", { limit: bed.settings.run_limit_min })} max={60} value={minutes} onChange={setMinutes} />
         {zone.status.source === "pump" && <p className="text-muted-foreground">{tr("With a pump, one bed waters at a time. Other beds wait their turn.")}</p>}
         <FormButtons>
           <Button type="button" variant="outline" size="lg" onClick={onClose}>
@@ -451,7 +458,7 @@ export function ZoneSettingsDialog({ zone, onClose, onDone }: { zone: Irrigation
           </Field>
         </div>
         {running && form.source !== zone.settings.source && (
-          <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-warning">
+          <p className="flex gap-2 rounded-lg border border-warning/20 bg-warning-soft p-3 text-warning">
             <TriangleAlert className="size-5 shrink-0" />
             {tr("A new water source stops the beds that are watering now.")}
           </p>

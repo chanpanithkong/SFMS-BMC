@@ -191,60 +191,13 @@ export function Card({
     <div
       data-slot="card"
       className={cn(
-        "rounded-xl border border-border bg-card text-card-foreground shadow-[0_1px_2px_0_rgb(0_0_0/0.04)]",
-        interactive && "transition-all hover:-translate-y-px hover:border-primary/30 hover:shadow-md",
+        "rounded-xl border border-border/70 bg-card text-card-foreground shadow-card",
+        interactive && "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg",
         className
       )}
     >
       {children}
     </div>
-  );
-}
-
-export function StatCard({
-  label,
-  value,
-  subvalue,
-  footer,
-  icon,
-  accent = "emerald",
-}: {
-  label: string;
-  value: React.ReactNode;
-  subvalue?: React.ReactNode;
-  footer?: React.ReactNode;
-  icon: React.ReactNode;
-  accent?: "emerald" | "gold" | "info" | "success" | "danger" | "warning" | "blue" | "amber" | "rose" | "indigo";
-}) {
-  const { tr } = useAuth();
-  const ringMap: Record<string, string> = {
-    emerald: "bg-accent text-primary",
-    default: "bg-accent text-primary",
-    gold: "bg-gold/15 text-gold-foreground",
-    amber: "bg-gold/15 text-gold-foreground",
-    info: "bg-info-soft text-info",
-    blue: "bg-info-soft text-info",
-    indigo: "bg-info-soft text-info",
-    success: "bg-success-soft text-success",
-    warning: "bg-warning-soft text-warning",
-    danger: "bg-danger-soft text-danger",
-    rose: "bg-danger-soft text-danger",
-  };
-  return (
-    <Card
-      interactive
-      className="relative h-full overflow-hidden bg-gradient-to-b from-card to-muted/30 p-4"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[13px] font-medium text-muted-foreground">{tr(label)}</p>
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", ringMap[accent] ?? ringMap.emerald)}>
-          {icon}
-        </span>
-      </div>
-      <div className="mt-2 text-[1.65rem] font-semibold tracking-tight text-foreground tabular-nums">{value}</div>
-      {subvalue && <p className="mt-0.5 text-xs font-medium text-muted-foreground tabular-nums">{typeof subvalue === "string" ? tr(subvalue) : subvalue}</p>}
-      {footer && <div className="mt-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">{footer}</div>}
-    </Card>
   );
 }
 
@@ -254,6 +207,7 @@ export function Section({
   actions,
   children,
   className,
+  icon: Icon,
   flush = false,
 }: {
   title: string;
@@ -261,19 +215,27 @@ export function Section({
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
+  icon?: React.ComponentType<{ className?: string }>;
   flush?: boolean;
 }) {
   const { tr } = useAuth();
   return (
     <Card className={cn("overflow-hidden", className)}>
-      <div className="flex flex-wrap items-start justify-between gap-2 px-5 pt-4 pb-3">
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold tracking-tight text-foreground">{tr(title)}</h2>
-          {description && <p className="mt-0.5 text-xs text-muted-foreground">{tr(description)}</p>}
+      <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-5 pb-3 sm:px-5">
+        <div className={cn("flex min-w-0 gap-3.5", !description && "items-center")}>
+          {Icon && (
+            <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+              <Icon className="size-5" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h2 className="text-base font-bold tracking-tight text-foreground">{tr(title)}</h2>
+            {description && <p className="mt-0.5 max-w-prose text-sm text-muted-foreground">{tr(description)}</p>}
+          </div>
         </div>
         {actions}
       </div>
-      <div className={cn(flush ? "border-t border-border" : "px-5 pb-5")}>{children}</div>
+      <div className={cn(flush ? "border-t border-border/70" : "px-4 pb-5 sm:px-5")}>{children}</div>
     </Card>
   );
 }
@@ -287,7 +249,7 @@ export function Button({
   title,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "outline" | "danger" | "ghost";
+  variant?: "primary" | "secondary" | "soft" | "outline" | "danger" | "ghost";
   size?: "sm" | "md" | "lg";
   tooltip?: React.ReactNode;
   tooltipSide?: TooltipSide;
@@ -295,21 +257,22 @@ export function Button({
   const variants = {
     primary: "border border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
     secondary: "border border-primary bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
-    outline: "border border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground hover:border-primary/40",
+    soft: "border border-transparent bg-accent text-accent-foreground hover:bg-primary/20",
+    outline: "border border-input bg-card text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground hover:border-primary/40",
     danger: "border border-destructive bg-destructive text-white shadow-sm hover:bg-destructive/90",
     ghost: "border border-border bg-secondary text-secondary-foreground shadow-sm hover:bg-accent hover:text-accent-foreground hover:border-primary/30",
   };
   const sizes = {
     sm: "h-8 px-3 text-xs",
     md: "h-9 px-3.5 text-sm",
-    lg: "min-h-[44px] px-4 text-sm",
+    lg: "min-h-[44px] px-4 text-sm font-semibold",
   };
   const tipContent = tooltip ?? title;
   const resolvedAriaLabel = props["aria-label"] ?? (typeof tipContent === "string" ? tipContent : undefined);
   const btn = (
     <button
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-medium transition-all active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-medium [&>svg]:shrink-0 transition-all active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",
         variants[variant],
         sizes[size],
         className
@@ -696,11 +659,11 @@ export function Badge({
   const { tr } = useAuth();
   const tones = {
     slate: "bg-secondary text-secondary-foreground border-border",
-    blue: "bg-info-soft text-info border-info/25",
-    indigo: "bg-accent text-accent-foreground border-primary/25",
-    emerald: "bg-success-soft text-success border-success/25",
-    amber: "bg-warning-soft text-warning border-warning/30",
-    rose: "bg-danger-soft text-danger border-danger/25",
+    blue: "bg-info-soft text-info border-info/15",
+    indigo: "bg-accent text-accent-foreground border-primary/15",
+    emerald: "bg-success-soft text-success border-success/15",
+    amber: "bg-warning-soft text-warning border-warning/20",
+    rose: "bg-danger-soft text-danger border-danger/15",
     gold: "bg-gold/15 text-gold-foreground border-gold/30",
   };
   const dotColors = {
@@ -716,7 +679,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex min-h-5 items-center gap-1.5 rounded-full border px-2 text-[11px] font-medium whitespace-nowrap",
+        "inline-flex min-h-6 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium whitespace-nowrap [&>svg]:shrink-0",
         tones[tone],
         className
       )}
@@ -768,22 +731,22 @@ export function Modal({
   }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div ref={boxRef} role="dialog" aria-modal="true" aria-label={tr(title)} className={cn("w-full rounded-xl border border-border bg-card text-card-foreground shadow-xl max-h-[90vh] flex flex-col overflow-hidden", maxWidth)}>
-        <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 sm:px-6">
-          <h3 className="text-lg font-semibold">{tr(title)}</h3>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4">
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-label={tr(title)} className={cn("rise flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border border-border bg-card text-card-foreground shadow-2xl sm:rounded-2xl", maxWidth)}>
+        <div className="flex items-center justify-between gap-3 px-4 pt-4 pb-2 sm:px-6 sm:pt-5">
+          <h3 className="min-w-0 break-words text-lg font-semibold">{tr(title)}</h3>
           <Tooltip content={tr("Close (Esc)")} side="left">
             <button
               type="button"
               onClick={onClose}
               aria-label={tr("Close (Esc)")}
-              className="grid size-8 cursor-pointer place-items-center rounded-lg border border-border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-accent hover:text-foreground"
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <X className="size-4" />
             </button>
           </Tooltip>
         </div>
-        <div className="overflow-y-auto p-4 sm:p-6">{children}</div>
+        <div className="overflow-y-auto px-4 pt-2 pb-6 sm:px-6">{children}</div>
       </div>
     </div>
   );
@@ -794,23 +757,25 @@ export function PageHeader({
   subtitle,
   action,
   icon: Icon,
+  tone = "bg-accent text-primary",
 }: {
   title: string;
   subtitle?: string;
   action?: React.ReactNode;
   icon?: React.ComponentType<{ className?: string }>;
+  tone?: string;
 }) {
   const { tr } = useAuth();
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div className="flex items-center gap-3 min-w-0">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3.5">
         {Icon && (
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-primary">
-            <Icon className="size-5" />
+          <span className={cn("grid size-12 shrink-0 place-items-center rounded-xl", tone)}>
+            <Icon className="size-6" />
           </span>
         )}
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-semibold tracking-tight text-foreground">{tr(title)}</h1>
+          <h1 className="break-words text-2xl font-bold tracking-tight sm:text-[1.7rem] sm:leading-9 text-foreground">{tr(title)}</h1>
           {subtitle && <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{tr(subtitle)}</p>}
         </div>
       </div>
@@ -880,7 +845,7 @@ export function PaginationBar({
               disabled={page <= 1}
               onClick={() => onPageChange(page - 1)}
               aria-label={tr("Previous page")}
-              className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
+              className="grid size-9 cursor-pointer place-items-center rounded-lg border border-input bg-card text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
             >
               <ChevronLeft className="size-3.5" />
             </button>
@@ -891,7 +856,7 @@ export function PaginationBar({
               disabled={page >= totalPages}
               onClick={() => onPageChange(page + 1)}
               aria-label={tr("Next page")}
-              className="grid size-7 cursor-pointer place-items-center rounded-md border border-input bg-background text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
+              className="grid size-9 cursor-pointer place-items-center rounded-lg border border-input bg-card text-foreground shadow-sm transition-colors hover:bg-accent hover:border-primary/40 disabled:pointer-events-none disabled:opacity-45"
             >
               <ChevronRight className="size-3.5" />
             </button>

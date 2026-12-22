@@ -1,672 +1,417 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/format.dart';
+import '../core/labels.dart';
 import '../core/theme.dart';
 import '../widgets/ui_kit.dart';
+import 'farm_screen.dart';
+import 'more_screen.dart';
 
-class AdminOverviewScreen extends StatefulWidget {
-  final void Function(String route) onNavigate;
-  const AdminOverviewScreen({super.key, required this.onNavigate});
+Tone _healthTone(Object? status) => switch (status) { 'ok' => Tone.good, 'warning' => Tone.warn, 'critical' => Tone.bad, _ => Tone.neutral };
 
-  @override
-  State<AdminOverviewScreen> createState() => _AdminOverviewScreenState();
-}
-
-class _AdminOverviewScreenState extends State<AdminOverviewScreen> {
-  List<dynamic> _devices = [];
-  Map<String, dynamic>? _health;
-  bool _loading = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _health == null) _load();
-  }
-
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final res = await Future.wait([
-        app.api.request('/admin/devices'),
-        app.api.request('/admin/system/health'),
-      ]);
-      if (!mounted) return;
-      setState(() {
-        _devices = ((res[0] as Map<String, dynamic>)['items'] as List<dynamic>? ?? []);
-        _health = res[1] as Map<String, dynamic>;
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    final online = _devices.where((d) => d['online'] == true).length;
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            children: [
-              Expanded(child: StatCard(label: app.tr('Devices online'), value: '$online / ${_devices.length}', icon: Icons.memory, accent: ShfTheme.emerald)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: StatCard(
-                  label: app.tr('System health'),
-                  value: ((_health?['backup'] as Map<String, dynamic>?)?['status'] ?? 'ok').toString().toUpperCase(),
-                  icon: Icons.monitor_heart_outlined,
-                  accent: ShfTheme.info,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          SectionCard(
-            title: app.tr('Administration'),
-            child: Column(
-              children: [
-                ListTile(leading: const Icon(Icons.memory), title: Text(app.tr('Devices')), trailing: const Icon(Icons.chevron_right), onTap: () => widget.onNavigate('/admin/devices')),
-                ListTile(leading: const Icon(Icons.map_outlined), title: Text(app.tr('Zones')), trailing: const Icon(Icons.chevron_right), onTap: () => widget.onNavigate('/admin/zones')),
-                ListTile(leading: const Icon(Icons.videocam_outlined), title: Text(app.tr('Cameras')), trailing: const Icon(Icons.chevron_right), onTap: () => widget.onNavigate('/admin/cameras')),
-                ListTile(leading: const Icon(Icons.tune), title: Text(app.tr('Alert rules')), trailing: const Icon(Icons.chevron_right), onTap: () => widget.onNavigate('/admin/alert-rules')),
-                ListTile(leading: const Icon(Icons.people_outline), title: Text(app.tr('Users')), trailing: const Icon(Icons.chevron_right), onTap: () => widget.onNavigate('/admin/users')),
-                ListTile(leading: const Icon(Icons.receipt_long_outlined), title: Text(app.tr('Audit log')), trailing: const Icon(Icons.chevron_right), onTap: () => widget.onNavigate('/admin/audit-log')),
-                ListTile(leading: const Icon(Icons.monitor_heart_outlined), title: Text(app.tr('System health')), trailing: const Icon(Icons.chevron_right), onTap: () => widget.onNavigate('/admin/system')),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class AdminDevicesScreen extends StatefulWidget {
+class AdminDevicesScreen extends StatelessWidget {
   const AdminDevicesScreen({super.key});
 
   @override
-  State<AdminDevicesScreen> createState() => _AdminDevicesScreenState();
-}
-
-class _AdminDevicesScreenState extends State<AdminDevicesScreen> {
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _items.isEmpty) _load();
-  }
-
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final data = await app.api.request('/admin/devices') as Map<String, dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _items = (data['items'] as List<dynamic>? ?? []).whereType<Map<String, dynamic>>().toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  Future<void> _maintenance(String id, bool enable) async {
-    final app = AppScope.of(context);
-    try {
-      await app.api.request('/admin/devices/$id/maintenance', method: 'POST', body: {'minutes': enable ? 30 : 0});
-      await _load();
-    } catch (e) {
-      if (mounted) showApiSnack(context, e, isError: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          final d = _items[i];
-          final online = d['online'] == true;
-          final hb = d['heartbeat'] as Map<String, dynamic>? ?? {};
-          final maint = ((d['state'] as Map<String, dynamic>?)?['maintenance_sec'] as num? ?? 0) > 0;
-          return Card(
-            child: ListTile(
-              title: Text(app.pick(d), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${d['device_uid'] ?? ''} · ${d['type'] ?? ''} · FW ${hb['firmware'] ?? '–'} · RSSI ${hb['rssi'] ?? '–'}'),
-              trailing: Wrap(
-                spacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  StatusBadge(label: online ? app.tr('Online') : app.tr('Offline'), tone: online ? BadgeTone.emerald : BadgeTone.rose),
-                  IconButton(
-                    tooltip: app.tr('Maintenance'),
-                    icon: Icon(Icons.build_circle_outlined, color: maint ? ShfTheme.warning : null),
-                    onPressed: () => _maintenance(d['id'].toString(), !maint),
-                  ),
-                ],
-              ),
-            ),
-          );
+  Widget build(BuildContext context) => LiveList<List<Json>>(
+        events: const ['device.'],
+        load: (api) async => asList(asMap(await api.request('/admin/devices'))['items']),
+        builder: (context, devices, reload) {
+          final app = AppScope.of(context);
+          return [
+            if (devices.isEmpty) EmptyState(icon: Icons.memory_rounded, title: app.tr('No devices yet'), text: app.tr('Add devices on the website.')),
+            for (final d in devices) _device(context, app, d, reload),
+          ];
         },
+      );
+
+  Widget _device(BuildContext context, AppState app, Json d, Future<void> Function() reload) {
+    final online = d['online'] == true;
+    final heart = asMap(d['heartbeat']);
+    final maintenance = (asMap(d['state'])['maintenance_sec'] as num? ?? 0) > 0;
+    final place = Place.of('${d['type']}'.replaceAll('_node', ''));
+    final rssi = heart['rssi'] as num?;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: spaced([
+          CardHeader(
+            icon: place?.icon ?? Icons.memory_rounded,
+            color: place?.color(context) ?? Tone.good.color(context),
+            title: app.pick(d),
+            subtitle: '${app.tr(nodeTypes[d['type']] ?? 'Devices')} · ${d['device_uid'] ?? ''}',
+            trailing: OnlineBadge(online),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (!online) StatusBadge(app.ago(d['last_seen_at']), icon: Icons.history_rounded),
+              if (online && rssi != null)
+                StatusBadge(rssi >= -67 ? app.tr('Strong Wi-Fi') : (rssi >= -78 ? app.tr('Fair Wi-Fi') : app.tr('Weak Wi-Fi')), tone: rssi >= -67 ? Tone.good : (rssi >= -78 ? Tone.warn : Tone.bad), icon: Icons.network_wifi_rounded),
+              if (heart['firmware'] != null) StatusBadge('${heart['firmware']}', icon: Icons.system_update_alt_rounded),
+              if (maintenance) StatusBadge(app.tr('Maintenance mode'), tone: Tone.warn, icon: Icons.build_rounded),
+            ],
+          ),
+          BusyButton(
+            label: maintenance ? app.tr('End maintenance') : app.tr('Start maintenance'),
+            icon: Icons.build_rounded,
+            tonal: true,
+            onPressed: !online
+                ? null
+                : () async {
+                    int? minutes = 0;
+                    if (!maintenance) {
+                      minutes = await minutesSheet(
+                        context,
+                        title: app.tr('Start maintenance'),
+                        icon: Icons.build_rounded,
+                        color: Tone.warn.color(context),
+                        action: app.tr('Start maintenance'),
+                        max: 120,
+                        min: 5,
+                        initial: 30,
+                        text: app.pick(d),
+                        warning: app.tr('This mode does not cut the power. Switch off the manual isolator before you touch any equipment.'),
+                      );
+                    }
+                    if (minutes == null || !context.mounted) return;
+                    await act(context, (api) => api.request('/admin/devices/${d['id']}/maintenance', method: 'POST', body: {'minutes': minutes}), done: app.tr('Done'));
+                    await reload();
+                  },
+          ),
+        ]),
       ),
     );
   }
 }
 
-class AdminZonesScreen extends StatefulWidget {
+class AdminZonesScreen extends StatelessWidget {
   const AdminZonesScreen({super.key});
 
   @override
-  State<AdminZonesScreen> createState() => _AdminZonesScreenState();
+  Widget build(BuildContext context) => LiveList<List<Json>>(
+        load: (api) async => asList(await api.request('/admin/zones')),
+        builder: (context, zones, reload) {
+          final app = AppScope.of(context);
+          return [
+            FilledButton.icon(
+              onPressed: () async {
+                final body = await showSheet<Json>(context, builder: (_) => const _ZoneSheet());
+                if (body == null || !context.mounted) return;
+                await act(context, (api) => api.request('/admin/zones', method: 'POST', body: body), done: app.tr('Saved'));
+                await reload();
+              },
+              icon: const Icon(Icons.add_rounded),
+              label: Text(app.tr('Add zone')),
+            ),
+            for (final z in zones)
+              AppCard(
+                child: CardHeader(
+                  icon: Place.of(z['type'])?.icon ?? Icons.map_rounded,
+                  color: Place.of(z['type'])?.color(context) ?? Tone.good.color(context),
+                  title: app.pick(z),
+                  subtitle: '${app.tr(Place.of(z['type'])?.label ?? 'Zones')} · ${app.tr('Devices: {n}', {'n': z['device_count'] ?? 0})}',
+                  trailing: IconButton(
+                    tooltip: app.tr('Delete'),
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: () async {
+                      final ok = await confirmSheet(context, icon: Icons.delete_outline_rounded, title: app.tr('Delete this zone?'), text: app.pick(z), action: app.tr('Delete'), danger: true);
+                      if (!ok || !context.mounted) return;
+                      await act(context, (api) => api.request('/admin/zones/${z['id']}', method: 'DELETE'), done: app.tr('Deleted'));
+                      await reload();
+                    },
+                  ),
+                ),
+              ),
+          ];
+        },
+      );
 }
 
-class _AdminZonesScreenState extends State<AdminZonesScreen> {
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
+class _ZoneSheet extends StatefulWidget {
+  const _ZoneSheet();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _items.isEmpty) _load();
-  }
+  State<_ZoneSheet> createState() => _ZoneSheetState();
+}
 
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final list = await app.api.request('/admin/zones') as List<dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _items = list.whereType<Map<String, dynamic>>().toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
+class _ZoneSheetState extends State<_ZoneSheet> {
+  final _en = TextEditingController();
+  final _km = TextEditingController();
+  Place _place = Place.hydroponic;
 
-  Future<void> _addZone() async {
-    final app = AppScope.of(context);
-    final nameCtrl = TextEditingController();
-    String type = 'hydroponic';
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: Text(app.tr('Add zone')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: nameCtrl, decoration: InputDecoration(labelText: app.tr('Name'))),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: type,
-                items: const [
-                  DropdownMenuItem(value: 'hydroponic', child: Text('Hydroponic')),
-                  DropdownMenuItem(value: 'house', child: Text('House')),
-                  DropdownMenuItem(value: 'poultry', child: Text('Poultry')),
-                  DropdownMenuItem(value: 'irrigation', child: Text('Irrigation')),
-                ],
-                onChanged: (v) => setS(() => type = v ?? 'hydroponic'),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(app.tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(app.tr('Save'))),
-          ],
-        ),
-      ),
-    );
-    if (ok == true && nameCtrl.text.trim().isNotEmpty) {
-      try {
-        await app.api.request('/admin/zones', method: 'POST', body: {'name_en': nameCtrl.text.trim(), 'type': type});
-        await _load();
-      } catch (e) {
-        if (mounted) showApiSnack(context, e, isError: true);
-      }
-    }
+  @override
+  void dispose() {
+    _en.dispose();
+    _km.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(onPressed: _addZone, icon: const Icon(Icons.add), label: Text(app.tr('Add zone'))),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView.separated(
-                padding: const EdgeInsets.all(16),
-                itemCount: _items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, i) {
-                  final z = _items[i];
-                  return Card(
-                    child: ListTile(
-                      title: Text(app.pick(z), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text((z['type'] ?? '').toString().toUpperCase()),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () async {
-                          final ok = await showConfirmDialog(context, title: app.tr('Delete'), message: app.pick(z), danger: true);
-                          if (!ok) return;
-                          try {
-                            await app.api.request('/admin/zones/${z['id']}', method: 'DELETE');
-                            await _load();
-                          } catch (e) {
-                            if (context.mounted) showApiSnack(context, e, isError: true);
-                          }
-                        },
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
+    final ready = _en.text.trim().isNotEmpty || _km.text.trim().isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: spaced([
+        CardHeader(icon: _place.icon, color: _place.color(context), title: app.tr('Add zone')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final p in Place.values)
+              ChoiceChip(avatar: Icon(p.icon, size: 18, color: p.color(context)), label: Text(app.tr(p.label)), showCheckmark: false, selected: _place == p, onSelected: (_) => setState(() => _place = p)),
+          ],
+        ),
+        TextField(controller: _en, maxLength: 80, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: app.tr('Name in English'), counterText: '')),
+        TextField(controller: _km, maxLength: 80, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: app.tr('Name in Khmer'), counterText: '')),
+        FilledButton(onPressed: ready ? () => Navigator.pop(context, <String, dynamic>{'name_en': _en.text.trim(), 'name_km': _km.text.trim(), 'type': _place.type}) : null, child: Text(app.tr('Save'))),
+      ]),
     );
   }
 }
 
-class AdminCamerasScreen extends StatefulWidget {
+class AdminCamerasScreen extends StatelessWidget {
   const AdminCamerasScreen({super.key});
 
   @override
-  State<AdminCamerasScreen> createState() => _AdminCamerasScreenState();
-}
-
-class _AdminCamerasScreenState extends State<AdminCamerasScreen> {
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _items.isEmpty) _load();
-  }
-
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final list = await app.api.request('/admin/cameras') as List<dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _items = list.whereType<Map<String, dynamic>>().toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_items.isEmpty) return Center(child: Text(app.tr('No data yet.')));
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          final c = _items[i];
-          return Card(
-            child: ListTile(
-              title: Text(app.pick(c), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text((c['address'] ?? '').toString()),
-              trailing: StatusBadge(label: c['is_enabled'] == true ? 'ON' : 'OFF', tone: c['is_enabled'] == true ? BadgeTone.emerald : BadgeTone.slate),
-            ),
-          );
+  Widget build(BuildContext context) => LiveList<Json>(
+        events: const ['camera.'],
+        load: (api) async => asMap(await api.request('/admin/cameras')),
+        builder: (context, data, reload) {
+          final app = AppScope.of(context);
+          final items = asList(data['items']);
+          return [
+            if (data['service'] == false) Notice(app.tr('The camera service is not running.'), tone: Tone.bad),
+            if (items.isEmpty) EmptyState(icon: Icons.videocam_off_rounded, title: app.tr('No cameras yet'), text: app.tr('Add cameras on the website.')),
+            for (final c in items)
+              AppCard(
+                child: CardHeader(
+                  icon: Icons.videocam_rounded,
+                  color: Tone.info.color(context),
+                  title: app.pick(c),
+                  subtitle: '${c['address'] ?? ''}',
+                  trailing: c['is_enabled'] == false ? StatusBadge(app.tr('Disabled')) : (c['online'] == null ? StatusBadge(app.tr('Checking')) : OnlineBadge(c['online'] == true)),
+                ),
+              ),
+          ];
         },
-      ),
-    );
-  }
+      );
 }
 
-class AdminAlertRulesScreen extends StatefulWidget {
+class AdminAlertRulesScreen extends StatelessWidget {
   const AdminAlertRulesScreen({super.key});
 
   @override
-  State<AdminAlertRulesScreen> createState() => _AdminAlertRulesScreenState();
+  Widget build(BuildContext context) => LiveList<List<Json>>(
+        load: (api) async => asList(await api.request('/admin/alert-rules')),
+        builder: (context, rules, reload) => [
+          Muted(AppScope.of(context).tr('Switch a rule off to stop its alerts. The bell sends a test message.')),
+          for (final r in rules) _RuleCard(r, key: ValueKey(r['id']), reload: reload),
+        ],
+      );
 }
 
-class _AdminAlertRulesScreenState extends State<AdminAlertRulesScreen> {
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
+class _RuleCard extends StatefulWidget {
+  const _RuleCard(this.rule, {super.key, required this.reload});
+
+  final Json rule;
+  final Future<void> Function() reload;
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _items.isEmpty) _load();
-  }
+  State<_RuleCard> createState() => _RuleCardState();
+}
 
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final list = await app.api.request('/admin/alert-rules') as List<dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _items = list.whereType<Map<String, dynamic>>().toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
+class _RuleCardState extends State<_RuleCard> {
+  bool? _wanted;
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          final r = _items[i];
-          final enabled = r['is_enabled'] == true;
-          return Card(
-            child: ListTile(
-              title: Text(app.pick(r), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${(r['severity'] ?? '').toString().toUpperCase()} · ${r['metric'] ?? r['code'] ?? ''}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  OutlinedButton(
-                    onPressed: () async {
-                      try {
-                        await app.api.request('/admin/alert-rules/${r['id']}/test', method: 'POST');
-                        if (context.mounted) showApiSnack(context, app.tr('Test alert sent'));
-                      } catch (e) {
-                        if (context.mounted) showApiSnack(context, e, isError: true);
-                      }
-                    },
-                    child: Text(app.tr('Test')),
-                  ),
-                  const SizedBox(width: 6),
-                  Switch(
-                    value: enabled,
-                    onChanged: (v) async {
-                      try {
-                        await app.api.request('/admin/alert-rules/${r['id']}', method: 'PATCH', body: {'is_enabled': v});
-                        await _load();
-                      } catch (e) {
-                        if (context.mounted) showApiSnack(context, e, isError: true);
-                      }
-                    },
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class AdminUsersScreen extends StatefulWidget {
-  const AdminUsersScreen({super.key});
-
-  @override
-  State<AdminUsersScreen> createState() => _AdminUsersScreenState();
-}
-
-class _AdminUsersScreenState extends State<AdminUsersScreen> {
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _items.isEmpty) _load();
-  }
-
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final list = await app.api.request('/admin/users') as List<dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _items = list.whereType<Map<String, dynamic>>().toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          final u = _items[i];
-          return Card(
-            child: ListTile(
-              title: Text('${u['display_name'] ?? u['username']} (${u['username']})', style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  StatusBadge(label: (u['role'] ?? '').toString().toUpperCase(), tone: BadgeTone.blue),
-                  if (u['telegram_linked'] == true) const StatusBadge(label: 'TG', tone: BadgeTone.emerald),
-                  if (u['facebook_linked'] == true) const StatusBadge(label: 'FB', tone: BadgeTone.blue),
-                  if (u['totp_enabled'] == true) const StatusBadge(label: '2FA', tone: BadgeTone.amber),
-                ],
-              ),
-              trailing: StatusBadge(label: u['is_active'] == true ? 'Active' : 'Disabled', tone: u['is_active'] == true ? BadgeTone.emerald : BadgeTone.rose),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class AdminAuditLogScreen extends StatefulWidget {
-  const AdminAuditLogScreen({super.key});
-
-  @override
-  State<AdminAuditLogScreen> createState() => _AdminAuditLogScreenState();
-}
-
-class _AdminAuditLogScreenState extends State<AdminAuditLogScreen> {
-  List<Map<String, dynamic>> _items = [];
-  bool _loading = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _items.isEmpty) _load();
-  }
-
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final page = await app.api.request('/admin/event-logs?page_size=50') as Map<String, dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _items = (page['items'] as List<dynamic>? ?? []).whereType<Map<String, dynamic>>().toList();
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_items.isEmpty) return Center(child: Text(app.tr('No data yet.')));
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 8),
-        itemBuilder: (context, i) {
-          final e = _items[i];
-          return Card(
-            child: ListTile(
-              title: Text((e['event_type'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${e['actor'] ?? 'system'} · ${e['ts'] ?? ''}'),
-              trailing: e['result'] != null ? StatusBadge(label: e['result'].toString()) : null,
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class AdminSystemHealthScreen extends StatefulWidget {
-  const AdminSystemHealthScreen({super.key});
-
-  @override
-  State<AdminSystemHealthScreen> createState() => _AdminSystemHealthScreenState();
-}
-
-class _AdminSystemHealthScreenState extends State<AdminSystemHealthScreen> {
-  Map<String, dynamic>? _health;
-  bool _loading = true;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_loading && _health == null) _load();
-  }
-
-  Future<void> _load() async {
-    final app = AppScope.of(context);
-    setState(() => _loading = true);
-    try {
-      final h = await app.api.request('/admin/system/health') as Map<String, dynamic>;
-      if (!mounted) return;
-      setState(() {
-        _health = h;
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  BadgeTone _tone(String status) => switch (status) {
-        'ok' => BadgeTone.emerald,
-        'warning' => BadgeTone.amber,
-        'critical' => BadgeTone.rose,
-        _ => BadgeTone.slate,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    final host = (_health?['host'] as Map<String, dynamic>? ?? {});
-    final services = (_health?['services'] as Map<String, dynamic>? ?? {});
-    final backup = (_health?['backup'] as Map<String, dynamic>? ?? {});
-
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+    final r = widget.rule;
+    final tone = switch (r['severity']) { 'critical' => Tone.bad, 'warning' => Tone.warn, _ => Tone.info };
+    final path = '/admin/alert-rules/${r['id']}';
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionCard(
-            title: 'Host',
-            child: Column(
-              children: host.entries.map((e) {
-                final item = e.value as Map<String, dynamic>;
-                final status = (item['status'] ?? 'unknown').toString();
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(e.key.toUpperCase()),
-                  subtitle: item['value'] != null ? Text(item['value'].toString()) : null,
-                  trailing: StatusBadge(label: status.toUpperCase(), tone: _tone(status)),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          SectionCard(
-            title: 'Services',
-            child: Column(
-              children: services.entries.map((e) {
-                final item = e.value as Map<String, dynamic>;
-                final status = (item['status'] ?? 'unknown').toString();
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(e.key.toUpperCase()),
-                  trailing: StatusBadge(label: status.toUpperCase(), tone: _tone(status)),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 14),
-          SectionCard(
-            title: 'Backup',
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text((backup['finished_at'] ?? app.tr('No data yet.')).toString()),
-              trailing: StatusBadge(label: (backup['status'] ?? 'unknown').toString().toUpperCase(), tone: _tone((backup['status'] ?? '').toString())),
-            ),
+          Text(app.pick(r), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              StatusBadge(app.tr(severityNames[r['severity']] ?? 'Info'), tone: tone),
+              const Spacer(),
+              IconButton(
+                tooltip: app.tr('Test'),
+                icon: const Icon(Icons.notifications_active_outlined),
+                onPressed: () => act(context, (api) => api.request('$path/test', method: 'POST'), done: app.tr('Test alert sent')),
+              ),
+              Switch(
+                value: _wanted ?? r['is_enabled'] == true,
+                onChanged: _wanted != null
+                    ? null
+                    : (on) async {
+                        setState(() => _wanted = on);
+                        await act(context, (api) => api.request(path, method: 'PATCH', body: {'is_enabled': on}));
+                        await widget.reload();
+                        if (mounted) setState(() => _wanted = null);
+                      },
+              ),
+            ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class AdminUsersScreen extends StatelessWidget {
+  const AdminUsersScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => LiveList<List<Json>>(
+        load: (api) async => asList(await api.request('/admin/users')),
+        builder: (context, users, reload) {
+          final app = AppScope.of(context);
+          return [
+            for (final u in users)
+              AppCard(
+                child: Row(
+                  children: [
+                    Avatar(name: '${u['display_name'] ?? u['username']}', size: 48),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${u['display_name'] ?? u['username']}', style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w700)),
+                          Muted('@${u['username']}'),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              StatusBadge(app.tr(roleNames[u['role']] ?? 'User'), tone: Tone.info),
+                              if (u['is_active'] != true) StatusBadge(app.tr('Disabled'), tone: Tone.bad),
+                              if (u['totp_enabled'] == true) StatusBadge(app.tr('Two-step sign-in'), tone: Tone.good, icon: Icons.shield_rounded),
+                              if (u['telegram_linked'] == true) const StatusBadge('Telegram', tone: Tone.good),
+                              if (u['facebook_linked'] == true) const StatusBadge('Messenger', tone: Tone.good),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ];
+        },
+      );
+}
+
+class AdminAuditLogScreen extends StatelessWidget {
+  const AdminAuditLogScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => LiveList<List<Json>>(
+        load: (api) async => asList(asMap(await api.request('/admin/event-logs?page_size=50'))['items']),
+        gap: 8,
+        builder: (context, items, reload) {
+          final app = AppScope.of(context);
+          return [
+            if (items.isEmpty) EmptyState(icon: Icons.receipt_long_rounded, title: app.tr('No events yet')),
+            for (final e in items)
+              AppCard(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(app.tr(eventGroups['${e['event_type']}'.split('.').first] ?? 'Events'), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w700)),
+                          Muted('${e['event_type']}', size: 12),
+                          Muted('${e['actor'] ?? app.tr('System')} · ${app.ago(e['ts'])}'),
+                        ],
+                      ),
+                    ),
+                    if (e['result'] != null) StatusBadge(e['result'] == 'ok' ? app.tr('OK') : '${e['result']}', tone: e['result'] == 'ok' ? Tone.good : Tone.warn),
+                  ],
+                ),
+              ),
+          ];
+        },
+      );
+}
+
+class AdminSystemHealthScreen extends StatelessWidget {
+  const AdminSystemHealthScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => LiveList<Json>(
+        load: (api) async => asMap(await api.request('/admin/system/health')),
+        builder: (context, health, reload) {
+          final app = AppScope.of(context);
+          final host = asMap(health['host']), services = asMap(health['services']), backup = asMap(health['backup']);
+          final bad = [...host.values, ...services.values, backup].map(asMap).where((i) => i['status'] == 'warning' || i['status'] == 'critical').length;
+          Widget status(Object? s) => StatusBadge(app.tr(healthStates[s] ?? 'Unknown'), tone: _healthTone(s));
+          return [
+            Notice(
+              bad == 0 ? app.tr('The system works well.') : app.tr('Parts that need attention: {n}', {'n': bad}),
+              tone: bad == 0 ? Tone.good : Tone.warn,
+              icon: bad == 0 ? Icons.check_circle_rounded : Icons.warning_rounded,
+            ),
+            SectionTitle(app.tr('Computer')),
+            AppCard(
+              child: Column(
+                children: spaced([
+                  for (final MapEntry(:key, value: raw) in host.entries) _usage(context, app, key, asMap(raw), status(asMap(raw)['status'])),
+                ], 16),
+              ),
+            ),
+            SectionTitle(app.tr('Services')),
+            AppCard(
+              child: Column(
+                children: spaced([
+                  for (final MapEntry(:key, value: raw) in services.entries)
+                    Row(children: [Expanded(child: Text(app.tr(healthNames[key] ?? key), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600))), status(asMap(raw)['status'])]),
+                ], 12),
+              ),
+            ),
+            SectionTitle(app.tr('Backup')),
+            AppCard(
+              child: CardHeader(
+                icon: Icons.backup_rounded,
+                color: _healthTone(backup['status']).color(context),
+                title: app.tr('Last backup'),
+                subtitle: backup['finished_at'] == null ? app.tr('No backup yet') : app.dateTime(backup['finished_at']),
+                trailing: status(backup['status']),
+              ),
+            ),
+          ];
+        },
+      );
+
+  Widget _usage(BuildContext context, AppState app, String key, Json item, Widget badge) {
+    final value = item['value'] as num?;
+    final tone = _healthTone(item['status']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(app.tr(healthNames[key] ?? key), style: const TextStyle(fontSize: 15, height: 1.4, fontWeight: FontWeight.w600))),
+            if (value != null) Text(key == 'cpu_temp' ? '${value.round()} °C  ' : '${value.round()} %  ', style: const TextStyle(fontWeight: FontWeight.w700)),
+            badge,
+          ],
+        ),
+        if (value != null) ...[
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: (value / 100).clamp(0.0, 1.0).toDouble(), minHeight: 8, borderRadius: BorderRadius.circular(4), color: tone.color(context), backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest),
+        ],
+      ],
     );
   }
 }

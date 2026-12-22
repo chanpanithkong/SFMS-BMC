@@ -3,7 +3,7 @@
 import { CheckCircle2, Loader2, TriangleAlert } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { Check, Confirm, Field, FormButtons, Segmented, useAction } from "@/components/common";
+import { Check, Confirm, Field, FormButtons, Minutes, Segmented, useAction } from "@/components/common";
 import { useLive } from "@/components/live";
 import { Button, Input, Modal, Select } from "@/components/ui";
 import { msg } from "@/i18n/key";
@@ -34,9 +34,7 @@ export function CirculationDialog({ zone, action, onClose, onDone }: { zone: Hyd
       <p>
         {tr("Zone")}: <b>{pick(zone)}</b>
       </p>
-      <Field label="Minutes" hint={action === "run" ? "1 to 60 minutes. Then the programme continues." : "1 to 30 minutes. Then the programme continues."}>
-        <Input className="h-11" type="number" inputMode="numeric" min={1} max={max} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-      </Field>
+      <Minutes label="Minutes" hint={action === "run" ? "1 to 60 minutes. Then the programme continues." : "1 to 30 minutes. Then the programme continues."} max={max} value={minutes} onChange={setMinutes} />
       {action === "pause" && <p className="text-muted-foreground">{tr("The roots have little water during a pause. Keep it short.")}</p>}
     </Confirm>
   );
@@ -96,7 +94,7 @@ export function DoseDialog({ zone, onClose, onDone }: { zone: HydroZone; onClose
           }}
         />
       </Field>
-      <div className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-1 text-warning">
+      <div className="rounded-lg border border-warning/20 bg-warning-soft px-3 py-1 text-warning">
         <Check label={tr("Yes, add {liquid} for {seconds} s to the tank of {zone}.", { liquid: tr(LIQUIDS[channel]), seconds, zone: pick(zone) })} checked={sure} onChange={setSure} />
       </div>
     </Confirm>
@@ -141,7 +139,7 @@ export function CalibrationDialog({ zone, onClose, onDone }: { zone: HydroZone; 
           ]}
         />
         {current && (zone.settings.auto_ph || zone.settings.auto_ec) && (
-          <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 text-warning">
+          <p className="flex gap-2 rounded-lg border border-warning/20 bg-warning-soft p-3 text-warning">
             <TriangleAlert className="size-5 shrink-0" />
             {tr("Automatic dosing is ON. Turn it off before you take a probe out of the tank, because the test liquid could start a wrong dose.")}
           </p>
@@ -212,9 +210,7 @@ export function MaintenanceDialog({ deviceId, name, active, onClose, onDone }: {
         {tr("Device")}: <b>{name}</b>
       </p>
       {!active && (
-        <Field label="Minutes" hint="5 to 120 minutes. Then the device continues by itself.">
-          <Input className="h-11" type="number" inputMode="numeric" min={5} max={120} value={minutes} onChange={(e) => setMinutes(e.target.value)} />
-        </Field>
+        <Minutes label="Minutes" hint="5 to 120 minutes. Then the device continues by itself." min={5} max={120} value={minutes} onChange={setMinutes} />
       )}
       <div className="flex gap-3 rounded-lg border border-danger/30 bg-danger-soft p-3 text-danger">
         <TriangleAlert className="mt-0.5 size-5 shrink-0" />

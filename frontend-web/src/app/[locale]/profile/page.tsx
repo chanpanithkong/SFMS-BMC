@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, MessageCircle, Moon, Send, UserCheck } from "lucide-react";
+import { KeyRound, MessageCircle, Moon, Send, ShieldCheck, UserCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LanguageSwitch } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
@@ -72,23 +72,27 @@ export default function ProfilePage() {
   return (
     <>
       <PageHeader title="My profile" icon={UserCheck} />
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <Section title="Account">
-          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            <dt className="text-muted-foreground">{tr("Name")}</dt>
-            <dd className="break-words">{user.display_name}</dd>
-            <dt className="text-muted-foreground">{tr("Username")}</dt>
-            <dd className="break-words">{user.username}</dd>
-            <dt className="text-muted-foreground">{tr("Role")}</dt>
-            <dd>{tr(ROLE_NAMES[user.role])}</dd>
-          </dl>
+      <div className="gap-5 lg:columns-2 [&>*]:mb-5 [&>*]:break-inside-avoid">
+        <Section title="Account" icon={UserCheck}>
+          <div className="flex items-center gap-4">
+            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-2xl bg-hero text-2xl font-bold text-white">
+              {[...(user.display_name || user.username)].slice(0, 1).join("").toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="break-words text-lg font-bold">{user.display_name || user.username}</p>
+              <p className="break-words text-sm text-muted-foreground">@{user.username}</p>
+              <Badge tone="indigo" className="mt-1.5">
+                {tr(ROLE_NAMES[user.role])}
+              </Badge>
+            </div>
+          </div>
           <div className="mt-5 space-y-2">
             <p className="text-sm font-medium">{tr("Language")}</p>
             <LanguageSwitch className="inline-flex" />
             <p className="text-xs text-muted-foreground">{tr("Also used for your Telegram messages.")}</p>
           </div>
         </Section>
-        <Section title="Telegram alerts" description="Link your Telegram account to receive alerts on your phone.">
+        <Section title="Telegram alerts" icon={Send} description="Link your Telegram account to receive alerts on your phone.">
           <div className="space-y-4 text-sm">
             <Badge tone={linked ? "emerald" : "slate"}>{linked ? tr("Linked") : tr("Not linked")}</Badge>
             {linked ? (
@@ -118,7 +122,7 @@ export default function ProfilePage() {
             )}
           </div>
         </Section>
-        <Section title="Facebook Messenger alerts" description="Link your Facebook Messenger account to receive alerts on your phone.">
+        <Section title="Facebook Messenger alerts" icon={MessageCircle} description="Link your Facebook Messenger account to receive alerts on your phone.">
           <div className="space-y-4 text-sm">
             <Badge tone={fbLinked ? "emerald" : "slate"}>{fbLinked ? tr("Linked") : tr("Not linked")}</Badge>
             {fbLinked ? (
@@ -148,7 +152,7 @@ export default function ProfilePage() {
             )}
           </div>
         </Section>
-        <Section title="Quiet hours" description="During quiet hours, only critical alerts reach your Telegram. The others arrive in one message afterwards.">
+        <Section title="Quiet hours" icon={Moon} description="During quiet hours, only critical alerts reach your Telegram. The others arrive in one message afterwards.">
           <div className="space-y-4 text-sm">
             <Badge tone={quiet ? "emerald" : "slate"}>
               <Moon className="size-3.5" />
@@ -175,7 +179,7 @@ export default function ProfilePage() {
           </div>
         </Section>
         {user.role === "admin" && (
-          <Section title="Two-factor sign-in" description="Sign-in then also asks for a code from an authenticator app on your phone.">
+          <Section title="Two-factor sign-in" icon={ShieldCheck} description="Sign-in then also asks for a code from an authenticator app on your phone.">
             <div className="space-y-4 text-sm">
               <Badge tone={totpOn ? "emerald" : "slate"}>{totpOn ? tr("On") : tr("Off")}</Badge>
               {totpOn ? (
@@ -220,7 +224,7 @@ export default function ProfilePage() {
             </div>
           </Section>
         )}
-        <Section title="Password" description="Changing it signs out all your other devices.">
+        <Section title="Password" icon={KeyRound} description="Changing it signs out all your other devices.">
           <PasswordForm />
         </Section>
       </div>

@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Check, Confirm, Field, FormButtons, Load, SeverityBadge, useAction } from "@/components/common";
 import { useApi, useLive } from "@/components/live";
-import { Badge, Button, Card, Input, Modal, PageHeader, Select } from "@/components/ui";
+import { Badge, Button, Card, cn, Input, Modal, PageHeader, Select } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { api } from "@/lib/api";
 import { METRICS, ROLE_NAMES, SEVERITIES } from "@/lib/labels";
@@ -75,12 +75,12 @@ export default function AlertRulesPage() {
       <Card>
         <Load of={rules}>
           {(all) => (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/70">
               {all.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                <li key={r.id} className={cn("flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5", !r.is_enabled && "bg-foreground/[0.03]")}>
                   <div className="min-w-0 flex-1 basis-64 space-y-1 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold">{pick(r)}</span>
+                      <span className="font-bold">{pick(r)}</span>
                       <SeverityBadge severity={r.severity} />
                       {!r.is_enabled && <Badge>{tr("Off")}</Badge>}
                       {!r.is_builtin && <Badge tone="blue">{tr("Own rule")}</Badge>}

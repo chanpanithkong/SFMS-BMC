@@ -1,9 +1,10 @@
 "use client";
 
-import { CalendarClock, CalendarOff, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { CalendarClock, ChevronDown, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { Check, Confirm, Empty, Field, FormButtons, Load, useAction } from "@/components/common";
+import { Check, Confirm, DayChips, Empty, Field, FormButtons, Load, useAction } from "@/components/common";
+import { Bubble, PLACES, Switch } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
 import { Badge, Button, Card, cn, Input, Modal, PageHeader, Select } from "@/components/ui";
 import { msg } from "@/i18n/key";
@@ -60,37 +61,44 @@ export default function SchedulesPage() {
       <Load of={schedules}>
         {(all) =>
           all.length ? (
-            <div className="grid items-start gap-4 xl:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
               {all.map((s) => (
-                <Card key={s.id} className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className={cn("text-2xl font-semibold tabular-nums", !s.is_enabled && "text-muted-foreground")}>{s.time_local}</p>
-                      <h2 className="break-words text-base font-semibold">
+                <Card key={s.id} className="flex h-full flex-col p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className={cn("text-4xl font-bold tracking-tight tabular-nums", !s.is_enabled && "text-muted-foreground")}>{s.time_local}</p>
+                    {may(s) ? (
+                      <Switch
+                        on={s.is_enabled}
+                        label={tr("Schedule at {time}: {name}", { time: s.time_local, name: pick(s.device) })}
+                        disabled={!connected || busy}
+                        onChange={() => void enable(s)}
+                      />
+                    ) : (
+                      !s.is_enabled && <Badge>{tr("Switched off")}</Badge>
+                    )}
+                  </div>
+                  <div className="mt-3">
+                    <DayChips days={s.days_of_week} />
+                  </div>
+                  <div className="mt-4 flex items-center gap-3.5">
+                    <Bubble icon={PLACES[s.zone.type].icon} tone={PLACES[s.zone.type].tone} />
+                    <div className="min-w-0 flex-1">
+                      <h2 className="break-words text-sm font-bold">
                         {pick(s.device)}: {tr(ACTIONS[s.action])}
                         {s.duration_sec && ` · ${format.duration(s.duration_sec)}`}
                       </h2>
                       <p className="text-sm text-muted-foreground">{pick(s.zone)}</p>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {!s.is_enabled && (
-                        <Badge>
-                          <CalendarOff className="size-3" />
-                          {tr("Switched off")}
-                        </Badge>
-                      )}
-                      {s.safety_class === "high_power" && (
-                        <Badge tone="amber">
-                          <TriangleAlert className="size-3" />
-                          {tr("Strong appliance")}
-                        </Badge>
-                      )}
-                    </div>
+                    {s.safety_class === "high_power" && (
+                      <Badge tone="amber">
+                        <TriangleAlert className="size-3" />
+                        {tr("Strong appliance")}
+                      </Badge>
+                    )}
                   </div>
-                  <p className="mt-3 text-sm">{s.days_of_week.length === 7 ? tr("Every day") : s.days_of_week.map((d) => tr(DAYS[d - 1])).join(", ")}</p>
-                  <dl className="mt-3 grid gap-x-5 gap-y-2 border-t border-border pt-3 text-sm sm:grid-cols-[auto_1fr]">
-                    <dt className="text-muted-foreground">{tr("Last run")}</dt>
-                    <dd className="flex flex-wrap items-center gap-2">
+                  <div className="mt-4 grid gap-2 text-sm">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="text-muted-foreground">{tr("Last run")}</span>
                       {s.last ? (
                         <>
                           <Badge tone={TONES[s.last.result] ?? "rose"}>{tr(SCHEDULE_RESULTS[s.last.result] ?? s.last.result)}</Badge>
@@ -100,30 +108,29 @@ export default function SchedulesPage() {
                       ) : (
                         tr("Not yet")
                       )}
-                    </dd>
+                    </p>
                     {s.next.length > 0 && (
-                      <>
-                        <dt className="text-muted-foreground">{tr("Next 5 times")}</dt>
-                        <dd>
-                          <ol className="tabular-nums">
-                            {s.next.map((t) => (
-                              <li key={t}>{format.dateTime(t)}</li>
-                            ))}
-                          </ol>
-                        </dd>
-                      </>
+                      <details className="group">
+                        <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 rounded-lg [&::-webkit-details-marker]:hidden">
+                          <span className="text-muted-foreground">{tr("Next 5 times")}</span>
+                          <span className="font-semibold tabular-nums group-open:hidden">{format.dateTime(s.next[0])}</span>
+                          <ChevronDown aria-hidden className="size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+                        </summary>
+                        <ol className="grid gap-1 rounded-lg bg-foreground/[0.035] px-4 py-3 tabular-nums">
+                          {s.next.map((t) => (
+                            <li key={t}>{format.dateTime(t)}</li>
+                          ))}
+                        </ol>
+                      </details>
                     )}
-                  </dl>
+                  </div>
                   {may(s) && (
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4">
-                      <Button variant="outline" size="lg" disabled={!connected || busy} onClick={() => void enable(s)}>
-                        {s.is_enabled ? tr("Switch off") : tr("Switch on")}
-                      </Button>
-                      <Button variant="outline" size="lg" disabled={!connected} onClick={() => setEditing(s)}>
+                    <div className="mt-auto flex flex-wrap gap-2 pt-4">
+                      <Button variant="outline" size="lg" className="flex-1" disabled={!connected} onClick={() => setEditing(s)}>
                         <Pencil className="size-4" />
                         {tr("Edit")}
                       </Button>
-                      <Button variant="outline" size="lg" className="text-danger" disabled={!connected} onClick={() => setRemoving(s)}>
+                      <Button variant="outline" size="lg" className="flex-1 text-danger" disabled={!connected} onClick={() => setRemoving(s)}>
                         <Trash2 className="size-4" />
                         {tr("Delete")}
                       </Button>
@@ -133,7 +140,7 @@ export default function SchedulesPage() {
               ))}
             </div>
           ) : (
-            <Empty text="No schedules yet. The light and climate programme of a coop runs by itself and needs none." />
+            <Empty text="No schedules yet. The light and climate programme of a coop runs by itself and needs none." icon={CalendarClock} />
           )
         }
       </Load>
@@ -272,7 +279,7 @@ function Editor({ schedule, targets, onClose, onDone }: { schedule: Schedule | n
         </fieldset>
         <Check label="Schedule is switched on" checked={form.is_enabled} onChange={(is_enabled) => set({ is_enabled })} />
         {strong && (
-          <div className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-warning">
+          <div className="rounded-lg border border-warning/20 bg-warning-soft p-3 text-warning">
             <p className="flex gap-2 font-medium">
               <TriangleAlert className="size-5 shrink-0" />
               {tr("This strong appliance will start while nobody may be there. It can cause a fire if something is wrong.")}
@@ -281,7 +288,7 @@ function Editor({ schedule, targets, onClose, onDone }: { schedule: Schedule | n
           </div>
         )}
         {conflict && (
-          <p role="alert" className="flex gap-2 rounded-lg border border-warning/30 bg-warning-soft p-3 font-medium text-warning">
+          <p role="alert" className="flex gap-2 rounded-lg border border-warning/20 bg-warning-soft p-3 font-medium text-warning">
             <TriangleAlert className="size-5 shrink-0" />
             {tr("Another schedule does something else at almost the same time: {name}, {action} at {time}. You can change this one or save it anyway.", {
               name: pick(conflict),

@@ -2,7 +2,9 @@
 
 import { Check, ChevronDown, Palette } from "lucide-react";
 import React, { useEffect, useRef, useState } from "react";
+import { BAR_BUTTON } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
+import { cn } from "@/components/ui";
 import { FONT_SCALES, THEME_PRESETS, useThemePreferences } from "@/lib/theme-preferences";
 
 export function DisplayControls() {
@@ -37,17 +39,17 @@ export function DisplayControls() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={tr("Theme Color")}
-        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-2.5 text-zinc-700 shadow-sm transition-colors hover:bg-zinc-50"
+        className={cn("inline-flex gap-1.5", BAR_BUTTON)}
       >
-        <span className="size-3.5 shrink-0 rounded-full border border-black/15" style={{ backgroundColor: activeTheme.swatch }} />
-        <Palette className="hidden size-3.5 text-zinc-500 sm:block" aria-hidden />
-        <ChevronDown className="size-3.5 text-zinc-400" aria-hidden />
+        <span className="size-3.5 shrink-0 rounded-full border-2 border-white/80" style={{ backgroundColor: activeTheme.swatch }} />
+        <Palette className="hidden size-3.5 sm:block" aria-hidden />
+        <ChevronDown className="size-3.5" aria-hidden />
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-64 space-y-3 rounded-2xl border border-zinc-200 bg-white p-3.5 shadow-xl">
+        <div className="absolute right-0 z-50 rise mt-2 w-72 max-w-[85vw] space-y-4 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-xl">
           <div>
-            <p className="mb-2 text-xs font-semibold text-zinc-700">{tr("Theme Color")}</p>
+            <p className="mb-2 text-sm font-semibold">{tr("Theme Color")}</p>
             <div className="grid grid-cols-5 gap-2">
               {THEME_PRESETS.map((preset) => {
                 const selected = preset.id === themeColor;
@@ -58,8 +60,8 @@ export function DisplayControls() {
                     onClick={() => setThemeColor(preset.id)}
                     aria-label={tr(preset.label)}
                     aria-pressed={selected}
-                    className={`flex items-center justify-center rounded-xl border p-1.5 transition-all ${
-                      selected ? "border-primary bg-accent shadow-sm" : "border-zinc-200 hover:border-zinc-400"
+                    className={`flex items-center min-h-11 cursor-pointer justify-center rounded-lg border p-1 transition-all ${
+                      selected ? "border-primary bg-accent shadow-sm" : "border-border hover:border-primary/40"
                     }`}
                   >
                     <span
@@ -74,10 +76,10 @@ export function DisplayControls() {
             </div>
           </div>
 
-          <div className="border-t border-zinc-200 pt-2.5">
+          <div className="border-t border-border pt-3">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-semibold text-zinc-700">{tr("Font Size")}</p>
-              <span className="font-mono text-[11px] text-zinc-500 tabular-nums">{activeFont.percent}</span>
+              <p className="text-sm font-semibold">{tr("Font Size")}</p>
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">{activeFont.percent}</span>
             </div>
             <div className="grid grid-cols-4 gap-1.5">
               {FONT_SCALES.map((opt) => {
@@ -88,8 +90,8 @@ export function DisplayControls() {
                     type="button"
                     onClick={() => setFontScale(opt.id)}
                     aria-pressed={selected}
-                    className={`min-h-[34px] rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${
-                      selected ? "border-primary bg-primary text-primary-foreground" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400"
+                    className={`min-h-11 rounded-lg border px-2 py-1 text-xs font-semibold transition-colors ${
+                      selected ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-accent"
                     }`}
                   >
                     {opt.shortLabel}

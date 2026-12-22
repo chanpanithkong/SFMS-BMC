@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, CheckCircle2, Cpu, Droplets, Egg, House, LayoutDashboard, MapPinned, Sprout } from "lucide-react";
+import { BellRing, CheckCircle2, ChevronRight, LayoutDashboard, LoaderCircle, TriangleAlert } from "lucide-react";
 import React, { useState } from "react";
 import { AlertList } from "@/components/alert-list";
 import { useAuth } from "@/components/auth-provider";
@@ -8,14 +8,17 @@ import { Empty, Load } from "@/components/common";
 import { CoopCard, HouseZone } from "@/components/farm";
 import { ZoneCard } from "@/components/hydro";
 import { GardenCard } from "@/components/irrigation";
+import { GroupTitle, Hero, PLACES } from "@/components/kit";
 import { useApi } from "@/components/live";
-import { Badge, PageHeader, Section, StatCard, cn } from "@/components/ui";
+import { Card, cn } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
 import type { Alert, Paged, Zone, ZoneType } from "@/lib/types";
+import { useFormat } from "@/lib/use-format";
 
 export default function DashboardPage() {
-  const { tr } = useAuth();
+  const { tr, user } = useAuth();
+  const format = useFormat();
   const zones = useApi<Zone[]>("/zones", ["device.", "sensor.", "hydro.", "irrigation."]);
   const alerts = useApi<Paged<Alert>>("/alerts?page_size=5", ["alert."]);
   const [filter, setFilter] = useState<"all" | ZoneType>("all");
@@ -25,91 +28,66 @@ export default function DashboardPage() {
   const onlineNodes = allNodes.filter((n) => n.online).length;
   const activeAlerts = alerts.data?.total ?? 0;
 
-  const tabs: { key: "all" | ZoneType; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-    { key: "all", label: msg("All"), icon: LayoutDashboard },
-    { key: "house", label: msg("House"), icon: House },
-    { key: "poultry", label: msg("Poultry"), icon: Egg },
-    { key: "hydroponic", label: msg("Hydroponics"), icon: Sprout },
-    { key: "irrigation", label: msg("Irrigation"), icon: Droplets },
-  ];
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Phnom_Penh", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+  const greeting = hour < 12 ? tr("Good morning") : hour < 18 ? tr("Good afternoon") : tr("Good evening");
+  const loaded = !!zones.data && !!alerts.data;
+  const fine = loaded && activeAlerts === 0 && onlineNodes === allNodes.length;
+  const types = (Object.keys(PLACES) as ZoneType[]).filter((t) => allZones.some((z) => z.type === t));
 
   return (
     <>
-      <PageHeader title="Dashboard" subtitle="The current state of all zones and the alerts that need attention." icon={LayoutDashboard} />
+      <Hero
+        eyebrow={`${greeting} · ${format.day(Date.now())}`}
+        title={user?.display_name || user?.username || ""}
+        status={!loaded ? { icon: LoaderCircle, text: tr("Loading"), ok: true } : fine ? { icon: CheckCircle2, text: tr("Everything is fine"), ok: true } : { icon: TriangleAlert, text: tr("Some things need your attention"), ok: false }}
+        stats={[
+          { label: msg("Devices online"), value: zones.data ? `${onlineNodes}/${allNodes.length}` : "–" },
+          { label: msg("Active alerts"), value: alerts.data ? activeAlerts : "–", href: "/alerts" },
+          { label: msg("Zones"), value: zones.data ? allZones.length : "–" },
+        ]}
+      />
 
-      {/* Summary KPI Row */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <StatCard
-          label="Zones"
-          value={zones.data ? allZones.length : "–"}
-          icon={<MapPinned className="size-4" />}
-          accent="info"
-        />
-        <StatCard
-          label="Devices online"
-          value={zones.data ? `${onlineNodes} / ${allNodes.length}` : "–"}
-          icon={<Cpu className="size-4" />}
-          accent={allNodes.length > 0 && onlineNodes < allNodes.length ? "danger" : "success"}
-        />
-        <StatCard
-          label="Active alerts"
-          value={alerts.data ? activeAlerts : "–"}
-          icon={<BellRing className="size-4" />}
-          accent={activeAlerts > 0 ? "danger" : "success"}
-        />
-      </div>
-
-      {/* Alerts Section — compact green strip when clear, full list when active */}
-      {alerts.data && alerts.data.items.length === 0 ? (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-4 py-3 text-sm">
-          <span className="inline-flex items-center gap-2 font-medium text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="size-4" />
-            {tr("No active alerts.")}
-          </span>
-          <Link href="/alerts" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-            {tr("All alerts")}
-          </Link>
-        </div>
-      ) : (
-        <Section
-          title="Active alerts"
-          flush
-          className="mb-6"
-          actions={
-            <Link href="/alerts" className="text-sm font-medium text-primary underline-offset-4 hover:underline">
-              {tr("All alerts")}
-              {alerts.data && alerts.data.total > 5 ? ` (${alerts.data.total})` : ""}
-            </Link>
-          }
-        >
-          <Load of={alerts}>{(d) => <AlertList alerts={d.items} empty="No active alerts." onChange={alerts.reload} />}</Load>
-        </Section>
+      {(alerts.error !== null || activeAlerts > 0) && (
+        <section className="mb-7">
+          <GroupTitle
+            icon={BellRing}
+            tone="bg-danger-soft text-danger"
+            title="Needs attention"
+            count={alerts.data ? activeAlerts : undefined}
+            action={
+              <Link href="/alerts" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-primary underline-offset-4 hover:underline">
+                {tr("All alerts")}
+                <ChevronRight className="size-4" />
+              </Link>
+            }
+          />
+          <Card>
+            <Load of={alerts}>{(d) => <AlertList alerts={d.items} empty="No active alerts." onChange={alerts.reload} />}</Load>
+          </Card>
+        </section>
       )}
 
-      {/* Zone Filter Bar */}
-      {allZones.length > 0 && (
-        <div className="mb-5 flex flex-wrap gap-2">
-          {tabs.map(({ key, label, icon: Icon }) => {
-            const count = key === "all" ? allZones.length : allZones.filter((z) => z.type === key).length;
-            if (key !== "all" && count === 0) return null;
+      {types.length > 1 && (
+        <div role="group" aria-label={tr("Zones")} className="mb-6 flex flex-wrap gap-2">
+          {(["all", ...types] as const).map((key) => {
+            const place = key === "all" ? { label: msg("All"), icon: LayoutDashboard, tone: "bg-accent text-primary", border: "border-primary" } : PLACES[key];
             const active = filter === key;
             return (
               <button
                 key={key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setFilter(key)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all",
-                  active
-                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 bg-card py-1 pr-4 pl-1.5 text-sm shadow-card transition-colors",
+                  active ? `${place.border} font-bold text-foreground` : "border-transparent font-medium text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="size-3.5" />
-                {tr(label)}
-                <span className={cn("ml-0.5 rounded-full px-1.5 py-0.2 text-xs", active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground")}>
-                  {count}
+                <span aria-hidden className={cn("grid size-8 place-items-center rounded-full", active ? place.tone : "bg-foreground/[0.06]")}>
+                  <place.icon className="size-4" />
                 </span>
+                {tr(place.label)}
+                <span className="text-xs font-semibold tabular-nums">{key === "all" ? allZones.length : allZones.filter((z) => z.type === key).length}</span>
               </button>
             );
           })}
@@ -124,36 +102,27 @@ export default function DashboardPage() {
           const hydroCards = all.flatMap((z) => (z.hydro ? [<ZoneCard key={z.id} zone={z.hydro} />] : []));
           const irrigationCards = all.flatMap((z) => (z.irrigation ? [<GardenCard key={z.id} zone={z.irrigation} onChange={zones.reload} />] : []));
 
-          const group = (title: string, icon: React.ReactNode, cards: React.ReactNode[], singleCol = false) =>
+          const show = (type: ZoneType) => filter === "all" || filter === type;
+          const group = (type: ZoneType, cards: React.ReactNode[]) =>
+            show(type) &&
             cards.length > 0 && (
-              <section className={singleCol ? "" : "mb-6"}>
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">{icon}</span>
-                  <h2 className="text-base font-semibold">{tr(title)}</h2>
-                  <Badge tone="slate">{cards.length}</Badge>
-                </div>
-                <div className={cn("grid items-start gap-4", !singleCol && "xl:grid-cols-2")}>{cards}</div>
+              <section className="min-w-0">
+                <GroupTitle icon={PLACES[type].icon} tone={PLACES[type].tone} title={PLACES[type].label} count={cards.length} />
+                <div className={cn("grid items-start gap-4", cards.length > 1 && "xl:grid-cols-2")}>{cards}</div>
               </section>
             );
-
-          const pairHousePoultry = filter === "all" && houseCards.length === 1 && poultryCards.length === 1;
+          // One house and one coop fit next to each other
+          const pair = filter === "all" && houseCards.length === 1 && poultryCards.length === 1;
 
           return (
-            <>
-              {pairHousePoultry ? (
-                <div className="mb-6 grid items-start gap-4 xl:grid-cols-2">
-                  {group(msg("House"), <House className="size-4" />, houseCards, true)}
-                  {group(msg("Poultry"), <Egg className="size-4" />, poultryCards, true)}
-                </div>
-              ) : (
-                <>
-                  {(filter === "all" || filter === "house") && group(msg("House"), <House className="size-4" />, houseCards)}
-                  {(filter === "all" || filter === "poultry") && group(msg("Poultry"), <Egg className="size-4" />, poultryCards)}
-                </>
-              )}
-              {(filter === "all" || filter === "hydroponic") && group(msg("Hydroponic zones"), <Sprout className="size-4" />, hydroCards)}
-              {(filter === "all" || filter === "irrigation") && group(msg("Irrigation"), <Droplets className="size-4" />, irrigationCards)}
-            </>
+            <div className="grid gap-8">
+              <div className={cn("grid items-start gap-8", pair && "gap-x-4 xl:grid-cols-2")}>
+                {group("house", houseCards)}
+                {group("poultry", poultryCards)}
+              </div>
+              {group("hydroponic", hydroCards)}
+              {group("irrigation", irrigationCards)}
+            </div>
           );
         }}
       </Load>

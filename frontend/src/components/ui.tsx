@@ -41,10 +41,11 @@ export function Badge({
 }
 
 const BTN_VARIANTS = {
-  primary: "bg-primary text-primary-foreground hover:opacity-90",
-  outline: "border border-border bg-card text-foreground hover:bg-muted",
+  primary: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/90",
+  soft: "bg-accent text-accent-foreground hover:bg-primary/20",
+  outline: "border border-input bg-card text-foreground shadow-sm hover:border-primary/40 hover:bg-accent",
   ghost: "text-foreground hover:bg-muted",
-  danger: "bg-destructive text-primary-foreground hover:opacity-90",
+  danger: "bg-destructive text-white shadow-sm hover:bg-destructive/90",
 };
 
 const BTN_SIZES = {
@@ -67,7 +68,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap transition-colors [&>svg]:shrink-0 disabled:pointer-events-none disabled:opacity-50",
         BTN_VARIANTS[variant],
         BTN_SIZES[size],
         className
@@ -104,12 +105,13 @@ export function Select({ className, children, ...props }: React.SelectHTMLAttrib
 }
 
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("overflow-hidden rounded-2xl border border-zinc-200/90 bg-white text-card-foreground shadow-sm", className)}>{children}</div>;
+  return <div className={cn("overflow-hidden rounded-xl border border-border/70 bg-card text-card-foreground shadow-card", className)}>{children}</div>;
 }
 
 export function Section({
   title,
   description,
+  icon: Icon,
   actions,
   flush,
   className,
@@ -117,6 +119,7 @@ export function Section({
 }: {
   title: string;
   description?: string;
+  icon?: LucideIcon;
   actions?: React.ReactNode;
   flush?: boolean;
   className?: string;
@@ -124,15 +127,22 @@ export function Section({
 }) {
   const { tr } = useAuth();
   return (
-    <section className={cn("overflow-hidden rounded-2xl border border-zinc-200/90 bg-white text-card-foreground shadow-sm", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3 sm:px-5">
-        <div>
-          <h2 className="text-sm font-semibold">{tr(title)}</h2>
-          {description && <p className="text-xs text-muted-foreground">{tr(description)}</p>}
+    <section className={cn("overflow-hidden rounded-xl border border-border/70 bg-card text-card-foreground shadow-card", className)}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-5 pb-3 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          {Icon && (
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-primary">
+              <Icon className="size-5" />
+            </span>
+          )}
+          <div className="min-w-0">
+            <h2 className="text-base font-bold tracking-tight">{tr(title)}</h2>
+            {description && <p className="text-xs text-muted-foreground">{tr(description)}</p>}
+          </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      <div className={flush ? "" : "p-4 sm:p-5"}>{children}</div>
+      <div className={flush ? "border-t border-border/70" : "px-4 pb-5 sm:px-5"}>{children}</div>
     </section>
   );
 }
@@ -141,23 +151,25 @@ export function PageHeader({
   title,
   subtitle,
   icon: Icon,
+  tone = "bg-accent text-primary",
   action,
 }: {
   title: string;
   subtitle?: string;
   icon?: LucideIcon;
+  tone?: string;
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-      <div className="flex items-start gap-3">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3.5">
         {Icon && (
-          <div className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-            <Icon className="size-5" aria-hidden />
+          <div className={cn("grid size-12 shrink-0 place-items-center rounded-xl", tone)}>
+            <Icon className="size-6" aria-hidden />
           </div>
         )}
         <div>
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
+          <h1 className="break-words text-2xl font-bold tracking-tight">{title}</h1>
           {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
         </div>
       </div>

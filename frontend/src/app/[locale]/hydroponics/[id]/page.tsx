@@ -1,20 +1,21 @@
 "use client";
 
-import { ArrowLeft, BatteryCharging, Droplets, Pause, Play, RotateCcw, Sprout } from "lucide-react";
+import { ArrowLeft, BatteryCharging, Droplets, FlaskConical, Gauge, Pause, Play, RotateCcw, ScrollText } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
-import { BarMetricChart, MetricChart, type Mark, type Point } from "@/components/charts";
+import { MetricChart, type Mark, type Point } from "@/components/charts";
 import { Empty, Load, MetricTile, OnlineBadge, Segmented } from "@/components/common";
+import { PLACES, RangeBar, Tank } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
-import { Badge, Button, PageHeader, PaginationBar, Section } from "@/components/ui";
+import { Badge, Button, Card, PageHeader, PaginationBar, Section, cn } from "@/components/ui";
+import { BAR_TONES, hydroMetrics } from "@/components/zone-cards";
 import { msg } from "@/i18n/key";
 import { Link } from "@/i18n/routing";
 import { api } from "@/lib/api";
 import { CIRCULATION, DOSING, HYDRO_EVENTS, LIQUIDS, REASONS, TOPUP } from "@/lib/labels";
 import type { Channel, HydroZone, Paged, ZoneEvent } from "@/lib/types";
 import { useFormat } from "@/lib/use-format";
-import { ZONE_THEMES } from "@/lib/zone-colors";
 
 const DAY = 86400000;
 const RANGES = {
@@ -78,23 +79,24 @@ function HydroView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
 
   return (
     <div className="space-y-5">
-      <Link href="/hydroponics" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary hover:underline">
+      <Link href="/hydroponics" className="-mb-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary hover:underline">
         <ArrowLeft className="size-4" />
         {tr("All hydroponic zones")}
       </Link>
 
       <PageHeader
         title={pick(zone)}
-        icon={Sprout}
+        icon={PLACES.hydroponic.icon}
+        tone={PLACES.hydroponic.tone}
         action={
           <div className="flex flex-wrap items-center gap-2">
             {canControl && node && (
               <>
-                <Button variant="primary" size="sm" disabled={busy || !connected || !node.online} onClick={() => void controlCirc("run")}>
+                <Button variant="primary" disabled={busy || !connected || !node.online} onClick={() => void controlCirc("run")}>
                   <Play className="size-3.5" />
                   {tr("Run 10 min")}
                 </Button>
-                <Button variant="outline" size="sm" disabled={busy || !connected || !node.online} onClick={() => void controlCirc("pause")}>
+                <Button variant="outline" disabled={busy || !connected || !node.online} onClick={() => void controlCirc("pause")}>
                   <Pause className="size-3.5" />
                   {tr("Pause 10 min")}
                 </Button>
@@ -129,56 +131,38 @@ function HydroView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
 
       {/* Live metrics */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricTile
-          label="pH"
-          value={r.ph?.quality === "fault" ? tr("Fault") : format.number(r.ph?.value, 2)}
-          sub={tr("Target {min} to {max}", { min: settings.ph_min, max: settings.ph_max })}
-          tone={
-            r.ph?.quality === "fault"
-              ? "bad"
-              : r.ph?.value !== null && r.ph?.value !== undefined && (r.ph.value < settings.ph_min || r.ph.value > settings.ph_max)
-              ? "warn"
-              : "ok"
-          }
-        />
-        <MetricTile
-          label="EC"
-          value={r.ec?.quality === "fault" ? tr("Fault") : format.number(r.ec?.value, 2)}
-          unit={r.ec?.quality === "fault" ? undefined : "mS/cm"}
-          sub={tr("Target {min} to {max}", { min: settings.ec_min, max: settings.ec_max })}
-          tone={
-            r.ec?.quality === "fault"
-              ? "bad"
-              : r.ec?.value !== null && r.ec?.value !== undefined && (r.ec.value < settings.ec_min || r.ec.value > settings.ec_max)
-              ? "warn"
-              : "ok"
-          }
-        />
-        <MetricTile
-          label={tr("Solution temperature")}
-          value={r.solution_temp?.quality === "fault" ? tr("Fault") : format.number(r.solution_temp?.value, 1)}
-          unit={r.solution_temp?.quality === "fault" ? undefined : "°C"}
-          sub={tr("Warning {warn} °C · Critical {crit} °C", { warn: settings.temp_warning, crit: settings.temp_critical })}
-          tone={
-            r.solution_temp?.quality === "fault" || (r.solution_temp?.value ?? 0) >= settings.temp_critical
-              ? "bad"
-              : (r.solution_temp?.value ?? 0) >= settings.temp_warning
-              ? "warn"
-              : "neutral"
-          }
-        />
-        <MetricTile
-          label={tr("Tank level")}
-          value={r.level?.quality === "fault" ? tr("Fault") : format.number(r.level?.value, 0)}
-          unit={r.level?.quality === "fault" ? undefined : "%"}
-          sub={zone.level_litres !== null ? `${zone.level_litres} L / ${settings.tank_capacity_l} L` : `${settings.tank_capacity_l} L`}
-          tone={r.level?.quality === "fault" ? "bad" : "neutral"}
-        />
+        {hydroMetrics(r, settings).map((m) => (
+          <MetricTile
+            key={m.key}
+            label={tr(m.label)}
+            value={format.number(m.reading?.value, m.digits)}
+            unit={m.unit || undefined}
+            badge={m.key === "solution_temp" && (m.reading?.value ?? 0) >= settings.temp_critical ? { text: msg("Too high"), tone: "red" } : m.judged}
+            sub={
+              m.key === "solution_temp"
+                ? tr("Warning {warn} °C · Critical {crit} °C", { warn: settings.temp_warning, crit: settings.temp_critical })
+                : tr("Target {min} to {max}", { min: m.low, max: m.high })
+            }
+          >
+            <RangeBar value={m.reading?.value} low={m.low} high={m.high} from={m.from} to={m.to} tone={BAR_TONES[m.judged.tone]} />
+          </MetricTile>
+        ))}
+        <Card className="flex items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-muted-foreground">{tr("Tank level")}</p>
+            <p className="mt-1 text-3xl font-bold tabular-nums">
+              {r.level?.quality === "fault" ? <span className="text-lg text-danger">{tr("Sensor fault")}</span> : format.number(r.level?.value, 0)}
+              {r.level?.quality !== "fault" && <span className="ml-1 text-sm font-medium text-muted-foreground">%</span>}
+            </p>
+            <p className="mt-3 text-xs text-muted-foreground">{zone.level_litres !== null ? `${zone.level_litres} L / ${settings.tank_capacity_l} L` : `${settings.tank_capacity_l} L`}</p>
+          </div>
+          <Tank level={r.level?.quality === "fault" ? null : r.level?.value} dim={!node?.online} />
+        </Card>
       </div>
 
       {/* Dosing & calibration status (read-only) */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Section title="Dosing" className={ZONE_THEMES.hydroponic.cardBg}>
+        <Section title="Dosing" icon={FlaskConical}>
           {st?.dosing ? (
             <div className="space-y-3 text-sm">
               <div className="flex flex-wrap gap-2">
@@ -192,35 +176,39 @@ function HydroView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
                   <Badge tone="blue">{tr("Lockout")}: {format.duration(st.dosing.lockout_sec)}</Badge>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+              <ul className="grid gap-x-5 gap-y-3.5 sm:grid-cols-2">
                 {channels.map((ch) => {
-                  const usedSec = Math.round((st.dosing!.used_ms[ch] ?? 0) / 1000);
+                  const used = Math.round((st.dosing!.used_ms[ch] ?? 0) / 1000);
+                  const limited = st.dosing!.limited.includes(ch);
                   return (
-                    <div key={ch} className="rounded-lg border border-border px-3 py-2">
-                      <span className="text-muted-foreground">{tr(LIQUIDS[ch])}</span>
-                      <p className="mt-0.5 font-semibold">
-                        {`${usedSec} s / ${settings.daily_limit_sec} s`}
-                      </p>
-                    </div>
+                    <li key={ch}>
+                      <div className="mb-1.5 flex justify-between gap-2 text-sm">
+                        <span className="font-medium">{tr(LIQUIDS[ch])}</span>
+                        <span className={cn("font-semibold tabular-nums", limited && "text-danger")}>{`${used} s / ${settings.daily_limit_sec} s`}</span>
+                      </div>
+                      <div aria-hidden className="h-2 overflow-hidden rounded-full bg-foreground/[0.08]">
+                        <div className={cn("h-full rounded-full", limited ? "bg-danger" : "bg-hydro")} style={{ width: `${Math.min(100, (used / Math.max(1, settings.daily_limit_sec)) * 100)}%` }} />
+                      </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">{tr("No dosing data reported yet.")}</p>
           )}
         </Section>
 
-        <Section title="Calibration and top-up">
+        <Section title="Calibration and top-up" icon={Gauge}>
           <dl className="space-y-2.5 text-sm">
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <dt className="text-muted-foreground">{tr("pH calibration")}</dt>
               <dd className="tabular-nums">
                 {zone.calibration.ph?.calibrated_at ? format.date(zone.calibration.ph.calibrated_at) : tr("Not calibrated")}
                 {zone.calibration.ph?.due && <Badge tone="amber" className="ml-2">{tr("Due")}</Badge>}
               </dd>
             </div>
-            <div className="flex justify-between">
+            <div className="flex flex-wrap justify-between gap-2">
               <dt className="text-muted-foreground">{tr("EC calibration")}</dt>
               <dd className="tabular-nums">
                 {zone.calibration.ec?.calibrated_at ? format.date(zone.calibration.ec.calibrated_at) : tr("Not calibrated")}
@@ -228,7 +216,7 @@ function HydroView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
               </dd>
             </div>
             {st?.topup && (
-              <div className="flex justify-between">
+              <div className="flex flex-wrap justify-between gap-2">
                 <dt className="text-muted-foreground">{tr("Top-up valve")}</dt>
                 <dd>
                   <Badge tone={st.topup.state === "fault" ? "red" : st.topup.state === "filling" ? "emerald" : "neutral"}>
@@ -245,7 +233,7 @@ function HydroView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
       {node && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold">{tr("History")}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{tr("History")}</h2>
             <div className="flex items-center gap-2">
               <Segmented
                 label="Period"
@@ -271,28 +259,15 @@ function HydroView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
             <MetricChart title="Solution temperature" unit="°C" digits={1} points={readings.data?.series.solution_temp ?? []} from={from} to={anchor} gapMs={gap} limit={settings.temp_warning} />
             <MetricChart title="Tank level" unit="%" digits={0} points={readings.data?.series.level ?? []} from={from} to={anchor} gapMs={gap} />
           </div>
-          {st?.dosing && (
-            <BarMetricChart
-              title="Daily dosing usage"
-              unit="s"
-              limit={settings.daily_limit_sec}
-              limitLabel={msg("Daily limit {limit} s")}
-              data={channels.map((ch) => ({
-                label: tr(LIQUIDS[ch]),
-                value: Math.round((st.dosing!.used_ms[ch] ?? 0) / 1000),
-                color: st.dosing!.limited.includes(ch) ? "#e11d48" : "#10b981",
-              }))}
-            />
-          )}
         </div>
       )}
 
       {/* Recent events */}
-      <Section title="Recent events" flush>
+      <Section title="Recent events" icon={ScrollText} flush>
         {events.data?.items.length ? (
-          <ul className="divide-y divide-border text-sm">
+          <ul className="divide-y divide-border/70 text-sm">
             {events.data.items.map((ev) => (
-              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge>{tr(HYDRO_EVENTS[ev.type] ?? ev.type)}</Badge>
                   {ev.details.channel ? <span className="font-medium">{tr(LIQUIDS[String(ev.details.channel)] ?? String(ev.details.channel))}</span> : null}

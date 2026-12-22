@@ -134,7 +134,7 @@ export function MetricChart({
           <div className="h-56" role="img" aria-label={summary}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
-                <CartesianGrid vertical={false} stroke="var(--border)" />
+                <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 5" />
                 {range && <ReferenceArea y1={range[0]} y2={range[1]} fill="var(--success)" fillOpacity={0.1} />}
                 {limit !== undefined && <ReferenceLine y={limit} stroke="var(--muted-foreground)" strokeDasharray="4 4" />}
                 {marks.map((m, i) => (
@@ -170,7 +170,7 @@ export function MetricChart({
                     if (!active || !row || row.value === null) return null;
                     const near = marks.filter((m) => Math.abs(new Date(m.ts).getTime() - row.t) <= gapMs / 2);
                     return (
-                      <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
+                      <div className="rounded-xl border border-border bg-popover px-3.5 py-2.5 text-xs text-popover-foreground shadow-lg">
                         <p className="text-muted-foreground">{format.dateTime(row.t)}</p>
                         <p className="text-sm font-semibold tabular-nums">
                           {row.value.toFixed(digits)} {unit}
@@ -185,7 +185,7 @@ export function MetricChart({
                     );
                   }}
                 />
-                <Line type="linear" dataKey="value" stroke="var(--chart-1)" strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+                <Line type="linear" dataKey="value" stroke="var(--chart-1)" strokeWidth={2.5} strokeLinecap="round" dot={false} activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
                 {over > 0 && <Line dataKey="over" stroke="none" dot={{ r: 2.5, fill: "var(--danger)", stroke: "none" }} activeDot={false} isAnimationActive={false} />}
               </LineChart>
             </ResponsiveContainer>

@@ -4,6 +4,7 @@ import { MapPinned, Pencil, Plus, Trash2 } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Confirm, Empty, Field, FormButtons, Load, useAction } from "@/components/common";
+import { Bubble, PLACES } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
 import { Button, Card, Input, Modal, PageHeader, Select } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -43,11 +44,12 @@ export default function ZonesPage() {
         <Load of={zones}>
           {(all) =>
             all.length ? (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-border/70">
                 {all.map((z) => (
-                  <li key={z.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                    <div className="min-w-0 text-sm">
-                      <p className="break-words font-semibold">{pick(z)}</p>
+                  <li key={z.id} className="flex flex-wrap items-center justify-between gap-3.5 px-4 py-4 sm:px-5">
+                    <Bubble icon={PLACES[z.type].icon} tone={PLACES[z.type].tone} />
+                    <div className="min-w-0 flex-1 basis-40 text-sm">
+                      <p className="break-words font-bold">{pick(z)}</p>
                       <p className="text-muted-foreground">
                         {tr(ZONE_TYPES[z.type])} · {tr("Devices: {count}", { count: z.device_count })}
                         {z.camera_count > 0 && ` · ${tr("Cameras: {count}", { count: z.camera_count })}`}

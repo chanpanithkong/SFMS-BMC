@@ -1,0 +1,3513 @@
+{
+ "/zones": [
+  {
+   "id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+   "name_en": "Lettuce tank 1",
+   "name_km": "ធុងសាឡាត់ 1",
+   "type": "hydroponic",
+   "nodes": [
+    {
+     "id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+     "parent_id": null,
+     "device_uid": "hydro-1",
+     "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+     "name_en": "Tank controller 1",
+     "name_km": "ឧបករណ៍បញ្ជាធុង 1",
+     "type": "hydroponic_node",
+     "channel": null,
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 3,
+     "calibrated_at": null,
+     "online": true,
+     "last_seen_at": "2026-12-22T07:45:02Z",
+     "readings": {
+      "ph": {
+       "value": 5.99,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "pH"
+      },
+      "ec": {
+       "value": 1.22,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "mS/cm"
+      },
+      "solution_temp": {
+       "value": 25.47,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      },
+      "level": {
+       "value": 60.46,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      }
+     },
+     "state": {
+      "config_version": 3,
+      "maintenance_sec": 0,
+      "circulation": {
+       "on": true,
+       "state": "running",
+       "remaining_sec": null
+      },
+      "flow": true,
+      "flow_fault": false,
+      "tank": "ok",
+      "supply": {
+       "mains": true,
+       "battery": "ok",
+       "battery_v": 13.4
+      },
+      "dosing": {
+       "ph": {
+        "auto": false,
+        "state": "off",
+        "reason": null
+       },
+       "ec": {
+        "auto": false,
+        "state": "off",
+        "reason": null
+       },
+       "active": null,
+       "lockout_sec": 0,
+       "used_ms": {
+        "ph_up": 0,
+        "ph_down": 0,
+        "nutrient_a": 0,
+        "nutrient_b": 0
+       },
+       "limited": []
+      },
+      "topup": {
+       "state": "off",
+       "fill_sec": null,
+       "wait_sec": null
+      },
+      "time_valid": null,
+      "outputs": {},
+      "failsafes": [],
+      "setpoint": null,
+      "update": null,
+      "probes": [],
+      "irrigation": null,
+      "ts": "2026-12-22T07:45:02Z"
+     },
+     "heartbeat": {
+      "rssi": -59,
+      "uptime_sec": 15531,
+      "free_heap": 182000,
+      "firmware": "sim-1.0.0",
+      "restart_reason": "power_on"
+     },
+     "applied_version": 3
+    }
+   ],
+   "hydro": {
+    "id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+    "name_en": "Lettuce tank 1",
+    "name_km": "ធុងសាឡាត់ 1",
+    "type": "hydroponic",
+    "node": {
+     "id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+     "parent_id": null,
+     "device_uid": "hydro-1",
+     "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+     "name_en": "Tank controller 1",
+     "name_km": "ឧបករណ៍បញ្ជាធុង 1",
+     "type": "hydroponic_node",
+     "channel": null,
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 3,
+     "calibrated_at": null,
+     "online": true,
+     "last_seen_at": "2026-12-22T07:45:02Z",
+     "readings": {
+      "ph": {
+       "value": 5.99,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "pH"
+      },
+      "ec": {
+       "value": 1.22,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "mS/cm"
+      },
+      "solution_temp": {
+       "value": 25.47,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      },
+      "level": {
+       "value": 60.46,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      }
+     },
+     "state": {
+      "config_version": 3,
+      "maintenance_sec": 0,
+      "circulation": {
+       "on": true,
+       "state": "running",
+       "remaining_sec": null
+      },
+      "flow": true,
+      "flow_fault": false,
+      "tank": "ok",
+      "supply": {
+       "mains": true,
+       "battery": "ok",
+       "battery_v": 13.4
+      },
+      "dosing": {
+       "ph": {
+        "auto": false,
+        "state": "off",
+        "reason": null
+       },
+       "ec": {
+        "auto": false,
+        "state": "off",
+        "reason": null
+       },
+       "active": null,
+       "lockout_sec": 0,
+       "used_ms": {
+        "ph_up": 0,
+        "ph_down": 0,
+        "nutrient_a": 0,
+        "nutrient_b": 0
+       },
+       "limited": []
+      },
+      "topup": {
+       "state": "off",
+       "fill_sec": null,
+       "wait_sec": null
+      },
+      "time_valid": null,
+      "outputs": {},
+      "failsafes": [],
+      "setpoint": null,
+      "update": null,
+      "probes": [],
+      "irrigation": null,
+      "ts": "2026-12-22T07:45:02Z"
+     },
+     "heartbeat": {
+      "rssi": -59,
+      "uptime_sec": 15531,
+      "free_heap": 182000,
+      "firmware": "sim-1.0.0",
+      "restart_reason": "power_on"
+     },
+     "applied_version": 3
+    },
+    "settings": {
+     "programme_mode": "continuous",
+     "day_on_min": 15,
+     "day_off_min": 15,
+     "night_on_min": null,
+     "night_off_min": null,
+     "day_start": "06:00",
+     "night_start": "18:00",
+     "max_interruption_min": 15,
+     "ph_min": 5.5,
+     "ph_max": 6.5,
+     "ec_min": 1.2,
+     "ec_max": 1.8,
+     "temp_warning": 28.0,
+     "temp_critical": 32.0,
+     "tank_capacity_l": 100.0,
+     "tank_depth_cm": 50.0,
+     "sensor_gap_cm": 5.0,
+     "battery_low_v": 12.0,
+     "auto_ph": false,
+     "auto_ec": false,
+     "pulse_sec": 2,
+     "lockout_min": 10,
+     "ab_wait_sec": 5,
+     "daily_limit_sec": 60,
+     "calibration_reminder_days": 30,
+     "auto_topup": false,
+     "topup_start_pct": 60
+    },
+    "level_litres": 60.5,
+    "calibration": {
+     "ph": {
+      "calibrated_at": "2026-12-17T03:53:10Z",
+      "due": false
+     },
+     "ec": {
+      "calibrated_at": "2026-12-17T03:53:10Z",
+      "due": false
+     }
+    },
+    "settings_applied": true
+   }
+  },
+  {
+   "id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+   "name_en": "House 1",
+   "name_km": "ផ្ទះ 1",
+   "type": "house",
+   "nodes": [
+    {
+     "id": "fd3cb3be-f96f-4efb-b1f9-32fdaad31291",
+     "parent_id": null,
+     "device_uid": "house-1",
+     "zone_id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+     "name_en": "House controller 1",
+     "name_km": "ឧបករណ៍បញ្ជាផ្ទះ 1",
+     "type": "house_node",
+     "channel": null,
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 5,
+     "calibrated_at": null,
+     "online": true,
+     "last_seen_at": "2026-12-22T07:45:03Z",
+     "readings": {},
+     "state": {
+      "config_version": 5,
+      "maintenance_sec": 0,
+      "circulation": null,
+      "flow": null,
+      "flow_fault": false,
+      "tank": null,
+      "supply": null,
+      "dosing": null,
+      "topup": null,
+      "time_valid": true,
+      "outputs": {
+       "lamp_1": {
+        "on": false,
+        "source": "command",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "lamp_2": {
+        "on": false,
+        "source": "boot",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "fan_3": {
+        "on": false,
+        "source": "boot",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "appliance_4": {
+        "on": false,
+        "source": "command",
+        "remaining_sec": null,
+        "cutoff": false
+       }
+      },
+      "failsafes": [],
+      "setpoint": null,
+      "update": null,
+      "probes": [],
+      "irrigation": null,
+      "ts": "2026-12-22T07:45:02Z"
+     },
+     "heartbeat": {
+      "rssi": -61,
+      "uptime_sec": 15558,
+      "free_heap": 190000,
+      "firmware": "sim-1.0.0",
+      "restart_reason": "power_on"
+     },
+     "applied_version": 5
+    }
+   ],
+   "outputs": [
+    {
+     "id": "aac67e9e-d265-4ab2-a585-d994303e68d3",
+     "parent_id": "fd3cb3be-f96f-4efb-b1f9-32fdaad31291",
+     "device_uid": null,
+     "zone_id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+     "name_en": "Living room lamp",
+     "name_km": "អំពូលបន្ទប់ទទួលភ្ញៀវ",
+     "type": "lamp",
+     "channel": "gpio23",
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": "gpio32",
+     "is_enabled": true,
+     "config_version": 1,
+     "calibrated_at": null,
+     "online": true,
+     "state_ts": "2026-12-22T07:45:02Z",
+     "maintenance": false,
+     "on": false,
+     "source": "command",
+     "remaining_sec": null,
+     "cutoff": false
+    },
+    {
+     "id": "01b6a7e2-97d8-46ad-bdba-4e489b3f8a06",
+     "parent_id": "fd3cb3be-f96f-4efb-b1f9-32fdaad31291",
+     "device_uid": null,
+     "zone_id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+     "name_en": "Porch lamp",
+     "name_km": "អំពូលមុខផ្ទះ",
+     "type": "lamp",
+     "channel": "gpio25",
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": true,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 1,
+     "calibrated_at": null,
+     "online": true,
+     "state_ts": "2026-12-22T07:45:02Z",
+     "maintenance": false,
+     "on": false,
+     "source": "boot",
+     "remaining_sec": null,
+     "cutoff": false
+    },
+    {
+     "id": "81be5575-b70c-4404-a7a3-9d1ace9ad351",
+     "parent_id": "fd3cb3be-f96f-4efb-b1f9-32fdaad31291",
+     "device_uid": null,
+     "zone_id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+     "name_en": "Bedroom fan",
+     "name_km": "កង្ហារបន្ទប់គេង",
+     "type": "fan",
+     "channel": "gpio26",
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 1,
+     "calibrated_at": null,
+     "online": true,
+     "state_ts": "2026-12-22T07:45:02Z",
+     "maintenance": false,
+     "on": false,
+     "source": "boot",
+     "remaining_sec": null,
+     "cutoff": false
+    },
+    {
+     "id": "a5a7e40f-9c9a-441c-8fe6-daeb274d08c7",
+     "parent_id": "fd3cb3be-f96f-4efb-b1f9-32fdaad31291",
+     "device_uid": null,
+     "zone_id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+     "name_en": "Rice cooker",
+     "name_km": "ឆ្នាំងបាយអគ្គិសនី",
+     "type": "appliance",
+     "channel": "gpio27",
+     "unit": null,
+     "safety_class": "high_power",
+     "max_runtime_sec": 3600,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 1,
+     "calibrated_at": null,
+     "online": true,
+     "state_ts": "2026-12-22T07:45:02Z",
+     "maintenance": false,
+     "on": false,
+     "source": "command",
+     "remaining_sec": null,
+     "cutoff": false
+    }
+   ]
+  },
+  {
+   "id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+   "name_en": "Chicken coop 1",
+   "name_km": "ទ្រុងមាន់ 1",
+   "type": "poultry",
+   "nodes": [
+    {
+     "id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+     "parent_id": null,
+     "device_uid": "coop-1",
+     "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+     "name_en": "Coop controller 1",
+     "name_km": "ឧបករណ៍បញ្ជាទ្រុង 1",
+     "type": "poultry_node",
+     "channel": null,
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 1,
+     "calibrated_at": null,
+     "online": true,
+     "last_seen_at": "2026-12-22T07:45:04Z",
+     "readings": {
+      "temperature": {
+       "value": 30.58,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      },
+      "humidity": {
+       "value": 55.84,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      },
+      "brooder_temp": {
+       "value": 32.32,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      },
+      "water_temp": {
+       "value": 28.59,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      }
+     },
+     "state": {
+      "config_version": 1,
+      "maintenance_sec": 0,
+      "circulation": null,
+      "flow": null,
+      "flow_fault": false,
+      "tank": null,
+      "supply": null,
+      "dosing": null,
+      "topup": null,
+      "time_valid": true,
+      "outputs": {
+       "fan": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "heat_lamp": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "lights": {
+        "on": true,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       }
+      },
+      "failsafes": [],
+      "setpoint": 32.0,
+      "update": null,
+      "probes": [
+       "28ff64a1b2c30401",
+       "28ff64a1b2c30402"
+      ],
+      "irrigation": null,
+      "ts": "2026-12-22T07:45:04Z"
+     },
+     "heartbeat": {
+      "rssi": -60,
+      "uptime_sec": 15559,
+      "free_heap": 190000,
+      "firmware": "sim-1.0.0",
+      "restart_reason": "power_on"
+     },
+     "applied_version": 1
+    }
+   ],
+   "poultry": {
+    "id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+    "name_en": "Chicken coop 1",
+    "name_km": "ទ្រុងមាន់ 1",
+    "type": "poultry",
+    "node": {
+     "id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+     "parent_id": null,
+     "device_uid": "coop-1",
+     "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+     "name_en": "Coop controller 1",
+     "name_km": "ឧបករណ៍បញ្ជាទ្រុង 1",
+     "type": "poultry_node",
+     "channel": null,
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 1,
+     "calibrated_at": null,
+     "online": true,
+     "last_seen_at": "2026-12-22T07:45:04Z",
+     "readings": {
+      "temperature": {
+       "value": 30.58,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      },
+      "humidity": {
+       "value": 55.84,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      },
+      "brooder_temp": {
+       "value": 32.32,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      },
+      "water_temp": {
+       "value": 28.59,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "°C"
+      }
+     },
+     "state": {
+      "config_version": 1,
+      "maintenance_sec": 0,
+      "circulation": null,
+      "flow": null,
+      "flow_fault": false,
+      "tank": null,
+      "supply": null,
+      "dosing": null,
+      "topup": null,
+      "time_valid": true,
+      "outputs": {
+       "fan": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "heat_lamp": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "lights": {
+        "on": true,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       }
+      },
+      "failsafes": [],
+      "setpoint": 32.0,
+      "update": null,
+      "probes": [
+       "28ff64a1b2c30401",
+       "28ff64a1b2c30402"
+      ],
+      "irrigation": null,
+      "ts": "2026-12-22T07:45:04Z"
+     },
+     "heartbeat": {
+      "rssi": -60,
+      "uptime_sec": 15559,
+      "free_heap": 190000,
+      "firmware": "sim-1.0.0",
+      "restart_reason": "power_on"
+     },
+     "applied_version": 1
+    },
+    "settings": {
+     "fan_on": 32.0,
+     "fan_off": 30.0,
+     "fan_on_fault": true,
+     "lamp_setpoint": 32.0,
+     "lights_on": "05:00",
+     "light_hours": 16.0,
+     "brooder_probe": null,
+     "water_probe": null,
+     "brooding_enabled": false,
+     "brooding_start": null,
+     "brooding_steps": []
+    },
+    "outputs": [
+     {
+      "id": "5118c4cc-c731-4170-b20f-267a16bbe50b",
+      "parent_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+      "device_uid": null,
+      "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+      "name_en": "Exhaust fan",
+      "name_km": "កង្ហារបញ្ចេញខ្យល់",
+      "type": "fan",
+      "channel": "gpio23",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "online": true,
+      "state_ts": "2026-12-22T07:45:04Z",
+      "maintenance": false,
+      "on": false,
+      "source": "auto",
+      "remaining_sec": null,
+      "cutoff": false
+     },
+     {
+      "id": "f4d65741-b349-46c5-bebe-3b62b8402d67",
+      "parent_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+      "device_uid": null,
+      "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+      "name_en": "Heat lamp",
+      "name_km": "អំពូលកម្តៅ",
+      "type": "heat_lamp",
+      "channel": "gpio25",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "online": true,
+      "state_ts": "2026-12-22T07:45:04Z",
+      "maintenance": false,
+      "on": false,
+      "source": "auto",
+      "remaining_sec": null,
+      "cutoff": false
+     },
+     {
+      "id": "2a750246-188f-4979-9959-2669ed6686a5",
+      "parent_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+      "device_uid": null,
+      "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+      "name_en": "Coop lights",
+      "name_km": "ភ្លើងទ្រុង",
+      "type": "lights",
+      "channel": "gpio26",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "online": true,
+      "state_ts": "2026-12-22T07:45:04Z",
+      "maintenance": false,
+      "on": true,
+      "source": "auto",
+      "remaining_sec": null,
+      "cutoff": false
+     }
+    ],
+    "sensors": [
+     {
+      "id": "96c581c7-820d-4c0f-b0cc-6b4a9c726884",
+      "parent_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+      "device_uid": null,
+      "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+      "name_en": "Air temperature",
+      "name_km": "សីតុណ្ហភាពខ្យល់",
+      "type": "temperature",
+      "channel": "i2c",
+      "unit": "°C",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "4d7e49c6-c55b-4ce2-9cb0-1f2f90351fbd",
+      "parent_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+      "device_uid": null,
+      "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+      "name_en": "Humidity",
+      "name_km": "សំណើម",
+      "type": "humidity",
+      "channel": "i2c",
+      "unit": "%",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "71059fac-c8a6-4cb0-8b8e-03d18a0cc752",
+      "parent_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+      "device_uid": null,
+      "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+      "name_en": "Brooder probe",
+      "name_km": "ឧបករណ៍វាស់កន្លែងកូនមាន់",
+      "type": "brooder_temp",
+      "channel": "gpio4",
+      "unit": "°C",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "0a55ae23-ce88-4383-8026-76b99dc9af87",
+      "parent_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+      "device_uid": null,
+      "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+      "name_en": "Drinking water probe",
+      "name_km": "ឧបករណ៍វាស់ទឹកផឹក",
+      "type": "water_temp",
+      "channel": "gpio4",
+      "unit": "°C",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     }
+    ],
+    "flock_day": null,
+    "settings_applied": true
+   }
+  },
+  {
+   "id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+   "name_en": "Vegetable garden 1",
+   "name_km": "សួនបន្លែ 1",
+   "type": "irrigation",
+   "nodes": [
+    {
+     "id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+     "parent_id": null,
+     "device_uid": "garden-1",
+     "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+     "name_en": "Garden controller 1",
+     "name_km": "ឧបករណ៍បញ្ជាសួន 1",
+     "type": "irrigation_node",
+     "channel": null,
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 16,
+     "calibrated_at": null,
+     "online": true,
+     "last_seen_at": "2026-12-22T07:45:04Z",
+     "readings": {
+      "moisture_1": {
+       "value": 44.8,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      },
+      "moisture_2": {
+       "value": 58.8,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      }
+     },
+     "state": {
+      "config_version": 16,
+      "maintenance_sec": 0,
+      "circulation": null,
+      "flow": null,
+      "flow_fault": false,
+      "tank": null,
+      "supply": null,
+      "dosing": null,
+      "topup": null,
+      "time_valid": true,
+      "outputs": {
+       "pump": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "main_valve": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "bed_1": {
+        "on": false,
+        "source": "idle",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "bed_2": {
+        "on": false,
+        "source": "idle",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "bed_3": {
+        "on": false,
+        "source": "idle",
+        "remaining_sec": null,
+        "cutoff": false
+       }
+      },
+      "failsafes": [],
+      "setpoint": null,
+      "update": null,
+      "probes": [],
+      "irrigation": {
+       "source": "pump",
+       "tank": "ok",
+       "flow": false,
+       "leak": false,
+       "rain": false,
+       "rain_hold_sec": 0,
+       "beds": {
+        "bed_1": {
+         "state": "idle",
+         "trigger": null,
+         "remaining_sec": null,
+         "used_sec": 0,
+         "moisture": 44.8
+        },
+        "bed_2": {
+         "state": "idle",
+         "trigger": null,
+         "remaining_sec": null,
+         "used_sec": 1204,
+         "moisture": 58.8
+        },
+        "bed_3": {
+         "state": "idle",
+         "trigger": null,
+         "remaining_sec": null,
+         "used_sec": 0,
+         "moisture": null
+        }
+       }
+      },
+      "ts": "2026-12-22T07:44:39Z"
+     },
+     "heartbeat": {
+      "rssi": -62,
+      "uptime_sec": 15559,
+      "free_heap": 190000,
+      "firmware": "sim-1.0.0",
+      "restart_reason": "power_on"
+     },
+     "applied_version": 16
+    }
+   ],
+   "irrigation": {
+    "id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+    "name_en": "Vegetable garden 1",
+    "name_km": "សួនបន្លែ 1",
+    "type": "irrigation",
+    "node": {
+     "id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+     "parent_id": null,
+     "device_uid": "garden-1",
+     "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+     "name_en": "Garden controller 1",
+     "name_km": "ឧបករណ៍បញ្ជាសួន 1",
+     "type": "irrigation_node",
+     "channel": null,
+     "unit": null,
+     "safety_class": "standard",
+     "max_runtime_sec": null,
+     "restore_last": false,
+     "button": null,
+     "is_enabled": true,
+     "config_version": 16,
+     "calibrated_at": null,
+     "online": true,
+     "last_seen_at": "2026-12-22T07:45:04Z",
+     "readings": {
+      "moisture_1": {
+       "value": 44.8,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      },
+      "moisture_2": {
+       "value": 58.8,
+       "quality": "good",
+       "ts": "2026-12-22T07:44:37Z",
+       "unit": "%"
+      }
+     },
+     "state": {
+      "config_version": 16,
+      "maintenance_sec": 0,
+      "circulation": null,
+      "flow": null,
+      "flow_fault": false,
+      "tank": null,
+      "supply": null,
+      "dosing": null,
+      "topup": null,
+      "time_valid": true,
+      "outputs": {
+       "pump": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "main_valve": {
+        "on": false,
+        "source": "auto",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "bed_1": {
+        "on": false,
+        "source": "idle",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "bed_2": {
+        "on": false,
+        "source": "idle",
+        "remaining_sec": null,
+        "cutoff": false
+       },
+       "bed_3": {
+        "on": false,
+        "source": "idle",
+        "remaining_sec": null,
+        "cutoff": false
+       }
+      },
+      "failsafes": [],
+      "setpoint": null,
+      "update": null,
+      "probes": [],
+      "irrigation": {
+       "source": "pump",
+       "tank": "ok",
+       "flow": false,
+       "leak": false,
+       "rain": false,
+       "rain_hold_sec": 0,
+       "beds": {
+        "bed_1": {
+         "state": "idle",
+         "trigger": null,
+         "remaining_sec": null,
+         "used_sec": 0,
+         "moisture": 44.8
+        },
+        "bed_2": {
+         "state": "idle",
+         "trigger": null,
+         "remaining_sec": null,
+         "used_sec": 1204,
+         "moisture": 58.8
+        },
+        "bed_3": {
+         "state": "idle",
+         "trigger": null,
+         "remaining_sec": null,
+         "used_sec": 0,
+         "moisture": null
+        }
+       }
+      },
+      "ts": "2026-12-22T07:44:39Z"
+     },
+     "heartbeat": {
+      "rssi": -62,
+      "uptime_sec": 15559,
+      "free_heap": 190000,
+      "firmware": "sim-1.0.0",
+      "restart_reason": "power_on"
+     },
+     "applied_version": 16
+    },
+    "settings": {
+     "source": "pump",
+     "beds_at_once": 1,
+     "rain_hold_h": 6
+    },
+    "status": {
+     "source": "pump",
+     "pump": false,
+     "main_valve": false,
+     "tank": "ok",
+     "flow": false,
+     "leak": false,
+     "rain": false,
+     "rain_hold_sec": 0
+    },
+    "beds": [
+     {
+      "id": "be908eac-105f-4077-8193-2a6e5639deaa",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Tomatoes",
+      "name_km": "ប៉េងប៉ោះ",
+      "type": "bed",
+      "channel": "gpio16",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "bed_1",
+      "settings": {
+       "mode": "moisture_timer",
+       "probe": "moisture_1",
+       "run_limit_min": 30,
+       "daily_limit_min": 60,
+       "times": [
+        {
+         "at": "06:00",
+         "days": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+         ],
+         "minutes": 15
+        }
+       ],
+       "start_pct": 35,
+       "stop_pct": 55,
+       "rest_min": 120,
+       "from": "05:00",
+       "to": "19:00",
+       "cycle_on_min": 0,
+       "cycle_off_min": 10
+      },
+      "state": "idle",
+      "trigger": null,
+      "remaining_sec": null,
+      "used_sec": 0,
+      "valve_on": false,
+      "moisture": 44.8,
+      "moisture_fault": false,
+      "probe": {
+       "id": "57016719-af14-4611-b60b-61cd5839f971",
+       "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+       "device_uid": null,
+       "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+       "name_en": "Tomato probe",
+       "name_km": "ឧបករណ៍វាស់រងប៉េងប៉ោះ",
+       "type": "moisture",
+       "channel": "gpio34",
+       "unit": "%",
+       "safety_class": "standard",
+       "max_runtime_sec": null,
+       "restore_last": false,
+       "button": null,
+       "is_enabled": true,
+       "config_version": 1,
+       "calibrated_at": null,
+       "key": "moisture_1"
+      },
+      "next": [],
+      "dry_runs": 0
+     },
+     {
+      "id": "256c1c67-9de1-45ef-920f-b6a477bcb328",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Morning glory",
+      "name_km": "ត្រកួន",
+      "type": "bed",
+      "channel": "gpio17",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "bed_2",
+      "settings": {
+       "mode": "moisture",
+       "probe": "moisture_2",
+       "run_limit_min": 30,
+       "daily_limit_min": 60,
+       "times": [],
+       "start_pct": 40,
+       "stop_pct": 60,
+       "rest_min": 120,
+       "from": "05:00",
+       "to": "19:00",
+       "cycle_on_min": 0,
+       "cycle_off_min": 10
+      },
+      "state": "idle",
+      "trigger": null,
+      "remaining_sec": null,
+      "used_sec": 1204,
+      "valve_on": false,
+      "moisture": 58.8,
+      "moisture_fault": false,
+      "probe": {
+       "id": "05b67337-45db-494e-b8f3-1f49ba54dab2",
+       "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+       "device_uid": null,
+       "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+       "name_en": "Morning glory probe",
+       "name_km": "ឧបករណ៍វាស់រងត្រកួន",
+       "type": "moisture",
+       "channel": "gpio35",
+       "unit": "%",
+       "safety_class": "standard",
+       "max_runtime_sec": null,
+       "restore_last": false,
+       "button": null,
+       "is_enabled": true,
+       "config_version": 1,
+       "calibrated_at": null,
+       "key": "moisture_2"
+      },
+      "next": [],
+      "dry_runs": 0
+     },
+     {
+      "id": "66b75fa2-24a6-4f39-a710-bedcee985aaf",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Herbs",
+      "name_km": "ជីរ",
+      "type": "bed",
+      "channel": "gpio18",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "bed_3",
+      "settings": {
+       "mode": "timer",
+       "probe": null,
+       "run_limit_min": 30,
+       "daily_limit_min": 60,
+       "times": [
+        {
+         "at": "06:30",
+         "days": [
+          1,
+          3,
+          5
+         ],
+         "minutes": 10
+        },
+        {
+         "at": "17:00",
+         "days": [
+          1,
+          3,
+          5
+         ],
+         "minutes": 5
+        }
+       ],
+       "start_pct": 35,
+       "stop_pct": 55,
+       "rest_min": 120,
+       "from": "05:00",
+       "to": "19:00",
+       "cycle_on_min": 0,
+       "cycle_off_min": 10
+      },
+      "state": "idle",
+      "trigger": null,
+      "remaining_sec": null,
+      "used_sec": 0,
+      "valve_on": false,
+      "moisture": null,
+      "moisture_fault": false,
+      "probe": null,
+      "next": [
+       "2026-12-22T23:30:00Z",
+       "2026-12-23T10:00:00Z",
+       "2026-12-24T23:30:00Z"
+      ],
+      "dry_runs": 0
+     }
+    ],
+    "parts": [
+     {
+      "id": "430ce7a3-7cc0-44ac-bd6d-4776378af88b",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Well pump",
+      "name_km": "ម៉ូទ័របូមទឹកអណ្តូង",
+      "type": "pump",
+      "channel": "gpio23",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "pump"
+     },
+     {
+      "id": "aaa6116c-55b1-4dfe-98fe-1bd60f20447d",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Main valve",
+      "name_km": "វ៉ាល់មេ",
+      "type": "main_valve",
+      "channel": "gpio22",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "main_valve"
+     },
+     {
+      "id": "382465b1-54cd-4d22-bab9-e5ca376d6371",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Tank float switch",
+      "name_km": "កុងតាក់បណ្តែតធុងទឹក",
+      "type": "float",
+      "channel": "gpio33",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "float"
+     },
+     {
+      "id": "955cc30b-915e-4e65-a6a6-8d8841552653",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Flow sensor",
+      "name_km": "ឧបករណ៍វាស់លំហូរ",
+      "type": "flow",
+      "channel": "gpio26",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "flow"
+     },
+     {
+      "id": "74d054d5-b3c7-4bfd-9ab3-0942050e8af4",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Rain sensor",
+      "name_km": "ឧបករណ៍វាស់ភ្លៀង",
+      "type": "rain",
+      "channel": "gpio27",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "rain"
+     },
+     {
+      "id": "57016719-af14-4611-b60b-61cd5839f971",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Tomato probe",
+      "name_km": "ឧបករណ៍វាស់រងប៉េងប៉ោះ",
+      "type": "moisture",
+      "channel": "gpio34",
+      "unit": "%",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "moisture_1"
+     },
+     {
+      "id": "05b67337-45db-494e-b8f3-1f49ba54dab2",
+      "parent_id": "368136e1-9235-44a0-bf85-da0e4917c8d5",
+      "device_uid": null,
+      "zone_id": "5329a7e7-57a3-46da-a170-03b8fdb81fe4",
+      "name_en": "Morning glory probe",
+      "name_km": "ឧបករណ៍វាស់រងត្រកួន",
+      "type": "moisture",
+      "channel": "gpio35",
+      "unit": "%",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null,
+      "key": "moisture_2"
+     }
+    ],
+    "settings_applied": true
+   }
+  }
+ ],
+ "/schedules": [
+  {
+   "id": "c4f44eac-160d-490f-a091-2d9995c06dc1",
+   "device_id": "aac67e9e-d265-4ab2-a585-d994303e68d3",
+   "device": {
+    "name_en": "Living room lamp",
+    "name_km": "អំពូលបន្ទប់ទទួលភ្ញៀវ"
+   },
+   "device_type": "lamp",
+   "safety_class": "standard",
+   "zone": {
+    "id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+    "type": "house",
+    "name_en": "House 1",
+    "name_km": "ផ្ទះ 1"
+   },
+   "action": "on",
+   "days_of_week": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "time_local": "06:00",
+   "duration_sec": 1800,
+   "is_enabled": true,
+   "next": [
+    "2026-12-22T23:00:00Z",
+    "2026-12-23T23:00:00Z",
+    "2026-12-24T23:00:00Z",
+    "2026-12-27T23:00:00Z",
+    "2026-12-28T23:00:00Z"
+   ],
+   "last": {
+    "result": "missed",
+    "reason": null,
+    "due": "2026-12-21T23:00:00Z"
+   }
+  },
+  {
+   "id": "8875570f-4c9f-417a-9007-bf4fa2a3b384",
+   "device_id": "01b6a7e2-97d8-46ad-bdba-4e489b3f8a06",
+   "device": {
+    "name_en": "Porch lamp",
+    "name_km": "អំពូលមុខផ្ទះ"
+   },
+   "device_type": "lamp",
+   "safety_class": "standard",
+   "zone": {
+    "id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+    "type": "house",
+    "name_en": "House 1",
+    "name_km": "ផ្ទះ 1"
+   },
+   "action": "on",
+   "days_of_week": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "time_local": "18:00",
+   "duration_sec": null,
+   "is_enabled": true,
+   "next": [
+    "2026-12-22T11:00:00Z",
+    "2026-12-23T11:00:00Z",
+    "2026-12-24T11:00:00Z",
+    "2026-12-25T11:00:00Z",
+    "2026-12-26T11:00:00Z"
+   ],
+   "last": {
+    "result": "missed",
+    "reason": null,
+    "due": "2026-12-21T11:00:00Z"
+   }
+  },
+  {
+   "id": "761632e6-03c6-4523-9576-4239ee8f2f5c",
+   "device_id": "01b6a7e2-97d8-46ad-bdba-4e489b3f8a06",
+   "device": {
+    "name_en": "Porch lamp",
+    "name_km": "អំពូលមុខផ្ទះ"
+   },
+   "device_type": "lamp",
+   "safety_class": "standard",
+   "zone": {
+    "id": "7b458b68-410e-4d72-9d3e-9e3fd945e893",
+    "type": "house",
+    "name_en": "House 1",
+    "name_km": "ផ្ទះ 1"
+   },
+   "action": "off",
+   "days_of_week": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+   ],
+   "time_local": "22:30",
+   "duration_sec": null,
+   "is_enabled": true,
+   "next": [
+    "2026-12-22T15:30:00Z",
+    "2026-12-23T15:30:00Z",
+    "2026-12-24T15:30:00Z",
+    "2026-12-25T15:30:00Z",
+    "2026-12-26T15:30:00Z"
+   ],
+   "last": {
+    "result": "missed",
+    "reason": null,
+    "due": "2026-12-21T15:30:00Z"
+   }
+  }
+ ],
+ "/alerts?status=active&page_size=50": {
+  "items": [
+   {
+    "photos": [],
+    "id": "b1f82aa7-7b60-4f50-befd-d35d3e391efd",
+    "severity": "critical",
+    "raised_at": "2026-12-20T14:57:04Z",
+    "cleared_at": null,
+    "acked_at": null,
+    "acked_by": null,
+    "zone_id": null,
+    "device_id": null,
+    "details": {
+     "code": "backup_failed",
+     "names": {},
+     "metric": "condition",
+     "hint_en": "",
+     "hint_km": "",
+     "rule_id": "b68d6095-9676-4b98-8efa-fa0ab285c5e0",
+     "operator": null,
+     "title_en": "Database backup missing or failed",
+     "title_km": "ការបម្រុងទុកទិន្នន័យបរាជ័យ"
+    }
+   }
+  ],
+  "total": 1,
+  "page": 1,
+  "page_size": 50
+ },
+ "/alerts?status=past&page_size=50": {
+  "items": [
+   {
+    "photos": [],
+    "id": "e5bab6e4-da9d-4522-9dda-72cd3433fe46",
+    "severity": "warning",
+    "raised_at": "2026-12-22T06:54:32Z",
+    "cleared_at": "2026-12-22T07:12:16Z",
+    "acked_at": null,
+    "acked_by": null,
+    "zone_id": "cda716b7-99d2-4065-90f8-3e883ff5a929",
+    "device_id": "5648003b-6cbc-41db-94b4-cecc7c80acf6",
+    "details": {
+     "code": "coop_hot",
+     "unit": "°C",
+     "names": {
+      "zone_en": "Chicken coop 1",
+      "zone_km": "ទ្រុងមាន់ 1",
+      "device_en": "Coop controller 1",
+      "device_km": "ឧបករណ៍បញ្ជាទ្រុង 1"
+     },
+     "value": 31.95,
+     "metric": "condition",
+     "hint_en": "The fan is on and the heat lamp is off until the air cools.",
+     "hint_km": "កង្ហារកំពុងដើរ ហើយអំពូលកម្តៅបិទ រហូតដល់ខ្យល់ត្រជាក់។",
+     "rule_id": "558d159b-4abe-4a61-8585-9001c74c3a5d",
+     "operator": ">",
+     "title_en": "Coop is too hot",
+     "title_km": "ទ្រុងក្តៅពេក",
+     "threshold": 32.0
+    }
+   },
+   {
+    "photos": [],
+    "id": "489242be-c69a-4998-b440-0c0045143586",
+    "severity": "critical",
+    "raised_at": "2026-12-22T03:25:44Z",
+    "cleared_at": "2026-12-22T03:25:45Z",
+    "acked_at": null,
+    "acked_by": null,
+    "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+    "device_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+    "details": {
+     "code": "circulation_stopped",
+     "names": {
+      "zone_en": "Lettuce tank 1",
+      "zone_km": "ធុងសាឡាត់ 1",
+      "device_en": "Tank controller 1",
+      "device_km": "ឧបករណ៍បញ្ជាធុង 1"
+     },
+     "metric": "condition",
+     "reason": "node_offline",
+     "hint_en": "Roots dry out quickly. Check the pump and the device now.",
+     "hint_km": "ឫសអាចស្ងួតឆាប់។ សូមពិនិត្យម៉ូទ័រ និងឧបករណ៍ឥឡូវនេះ។",
+     "rule_id": "199477a4-1757-4178-bd96-bdc8c50e36a0",
+     "operator": null,
+     "title_en": "Circulation stopped too long",
+     "title_km": "ចរន្តទឹកឈប់យូរពេក"
+    }
+   },
+   {
+    "photos": [],
+    "id": "62d0fa86-07b6-41b3-a641-5b5110c751e8",
+    "severity": "critical",
+    "raised_at": "2026-12-22T03:25:44Z",
+    "cleared_at": "2026-12-22T03:25:45Z",
+    "acked_at": null,
+    "acked_by": null,
+    "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+    "device_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+    "details": {
+     "code": "circulation_stopped",
+     "names": {
+      "zone_en": "Lettuce tank 2",
+      "zone_km": "ធុងសាឡាត់ 2",
+      "device_en": "Tank controller 2",
+      "device_km": "ឧបករណ៍បញ្ជាធុង 2"
+     },
+     "metric": "condition",
+     "reason": "node_offline",
+     "hint_en": "Roots dry out quickly. Check the pump and the device now.",
+     "hint_km": "ឫសអាចស្ងួតឆាប់។ សូមពិនិត្យម៉ូទ័រ និងឧបករណ៍ឥឡូវនេះ។",
+     "rule_id": "199477a4-1757-4178-bd96-bdc8c50e36a0",
+     "operator": null,
+     "title_en": "Circulation stopped too long",
+     "title_km": "ចរន្តទឹកឈប់យូរពេក"
+    }
+   },
+   {
+    "photos": [],
+    "id": "89593148-5520-4e66-9e99-8a545a0f04c8",
+    "severity": "critical",
+    "raised_at": "2026-12-22T03:25:44Z",
+    "cleared_at": "2026-12-22T03:25:45Z",
+    "acked_at": null,
+    "acked_by": null,
+    "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+    "device_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+    "details": {
+     "code": "circulation_stopped",
+     "names": {
+      "zone_en": "Lettuce tank 3",
+      "zone_km": "ធុងសាឡាត់ 3",
+      "device_en": "Tank controller 3",
+      "device_km": "ឧបករណ៍បញ្ជាធុង 3"
+     },
+     "metric": "condition",
+     "reason": "node_offline",
+     "hint_en": "Roots dry out quickly. Check the pump and the device now.",
+     "hint_km": "ឫសអាចស្ងួតឆាប់។ សូមពិនិត្យម៉ូទ័រ និងឧបករណ៍ឥឡូវនេះ។",
+     "rule_id": "199477a4-1757-4178-bd96-bdc8c50e36a0",
+     "operator": null,
+     "title_en": "Circulation stopped too long",
+     "title_km": "ចរន្តទឹកឈប់យូរពេក"
+    }
+   }
+  ],
+  "total": 165,
+  "page": 1,
+  "page_size": 50
+ },
+ "/admin/devices": {
+  "items": [
+   {
+    "id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+    "parent_id": null,
+    "device_uid": "hydro-1",
+    "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+    "name_en": "Tank controller 1",
+    "name_km": "ឧបករណ៍បញ្ជាធុង 1",
+    "type": "hydroponic_node",
+    "channel": null,
+    "unit": null,
+    "safety_class": "standard",
+    "max_runtime_sec": null,
+    "restore_last": false,
+    "button": null,
+    "is_enabled": true,
+    "config_version": 3,
+    "calibrated_at": null,
+    "raw_name_en": "Tank controller 1",
+    "raw_name_km": "ឧបករណ៍បញ្ជាធុង 1",
+    "online": true,
+    "last_seen_at": "2026-12-22T07:45:02Z",
+    "readings": {
+     "ph": {
+      "value": 5.99,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:37Z",
+      "unit": "pH"
+     },
+     "ec": {
+      "value": 1.22,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:37Z",
+      "unit": "mS/cm"
+     },
+     "solution_temp": {
+      "value": 25.47,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:37Z",
+      "unit": "°C"
+     },
+     "level": {
+      "value": 60.46,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:37Z",
+      "unit": "%"
+     }
+    },
+    "state": {
+     "config_version": 3,
+     "maintenance_sec": 0,
+     "circulation": {
+      "on": true,
+      "state": "running",
+      "remaining_sec": null
+     },
+     "flow": true,
+     "flow_fault": false,
+     "tank": "ok",
+     "supply": {
+      "mains": true,
+      "battery": "ok",
+      "battery_v": 13.4
+     },
+     "dosing": {
+      "ph": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "ec": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "active": null,
+      "lockout_sec": 0,
+      "used_ms": {
+       "ph_up": 0,
+       "ph_down": 0,
+       "nutrient_a": 0,
+       "nutrient_b": 0
+      },
+      "limited": []
+     },
+     "topup": {
+      "state": "off",
+      "fill_sec": null,
+      "wait_sec": null
+     },
+     "time_valid": null,
+     "outputs": {},
+     "failsafes": [],
+     "setpoint": null,
+     "update": null,
+     "probes": [],
+     "irrigation": null,
+     "ts": "2026-12-22T07:45:02Z"
+    },
+    "heartbeat": {
+     "rssi": -59,
+     "uptime_sec": 15531,
+     "free_heap": 182000,
+     "firmware": "sim-1.0.0",
+     "restart_reason": "power_on"
+    },
+    "applied_version": 3,
+    "children": [
+     {
+      "id": "dd368d3c-883d-4107-8d14-60ff5973d279",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "pH probe",
+      "name_km": "ឧបករណ៍វាស់ pH",
+      "type": "ph",
+      "channel": "gpio34",
+      "unit": "pH",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": "2026-12-17T03:53:10Z"
+     },
+     {
+      "id": "3694597b-ca75-4e0f-9b73-8ab465a5646c",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "EC probe",
+      "name_km": "ឧបករណ៍វាស់ EC",
+      "type": "ec",
+      "channel": "gpio35",
+      "unit": "mS/cm",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": "2026-12-17T03:53:10Z"
+     },
+     {
+      "id": "e46bb770-1770-4cb6-95a4-3fef1d2cc292",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Backup battery voltage",
+      "name_km": "វ៉ុលអាគុយបម្រុង",
+      "type": "battery_voltage",
+      "channel": "gpio32",
+      "unit": "V",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "be1e4d44-c5d1-427e-bec5-70f4571763fe",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Solution temperature",
+      "name_km": "សីតុណ្ហភាពសូលុយស្យុង",
+      "type": "solution_temp",
+      "channel": "gpio4",
+      "unit": "°C",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "bdb8df01-2ad6-45c6-b71e-74511488c8cb",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Reservoir level",
+      "name_km": "កម្រិតទឹកក្នុងធុង",
+      "type": "level",
+      "channel": "gpio27",
+      "unit": "%",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "132d3864-75cb-4f38-a502-163b790f8957",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Tank float switch",
+      "name_km": "កុងតាក់បណ្តែតធុងទឹក",
+      "type": "float",
+      "channel": "gpio33",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "09782138-1ad1-47d7-a0e6-b76f41f1c5b2",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Flow sensor",
+      "name_km": "ឧបករណ៍វាស់លំហូរ",
+      "type": "flow",
+      "channel": "gpio26",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "466e1106-7aca-4a83-ab93-ebdd8c5a93ed",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Mains supply input",
+      "name_km": "សញ្ញាភ្លើងរដ្ឋ",
+      "type": "mains",
+      "channel": "gpio25",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "62adb9a9-87cd-488a-9d54-2ca722bc970c",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Circulation pump",
+      "name_km": "ម៉ូទ័របង្វិលទឹក",
+      "type": "circulation",
+      "channel": "gpio23",
+      "unit": null,
+      "safety_class": "circulation",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "ee13a862-bd6d-4f9c-b9e9-13a569af9260",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "pH up pump",
+      "name_km": "ម៉ូទ័របន្ថែម pH",
+      "type": "ph_up",
+      "channel": "gpio16",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "8f2a1fa2-c94e-49f7-8218-3c10b9d212f7",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "pH down pump",
+      "name_km": "ម៉ូទ័របន្ថយ pH",
+      "type": "ph_down",
+      "channel": "gpio17",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "dc45d3ad-58a2-4d1f-b7b2-f603a4a97956",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Nutrient A pump",
+      "name_km": "ម៉ូទ័រជី A",
+      "type": "nutrient_a",
+      "channel": "gpio18",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "67d4041d-f906-47a0-8975-7e6009132129",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Nutrient B pump",
+      "name_km": "ម៉ូទ័រជី B",
+      "type": "nutrient_b",
+      "channel": "gpio19",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "e805153c-90ad-4cf6-9055-662dbf96eb24",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "Top-up valve",
+      "name_km": "វ៉ាល់បំពេញទឹក",
+      "type": "topup_valve",
+      "channel": "gpio21",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "e8e22af0-7370-4f6c-a787-33a6fd95e4e5",
+      "parent_id": "2fd14dbf-d3fa-45fc-ab1c-557b4a0ef4d9",
+      "device_uid": null,
+      "zone_id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+      "name_en": "High-level switch",
+      "name_km": "កុងតាក់កម្រិតទឹកខ្ពស់",
+      "type": "high_level",
+      "channel": "gpio22",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     }
+    ],
+    "config_applied": true,
+    "last_update": null
+   },
+   {
+    "id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+    "parent_id": null,
+    "device_uid": "hydro-2",
+    "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+    "name_en": "Tank controller 2",
+    "name_km": "ឧបករណ៍បញ្ជាធុង 2",
+    "type": "hydroponic_node",
+    "channel": null,
+    "unit": null,
+    "safety_class": "standard",
+    "max_runtime_sec": null,
+    "restore_last": false,
+    "button": null,
+    "is_enabled": true,
+    "config_version": 1,
+    "calibrated_at": null,
+    "raw_name_en": "Tank controller 2",
+    "raw_name_km": "ឧបករណ៍បញ្ជាធុង 2",
+    "online": true,
+    "last_seen_at": "2026-12-22T07:45:04Z",
+    "readings": {
+     "ph": {
+      "value": 6.53,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "pH"
+     },
+     "ec": {
+      "value": 1.48,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "mS/cm"
+     },
+     "solution_temp": {
+      "value": 25.42,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "°C"
+     },
+     "level": {
+      "value": 68.05,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "%"
+     }
+    },
+    "state": {
+     "config_version": 1,
+     "maintenance_sec": 0,
+     "circulation": {
+      "on": true,
+      "state": "running",
+      "remaining_sec": null
+     },
+     "flow": true,
+     "flow_fault": false,
+     "tank": "ok",
+     "supply": {
+      "mains": true,
+      "battery": "ok",
+      "battery_v": 13.4
+     },
+     "dosing": {
+      "ph": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "ec": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "active": null,
+      "lockout_sec": 0,
+      "used_ms": {
+       "ph_up": 0,
+       "ph_down": 0,
+       "nutrient_a": 0,
+       "nutrient_b": 0
+      },
+      "limited": []
+     },
+     "topup": {
+      "state": "off",
+      "fill_sec": null,
+      "wait_sec": null
+     },
+     "time_valid": null,
+     "outputs": {},
+     "failsafes": [],
+     "setpoint": null,
+     "update": null,
+     "probes": [],
+     "irrigation": null,
+     "ts": "2026-12-22T07:45:03Z"
+    },
+    "heartbeat": {
+     "rssi": -66,
+     "uptime_sec": 15559,
+     "free_heap": 182000,
+     "firmware": "sim-1.0.0",
+     "restart_reason": "power_on"
+    },
+    "applied_version": 1,
+    "children": [
+     {
+      "id": "8fe6676f-9cee-4ea4-b598-cc522d373bcc",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "pH probe",
+      "name_km": "ឧបករណ៍វាស់ pH",
+      "type": "ph",
+      "channel": "gpio34",
+      "unit": "pH",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "3983b59e-cd92-48db-a6fd-89110ecfa3ff",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "EC probe",
+      "name_km": "ឧបករណ៍វាស់ EC",
+      "type": "ec",
+      "channel": "gpio35",
+      "unit": "mS/cm",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "3529b5a8-b905-4d25-918e-5ea9962d0c7b",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Backup battery voltage",
+      "name_km": "វ៉ុលអាគុយបម្រុង",
+      "type": "battery_voltage",
+      "channel": "gpio32",
+      "unit": "V",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "fdf22453-5cad-4b8b-9f1e-f0767e7d91de",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Solution temperature",
+      "name_km": "សីតុណ្ហភាពសូលុយស្យុង",
+      "type": "solution_temp",
+      "channel": "gpio4",
+      "unit": "°C",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "0957c68f-7994-44ed-a3e5-fbcb7a04ea98",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Reservoir level",
+      "name_km": "កម្រិតទឹកក្នុងធុង",
+      "type": "level",
+      "channel": "gpio27",
+      "unit": "%",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "662db4e2-a37f-4c7c-ae04-013ec42f0409",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Tank float switch",
+      "name_km": "កុងតាក់បណ្តែតធុងទឹក",
+      "type": "float",
+      "channel": "gpio33",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "c764c132-a88e-49a6-b857-a8f9100bbee6",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Flow sensor",
+      "name_km": "ឧបករណ៍វាស់លំហូរ",
+      "type": "flow",
+      "channel": "gpio26",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "ba47f1af-ba0f-4d5a-bc6a-2dd9eed79f0b",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Mains supply input",
+      "name_km": "សញ្ញាភ្លើងរដ្ឋ",
+      "type": "mains",
+      "channel": "gpio25",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "fa5faff8-17ce-4a5a-b01d-2810bc0fd6b7",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Circulation pump",
+      "name_km": "ម៉ូទ័របង្វិលទឹក",
+      "type": "circulation",
+      "channel": "gpio23",
+      "unit": null,
+      "safety_class": "circulation",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "4ddd5d45-c03b-49a2-8085-09e72d5d3bae",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "pH up pump",
+      "name_km": "ម៉ូទ័របន្ថែម pH",
+      "type": "ph_up",
+      "channel": "gpio16",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "e8cf4462-251b-4ecc-b5a9-09f25a1dfcb1",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "pH down pump",
+      "name_km": "ម៉ូទ័របន្ថយ pH",
+      "type": "ph_down",
+      "channel": "gpio17",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "e7c1d28b-6ed7-4e82-a9db-c041632325e4",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Nutrient A pump",
+      "name_km": "ម៉ូទ័រជី A",
+      "type": "nutrient_a",
+      "channel": "gpio18",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "93130e23-9c1a-4e41-9ace-331743ab6ed0",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Nutrient B pump",
+      "name_km": "ម៉ូទ័រជី B",
+      "type": "nutrient_b",
+      "channel": "gpio19",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "ca84d1ff-86b5-4162-98c0-67c9f27c815e",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "Top-up valve",
+      "name_km": "វ៉ាល់បំពេញទឹក",
+      "type": "topup_valve",
+      "channel": "gpio21",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "b0cef057-dde5-4ebc-b522-50a0c9761fb9",
+      "parent_id": "9ca41844-54b3-4deb-a86c-e936961dc71a",
+      "device_uid": null,
+      "zone_id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+      "name_en": "High-level switch",
+      "name_km": "កុងតាក់កម្រិតទឹកខ្ពស់",
+      "type": "high_level",
+      "channel": "gpio22",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     }
+    ],
+    "config_applied": true,
+    "last_update": null
+   },
+   {
+    "id": "af6a1e28-4142-404e-a38c-4c91523042db",
+    "parent_id": null,
+    "device_uid": "hydro-3",
+    "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+    "name_en": "Tank controller 3",
+    "name_km": "ឧបករណ៍បញ្ជាធុង 3",
+    "type": "hydroponic_node",
+    "channel": null,
+    "unit": null,
+    "safety_class": "standard",
+    "max_runtime_sec": null,
+    "restore_last": false,
+    "button": null,
+    "is_enabled": true,
+    "config_version": 1,
+    "calibrated_at": null,
+    "raw_name_en": "Tank controller 3",
+    "raw_name_km": "ឧបករណ៍បញ្ជាធុង 3",
+    "online": true,
+    "last_seen_at": "2026-12-22T07:45:03Z",
+    "readings": {
+     "ph": {
+      "value": 6.06,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:36Z",
+      "unit": "pH"
+     },
+     "ec": {
+      "value": 1.45,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:36Z",
+      "unit": "mS/cm"
+     },
+     "solution_temp": {
+      "value": 25.5,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:36Z",
+      "unit": "°C"
+     },
+     "level": {
+      "value": 62.63,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:36Z",
+      "unit": "%"
+     }
+    },
+    "state": {
+     "config_version": 1,
+     "maintenance_sec": 0,
+     "circulation": {
+      "on": true,
+      "state": "running",
+      "remaining_sec": null
+     },
+     "flow": true,
+     "flow_fault": false,
+     "tank": "ok",
+     "supply": {
+      "mains": true,
+      "battery": "ok",
+      "battery_v": 13.4
+     },
+     "dosing": {
+      "ph": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "ec": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "active": null,
+      "lockout_sec": 0,
+      "used_ms": {
+       "ph_up": 0,
+       "ph_down": 0,
+       "nutrient_a": 0,
+       "nutrient_b": 0
+      },
+      "limited": []
+     },
+     "topup": {
+      "state": "off",
+      "fill_sec": null,
+      "wait_sec": null
+     },
+     "time_valid": null,
+     "outputs": {},
+     "failsafes": [],
+     "setpoint": null,
+     "update": null,
+     "probes": [],
+     "irrigation": null,
+     "ts": "2026-12-22T07:45:03Z"
+    },
+    "heartbeat": {
+     "rssi": -56,
+     "uptime_sec": 15559,
+     "free_heap": 182000,
+     "firmware": "sim-1.0.0",
+     "restart_reason": "power_on"
+    },
+    "applied_version": 1,
+    "children": [
+     {
+      "id": "22e1a69b-2b78-4d6b-837b-76163fcdab07",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "pH probe",
+      "name_km": "ឧបករណ៍វាស់ pH",
+      "type": "ph",
+      "channel": "gpio34",
+      "unit": "pH",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "851cdbf1-6185-4689-b917-22661bda6025",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Backup battery voltage",
+      "name_km": "វ៉ុលអាគុយបម្រុង",
+      "type": "battery_voltage",
+      "channel": "gpio32",
+      "unit": "V",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "61545cc0-be09-49f3-9483-4915811d583e",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "EC probe",
+      "name_km": "ឧបករណ៍វាស់ EC",
+      "type": "ec",
+      "channel": "gpio35",
+      "unit": "mS/cm",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "e9fad9a6-1c7c-4be3-ab1f-cb85989abc4f",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Solution temperature",
+      "name_km": "សីតុណ្ហភាពសូលុយស្យុង",
+      "type": "solution_temp",
+      "channel": "gpio4",
+      "unit": "°C",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "6a4aaef8-32bb-4ab7-aa31-ddf2ce381746",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Reservoir level",
+      "name_km": "កម្រិតទឹកក្នុងធុង",
+      "type": "level",
+      "channel": "gpio27",
+      "unit": "%",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "049db879-845d-4aca-8b39-a18e05d767aa",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Tank float switch",
+      "name_km": "កុងតាក់បណ្តែតធុងទឹក",
+      "type": "float",
+      "channel": "gpio33",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "efeed79d-7acc-43a6-968c-e8bb576c23ba",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Flow sensor",
+      "name_km": "ឧបករណ៍វាស់លំហូរ",
+      "type": "flow",
+      "channel": "gpio26",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "92921904-88f6-41bf-b0cc-08931f92b695",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Mains supply input",
+      "name_km": "សញ្ញាភ្លើងរដ្ឋ",
+      "type": "mains",
+      "channel": "gpio25",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "b8ecba60-a207-4e69-ae47-0a9c6defb6ed",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Circulation pump",
+      "name_km": "ម៉ូទ័របង្វិលទឹក",
+      "type": "circulation",
+      "channel": "gpio23",
+      "unit": null,
+      "safety_class": "circulation",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "5e6f05af-4e18-4379-baac-b0fa591decdb",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "pH up pump",
+      "name_km": "ម៉ូទ័របន្ថែម pH",
+      "type": "ph_up",
+      "channel": "gpio16",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "7f7568c8-531b-4470-b932-a6bc5b768266",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Nutrient A pump",
+      "name_km": "ម៉ូទ័រជី A",
+      "type": "nutrient_a",
+      "channel": "gpio18",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "6dd6f5d3-d7de-4b42-88aa-b6530cefd4fa",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "pH down pump",
+      "name_km": "ម៉ូទ័របន្ថយ pH",
+      "type": "ph_down",
+      "channel": "gpio17",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "00ce6e65-f188-4c14-bb14-0e2ea3ca86ab",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Nutrient B pump",
+      "name_km": "ម៉ូទ័រជី B",
+      "type": "nutrient_b",
+      "channel": "gpio19",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "b8979e80-f625-4061-bf1f-f3cc6ed3b845",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "Top-up valve",
+      "name_km": "វ៉ាល់បំពេញទឹក",
+      "type": "topup_valve",
+      "channel": "gpio21",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "84c25b16-a5ba-46f8-96fc-9bdac7589643",
+      "parent_id": "af6a1e28-4142-404e-a38c-4c91523042db",
+      "device_uid": null,
+      "zone_id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+      "name_en": "High-level switch",
+      "name_km": "កុងតាក់កម្រិតទឹកខ្ពស់",
+      "type": "high_level",
+      "channel": "gpio22",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     }
+    ],
+    "config_applied": true,
+    "last_update": null
+   },
+   {
+    "id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+    "parent_id": null,
+    "device_uid": "hydro-4",
+    "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+    "name_en": "Tank controller 4",
+    "name_km": "ឧបករណ៍បញ្ជាធុង 4",
+    "type": "hydroponic_node",
+    "channel": null,
+    "unit": null,
+    "safety_class": "standard",
+    "max_runtime_sec": null,
+    "restore_last": false,
+    "button": null,
+    "is_enabled": true,
+    "config_version": 1,
+    "calibrated_at": null,
+    "raw_name_en": "Tank controller 4",
+    "raw_name_km": "ឧបករណ៍បញ្ជាធុង 4",
+    "online": true,
+    "last_seen_at": "2026-12-22T07:45:03Z",
+    "readings": {
+     "ph": {
+      "value": 6.36,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "pH"
+     },
+     "ec": {
+      "value": 1.44,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "mS/cm"
+     },
+     "solution_temp": {
+      "value": 25.5,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "°C"
+     },
+     "level": {
+      "value": 62.04,
+      "quality": "good",
+      "ts": "2026-12-22T07:44:38Z",
+      "unit": "%"
+     }
+    },
+    "state": {
+     "config_version": 1,
+     "maintenance_sec": 0,
+     "circulation": {
+      "on": true,
+      "state": "running",
+      "remaining_sec": null
+     },
+     "flow": true,
+     "flow_fault": false,
+     "tank": "ok",
+     "supply": {
+      "mains": true,
+      "battery": "ok",
+      "battery_v": 13.4
+     },
+     "dosing": {
+      "ph": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "ec": {
+       "auto": false,
+       "state": "off",
+       "reason": null
+      },
+      "active": null,
+      "lockout_sec": 0,
+      "used_ms": {
+       "ph_up": 0,
+       "ph_down": 0,
+       "nutrient_a": 0,
+       "nutrient_b": 0
+      },
+      "limited": []
+     },
+     "topup": {
+      "state": "off",
+      "fill_sec": null,
+      "wait_sec": null
+     },
+     "time_valid": null,
+     "outputs": {},
+     "failsafes": [],
+     "setpoint": null,
+     "update": null,
+     "probes": [],
+     "irrigation": null,
+     "ts": "2026-12-22T07:45:03Z"
+    },
+    "heartbeat": {
+     "rssi": -55,
+     "uptime_sec": 15532,
+     "free_heap": 182000,
+     "firmware": "sim-1.0.0",
+     "restart_reason": "power_on"
+    },
+    "applied_version": 1,
+    "children": [
+     {
+      "id": "b4e05d39-bf15-4f7e-b9ed-0108c58b37e7",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "pH probe",
+      "name_km": "ឧបករណ៍វាស់ pH",
+      "type": "ph",
+      "channel": "gpio34",
+      "unit": "pH",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "5fa034c3-40c7-440f-af15-0ab52c8a04f2",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "EC probe",
+      "name_km": "ឧបករណ៍វាស់ EC",
+      "type": "ec",
+      "channel": "gpio35",
+      "unit": "mS/cm",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "cbc12417-7c8f-4d7d-94ad-a0f5e738c07a",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Backup battery voltage",
+      "name_km": "វ៉ុលអាគុយបម្រុង",
+      "type": "battery_voltage",
+      "channel": "gpio32",
+      "unit": "V",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "e5b86dd4-f3ba-4ab0-bdaf-69404955991d",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Solution temperature",
+      "name_km": "សីតុណ្ហភាពសូលុយស្យុង",
+      "type": "solution_temp",
+      "channel": "gpio4",
+      "unit": "°C",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "ca6413f1-4036-4df6-9d51-0f842968ca31",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Reservoir level",
+      "name_km": "កម្រិតទឹកក្នុងធុង",
+      "type": "level",
+      "channel": "gpio27",
+      "unit": "%",
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "a50f6c39-ffeb-4108-ae24-b5c3269497f8",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Tank float switch",
+      "name_km": "កុងតាក់បណ្តែតធុងទឹក",
+      "type": "float",
+      "channel": "gpio33",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "e743da6b-e19b-4ecd-a4b2-64d830370919",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Flow sensor",
+      "name_km": "ឧបករណ៍វាស់លំហូរ",
+      "type": "flow",
+      "channel": "gpio26",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "4dbe0786-b261-47a3-ab39-982e8f5c946e",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Mains supply input",
+      "name_km": "សញ្ញាភ្លើងរដ្ឋ",
+      "type": "mains",
+      "channel": "gpio25",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "fb3f17c6-8665-4854-98e9-61d66587650a",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Circulation pump",
+      "name_km": "ម៉ូទ័របង្វិលទឹក",
+      "type": "circulation",
+      "channel": "gpio23",
+      "unit": null,
+      "safety_class": "circulation",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "d4da8f50-a349-4191-82ab-60113a792f56",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "pH up pump",
+      "name_km": "ម៉ូទ័របន្ថែម pH",
+      "type": "ph_up",
+      "channel": "gpio16",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "1bf3e38f-5c32-4cd7-9fb1-1733b47f9c6a",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "pH down pump",
+      "name_km": "ម៉ូទ័របន្ថយ pH",
+      "type": "ph_down",
+      "channel": "gpio17",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "bb17d02c-a745-46a3-b440-8306f3dd474c",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Nutrient A pump",
+      "name_km": "ម៉ូទ័រជី A",
+      "type": "nutrient_a",
+      "channel": "gpio18",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "5b7124f7-0368-4f45-9c56-c0c17dba3225",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Nutrient B pump",
+      "name_km": "ម៉ូទ័រជី B",
+      "type": "nutrient_b",
+      "channel": "gpio19",
+      "unit": null,
+      "safety_class": "dosing",
+      "max_runtime_sec": 10,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": true,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "666be560-24a1-4218-bebf-5747552d3f45",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "Top-up valve",
+      "name_km": "វ៉ាល់បំពេញទឹក",
+      "type": "topup_valve",
+      "channel": "gpio21",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     },
+     {
+      "id": "b157d05e-0365-42c3-b639-39fb5acfecc9",
+      "parent_id": "1fc2f355-c3ea-423a-b8b8-54ddc856cc8b",
+      "device_uid": null,
+      "zone_id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+      "name_en": "High-level switch",
+      "name_km": "កុងតាក់កម្រិតទឹកខ្ពស់",
+      "type": "high_level",
+      "channel": "gpio22",
+      "unit": null,
+      "safety_class": "standard",
+      "max_runtime_sec": null,
+      "restore_last": false,
+      "button": null,
+      "is_enabled": false,
+      "config_version": 1,
+      "calibrated_at": null
+     }
+    ],
+    "config_applied": true,
+    "last_update": null
+   }
+  ],
+  "rejected_messages": {}
+ },
+ "/admin/cameras": {
+  "items": [],
+  "limit": 16,
+  "service": true
+ },
+ "/admin/zones": [
+  {
+   "id": "16791b52-ce6a-47cf-a495-135adeaf1670",
+   "name_en": "Lettuce tank 1",
+   "name_km": "ធុងសាឡាត់ 1",
+   "type": "hydroponic",
+   "raw_name_en": "Lettuce tank 1",
+   "raw_name_km": "ធុងសាឡាត់ 1",
+   "device_count": 1,
+   "camera_count": 0
+  },
+  {
+   "id": "3b3f920a-5218-4bf6-acc5-bb7dfc7d9c52",
+   "name_en": "Lettuce tank 2",
+   "name_km": "ធុងសាឡាត់ 2",
+   "type": "hydroponic",
+   "raw_name_en": "Lettuce tank 2",
+   "raw_name_km": "ធុងសាឡាត់ 2",
+   "device_count": 1,
+   "camera_count": 0
+  },
+  {
+   "id": "8c17f0c5-0655-4b20-981f-8fc7de6dc26b",
+   "name_en": "Lettuce tank 3",
+   "name_km": "ធុងសាឡាត់ 3",
+   "type": "hydroponic",
+   "raw_name_en": "Lettuce tank 3",
+   "raw_name_km": "ធុងសាឡាត់ 3",
+   "device_count": 1,
+   "camera_count": 0
+  },
+  {
+   "id": "c31a89a6-19f8-4a19-bd88-970d0806d161",
+   "name_en": "Lettuce tank 4",
+   "name_km": "ធុងសាឡាត់ 4",
+   "type": "hydroponic",
+   "raw_name_en": "Lettuce tank 4",
+   "raw_name_km": "ធុងសាឡាត់ 4",
+   "device_count": 1,
+   "camera_count": 0
+  }
+ ],
+ "/admin/alert-rules": [
+  {
+   "id": "b68d6095-9676-4b98-8efa-fa0ab285c5e0",
+   "code": "backup_failed",
+   "name_en": "Database backup missing or failed",
+   "name_km": "ការបម្រុងទុកទិន្នន័យបរាជ័យ",
+   "metric": "condition",
+   "unit": "",
+   "operator": null,
+   "threshold": null,
+   "threshold_from_zone": false,
+   "clear_margin": 0.0,
+   "hold_sec": 0,
+   "severity": "critical",
+   "cooldown_sec": 600,
+   "recipients": {
+    "roles": [
+     "admin",
+     "user"
+    ],
+    "groups": true,
+    "user_ids": []
+   },
+   "zone_id": null,
+   "device_id": null,
+   "is_builtin": true,
+   "is_enabled": true
+  },
+  {
+   "id": "88fd3765-cf91-4658-a0f3-6d2951ca3a75",
+   "code": "battery_disconnected",
+   "name_en": "Backup battery disconnected",
+   "name_km": "អាគុយបម្រុងដាច់",
+   "metric": "condition",
+   "unit": "",
+   "operator": null,
+   "threshold": null,
+   "threshold_from_zone": false,
+   "clear_margin": 0.0,
+   "hold_sec": 0,
+   "severity": "critical",
+   "cooldown_sec": 600,
+   "recipients": {
+    "roles": [
+     "admin",
+     "user"
+    ],
+    "groups": true,
+    "user_ids": []
+   },
+   "zone_id": null,
+   "device_id": null,
+   "is_builtin": true,
+   "is_enabled": true
+  },
+  {
+   "id": "4c2577b5-5e6d-4aa3-a8f0-cce14843228f",
+   "code": "battery_low",
+   "name_en": "Backup battery low",
+   "name_km": "អាគុយបម្រុងខ្សោយ",
+   "metric": "condition",
+   "unit": "",
+   "operator": null,
+   "threshold": null,
+   "threshold_from_zone": false,
+   "clear_margin": 0.0,
+   "hold_sec": 0,
+   "severity": "critical",
+   "cooldown_sec": 600,
+   "recipients": {
+    "roles": [
+     "admin",
+     "user"
+    ],
+    "groups": true,
+    "user_ids": []
+   },
+   "zone_id": null,
+   "device_id": null,
+   "is_builtin": true,
+   "is_enabled": true
+  },
+  {
+   "id": "ba1522cb-86eb-4091-93ce-6e89eb763e43",
+   "code": "broker_down",
+   "name_en": "Message broker not available",
+   "name_km": "ម៉ាស៊ីនបម្រើសារមិនដំណើរការ",
+   "metric": "condition",
+   "unit": "",
+   "operator": null,
+   "threshold": null,
+   "threshold_from_zone": false,
+   "clear_margin": 0.0,
+   "hold_sec": 30,
+   "severity": "critical",
+   "cooldown_sec": 600,
+   "recipients": {
+    "roles": [
+     "admin",
+     "user"
+    ],
+    "groups": true,
+    "user_ids": []
+   },
+   "zone_id": null,
+   "device_id": null,
+   "is_builtin": true,
+   "is_enabled": true
+  }
+ ],
+ "/admin/users": [
+  {
+   "id": "u1",
+   "username": "tester",
+   "display_name": "A person with a rather long name",
+   "role": "admin",
+   "is_active": true,
+   "totp_enabled": true,
+   "telegram_linked": true,
+   "facebook_linked": true
+  },
+  {
+   "id": "u2",
+   "username": "old",
+   "display_name": null,
+   "role": "viewer",
+   "is_active": false
+  }
+ ],
+ "/admin/event-logs?page_size=50": {
+  "items": [
+   {
+    "id": "e1",
+    "ts": "2026-12-22T07:00:00Z",
+    "event_type": "command",
+    "actor": "tester",
+    "result": "ok"
+   },
+   {
+    "id": "e2",
+    "ts": "2026-12-22T07:00:00Z",
+    "event_type": "device.offline",
+    "actor": null,
+    "result": "timeout"
+   }
+  ],
+  "total": 2918,
+  "page": 1,
+  "page_size": 50
+ },
+ "/admin/system/health": {
+  "host": {
+   "cpu": {
+    "value": 6.1,
+    "status": "ok"
+   },
+   "cpu_temp": {
+    "value": null,
+    "status": "unknown"
+   },
+   "ram": {
+    "value": 19.6,
+    "status": "ok"
+   },
+   "disk": {
+    "value": 7.5,
+    "status": "ok"
+   }
+  },
+  "services": {
+   "postgres": {
+    "value": "up",
+    "status": "ok"
+   },
+   "redis": {
+    "value": "up",
+    "status": "ok"
+   },
+   "mqtt": {
+    "value": "up",
+    "status": "ok"
+   },
+   "worker": {
+    "value": "up",
+    "status": "ok"
+   },
+   "clock": {
+    "value": "up",
+    "status": "ok"
+   }
+  },
+  "backup": {
+   "finished_at": "2026-12-19T12:57:00Z",
+   "size_bytes": 482834,
+   "result": "ok",
+   "status": "critical"
+  },
+  "offsite": null,
+  "checked_at": "2026-12-22T07:45:05Z"
+ },
+ "/alerts?status=active&page_size=3": {
+  "items": [
+   {
+    "photos": [],
+    "id": "b1f82aa7-7b60-4f50-befd-d35d3e391efd",
+    "severity": "critical",
+    "raised_at": "2026-12-20T14:57:04Z",
+    "cleared_at": null,
+    "acked_at": null,
+    "acked_by": null,
+    "zone_id": null,
+    "device_id": null,
+    "details": {
+     "code": "backup_failed",
+     "names": {},
+     "metric": "condition",
+     "hint_en": "",
+     "hint_km": "",
+     "rule_id": "b68d6095-9676-4b98-8efa-fa0ab285c5e0",
+     "operator": null,
+     "title_en": "Database backup missing or failed",
+     "title_km": "ការបម្រុងទុកទិន្នន័យបរាជ័យ"
+    }
+   }
+  ],
+  "total": 1,
+  "page": 1,
+  "page_size": 50
+ }
+}

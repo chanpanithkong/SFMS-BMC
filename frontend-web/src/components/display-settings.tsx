@@ -7,7 +7,7 @@ import { cn, Tooltip } from "@/components/ui";
 import { msg } from "@/i18n/key";
 
 const ACCENTS: Record<string, string> = {
-  emerald: "oklch(0.47 0.095 168)",
+  emerald: "oklch(0.485 0.092 182)",
   blue: "oklch(0.5 0.16 255)",
   violet: "oklch(0.5 0.18 295)",
   amber: "oklch(0.55 0.13 60)",
@@ -79,7 +79,7 @@ export function DisplaySettings() {
   const [theme, setTheme] = useState(() => loadPref("app.theme") ?? "light");
   const [accent, setAccent] = useState(() => loadPref("app.accent") ?? "emerald");
 
-  const seg = "flex rounded-lg border border-border bg-muted/40 p-0.5";
+  const seg = "flex rounded-lg bg-foreground/[0.06] p-0.5";
   const opt = (on: boolean) =>
     cn(
       "flex min-h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors",
@@ -88,7 +88,7 @@ export function DisplaySettings() {
 
   return (
     <div className="space-y-2 px-3.5 py-2.5">
-      <p className="text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">{tr("Display")}</p>
+      <p className="text-xs font-semibold text-muted-foreground">{tr("Display")}</p>
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] text-muted-foreground">{tr("Theme")}</span>
         <div className={seg}>

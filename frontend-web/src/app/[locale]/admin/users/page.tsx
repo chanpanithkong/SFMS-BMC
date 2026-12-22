@@ -4,8 +4,10 @@ import { KeyRound, LogOut, Pencil, Plus, Users } from "lucide-react";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { Check, Confirm, Field, FormButtons, Load, useAction } from "@/components/common";
+import { MoreMenu } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
-import { Badge, Button, Card, Input, Modal, PageHeader, Select } from "@/components/ui";
+import { Badge, Button, Card, cn, Input, Modal, PageHeader, Select } from "@/components/ui";
+import { msg } from "@/i18n/key";
 import { api, type User } from "@/lib/api";
 import { ROLE_NAMES } from "@/lib/labels";
 
@@ -35,11 +37,14 @@ export default function UsersPage() {
       <Card>
         <Load of={users}>
           {(all) => (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/70">
               {all.map((u) => (
-                <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                  <div className="min-w-0 flex-1 basis-56 space-y-1 text-sm">
-                    <p className="break-words font-semibold">
+                <li key={u.id} className="flex items-center justify-between gap-3.5 px-4 py-4 sm:px-5">
+                  <span aria-hidden className={cn("grid size-11 shrink-0 place-items-center rounded-full text-base font-bold", u.is_active ? "bg-accent text-primary" : "bg-muted text-muted-foreground")}>
+                    {[...(u.display_name || u.username)].slice(0, 1).join("").toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1 text-sm">
+                    <p className="break-words font-bold">
                       {u.display_name || u.username}
                       {u.id === me?.id && ` (${tr("you")})`}
                     </p>
@@ -51,22 +56,19 @@ export default function UsersPage() {
                       {u.telegram_linked && <Badge tone="blue">Telegram</Badge>}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex shrink-0 gap-2">
                     <Button variant="outline" size="lg" disabled={!connected} onClick={() => setEditing(u)}>
                       <Pencil className="size-4" />
-                      {tr("Edit")}
+                      <span className="sr-only sm:not-sr-only">{tr("Edit")}</span>
                     </Button>
                     {u.id !== me?.id && (
-                      <>
-                        <Button variant="outline" size="lg" disabled={!connected} onClick={() => setPassword(u)}>
-                          <KeyRound className="size-4" />
-                          {tr("Set password")}
-                        </Button>
-                        <Button variant="outline" size="lg" disabled={!connected} onClick={() => setEnding(u)}>
-                          <LogOut className="size-4" />
-                          {tr("Sign out everywhere")}
-                        </Button>
-                      </>
+                      <MoreMenu
+                        name={u.display_name || u.username}
+                        items={[
+                          { label: msg("Set password"), icon: KeyRound, disabled: !connected, onClick: () => setPassword(u) },
+                          { label: msg("Sign out everywhere"), icon: LogOut, disabled: !connected, onClick: () => setEnding(u) },
+                        ]}
+                      />
                     )}
                   </div>
                 </li>

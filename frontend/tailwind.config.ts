@@ -9,6 +9,9 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      borderRadius: { md: "0.5rem", lg: "0.75rem", xl: "1.25rem", "2xl": "1.5rem", "3xl": "2rem" },
+      backgroundImage: { hero: "var(--hero)", "hero-tall": "var(--hero-tall)" },
+      boxShadow: { card: "var(--shadow-card)" },
       fontFamily: {
         sans: ["var(--font-geist-sans)", "var(--font-khmer)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-geist-mono)", "ui-monospace", "monospace"],
@@ -65,6 +68,11 @@ const config: Config = {
           DEFAULT: "oklch(var(--danger-ch) / <alpha-value>)",
           soft: "oklch(var(--danger-soft-ch) / <alpha-value>)",
         },
+        leaf: "oklch(var(--leaf-ch) / <alpha-value>)",
+        house: "oklch(var(--house-ch) / <alpha-value>)",
+        poultry: "oklch(var(--poultry-ch) / <alpha-value>)",
+        hydro: "oklch(var(--hydro-ch) / <alpha-value>)",
+        irrigation: "oklch(var(--irrigation-ch) / <alpha-value>)",
         sidebar: {
           DEFAULT: "oklch(var(--sidebar-ch) / <alpha-value>)",
           foreground: "oklch(var(--sidebar-foreground-ch) / <alpha-value>)",

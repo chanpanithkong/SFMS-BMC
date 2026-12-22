@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { CameraBadge } from "@/components/cameras";
 import { Check, Confirm, Empty, Field, FormButtons, Load, useAction } from "@/components/common";
+import { Bubble } from "@/components/kit";
 import { useApi, useLive } from "@/components/live";
 import { Badge, Button, Card, Input, Modal, PageHeader, Select } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -44,19 +45,20 @@ export default function AdminCamerasPage() {
         {(d) => (
           <>
             {!d.service && (
-              <p role="alert" className="mb-4 flex gap-2 rounded-lg border border-warning/30 bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+              <p role="alert" className="mb-4 flex gap-2 rounded-lg border border-warning/20 bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                 {tr("The camera service is not running on the server. The setup guide explains how to start it.")}
               </p>
             )}
             <Card>
               {d.items.length ? (
-                <ul className="divide-y divide-border">
+                <ul className="divide-y divide-border/70">
                   {d.items.map((c) => (
-                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                    <li key={c.id} className="flex flex-wrap items-start justify-between gap-3.5 px-4 py-4 sm:px-5">
+                      <Bubble icon={Cctv} />
                       <div className="min-w-0 flex-1 basis-60 space-y-1 text-sm">
                         <p className="flex flex-wrap items-center gap-2">
-                          <span className="break-words font-semibold">{pick(c)}</span>
+                          <span className="break-words font-bold">{pick(c)}</span>
                           {c.is_enabled ? <CameraBadge camera={c} /> : <Badge>{tr("Switched off")}</Badge>}
                         </p>
                         <p className="text-muted-foreground">{c.zone ? pick(c.zone) : tr("No zone")}</p>
@@ -93,7 +95,7 @@ export default function AdminCamerasPage() {
                   ))}
                 </ul>
               ) : (
-                <Empty text="No cameras yet." />
+                <Empty text="No cameras yet." icon={Cctv} />
               )}
             </Card>
             <p className="mt-3 text-xs text-muted-foreground">{tr("{count} of {limit} cameras", { count: d.items.length, limit: d.limit })}</p>

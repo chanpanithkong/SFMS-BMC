@@ -1,191 +1,234 @@
-import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_state.dart';
+import '../core/format.dart';
+import '../core/labels.dart';
+import '../core/theme.dart';
 import '../widgets/ui_kit.dart';
+import 'farm_screen.dart';
 
-class HydroponicsScreen extends StatefulWidget {
-  const HydroponicsScreen({super.key});
+class HydroCard extends StatelessWidget {
+  const HydroCard(this.zone, {super.key, required this.reload});
 
-  @override
-  State<HydroponicsScreen> createState() => _HydroponicsScreenState();
-}
+  final Json zone;
+  final Future<void> Function() reload;
 
-class _HydroponicsScreenState extends State<HydroponicsScreen> {
-  List<Map<String, dynamic>> _zones = [];
-  bool _loading = true;
-  bool _busy = false;
-  StreamSubscription? _sub;
+  double _set(String key, double other) => (asMap(zone['settings'])[key] as num?)?.toDouble() ?? other;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_sub == null) {
-      _sub = AppScope.of(context).events.listen((_) => _load(silent: true));
-      _load();
+  Future<void> _circulation(BuildContext context, String action) async {
+    final app = AppScope.read(context);
+    final run = action == 'run';
+    int? minutes;
+    if (action != 'resume') {
+      minutes = await minutesSheet(
+        context,
+        title: run ? app.tr('Run the pump') : app.tr('Pause the pump'),
+        icon: run ? Icons.play_arrow_rounded : Icons.pause_rounded,
+        color: Place.hydroponic.color(context),
+        action: run ? app.tr('Run the pump') : app.tr('Pause the pump'),
+        max: run ? 60 : math.min(30, _set('max_interruption_min', 15).toInt()),
+        text: app.tr('Then the programme goes on by itself.'),
+      );
+      if (minutes == null || !context.mounted) return;
     }
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load({bool silent = false}) async {
-    final app = AppScope.of(context);
-    if (!silent) setState(() => _loading = true);
-    try {
-      final all = await app.api.request('/zones') as List<dynamic>;
-      final hydro = all.whereType<Map<String, dynamic>>().where((z) => z['type'] == 'hydroponic').toList();
-      final detailed = <Map<String, dynamic>>[];
-      for (final z in hydro) {
-        detailed.add(await app.api.request('/hydroponics/zones/${z['id']}') as Map<String, dynamic>);
-      }
-      if (!mounted) return;
-      setState(() {
-        _zones = detailed;
-        _loading = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() => _loading = false);
-        showApiSnack(context, e, isError: true);
-      }
-    }
-  }
-
-  Future<void> _circulation(String zoneId, String action) async {
-    final app = AppScope.of(context);
-    setState(() => _busy = true);
-    try {
-      await app.api.request('/hydroponics/zones/$zoneId/circulation/$action', method: 'POST', body: action == 'run' ? {'minutes': 15} : (action == 'pause' ? {'minutes': 15} : null));
-      await _load(silent: true);
-    } catch (e) {
-      if (mounted) showApiSnack(context, e, isError: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _doseDialog(String zoneId) async {
-    final app = AppScope.of(context);
-    String channel = 'ph_up';
-    final secCtrl = TextEditingController(text: '5');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setS) => AlertDialog(
-          title: Text(app.tr('Dose')),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              DropdownButtonFormField<String>(
-                initialValue: channel,
-                items: const [
-                  DropdownMenuItem(value: 'ph_up', child: Text('pH Up')),
-                  DropdownMenuItem(value: 'ph_down', child: Text('pH Down')),
-                  DropdownMenuItem(value: 'nutrient_a', child: Text('Nutrient A')),
-                  DropdownMenuItem(value: 'nutrient_b', child: Text('Nutrient B')),
-                ],
-                onChanged: (v) => setS(() => channel = v ?? 'ph_up'),
-              ),
-              const SizedBox(height: 12),
-              TextField(controller: secCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Seconds')),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(app.tr('Cancel'))),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(app.tr('Dose'))),
-          ],
-        ),
-      ),
+    await act(
+      context,
+      (api) => api.request('/hydroponics/zones/${zone['id']}/circulation/$action', method: 'POST', body: minutes == null ? null : {'duration_sec': minutes * 60}),
+      done: app.tr('Done'),
     );
-    if (ok == true) {
-      setState(() => _busy = true);
-      try {
-        await app.api.request('/hydroponics/zones/$zoneId/dose', method: 'POST', body: {
-          'channel': channel,
-          'duration_sec': int.tryParse(secCtrl.text) ?? 5,
-        });
-        await _load(silent: true);
-      } catch (e) {
-        if (mounted) showApiSnack(context, e, isError: true);
-      } finally {
-        if (mounted) setState(() => _busy = false);
-      }
-    }
+    await reload();
   }
 
-  String _val(Map<String, dynamic>? node, String key, {int digits = 2, String unit = ''}) {
-    final r = (node?['readings'] as Map<String, dynamic>?)?[key] as Map<String, dynamic>?;
-    final v = r?['value'];
-    if (v is num) return '${v.toStringAsFixed(digits)}$unit';
-    return '–';
+  Future<void> _dose(BuildContext context) async {
+    final app = AppScope.read(context);
+    final choice = await showSheet<(String, int)>(context, builder: (_) => _DoseSheet(app.pick(zone)));
+    if (choice == null || !context.mounted) return;
+    final (channel, seconds) = choice;
+    final ok = await confirmSheet(
+      context,
+      icon: Icons.science_rounded,
+      title: app.tr('Add {liquid}?', {'liquid': app.tr(liquids[channel]!)}),
+      text: app.tr('The pump runs for {n} seconds and adds {liquid} to {zone}. This cannot be undone.', {'n': seconds, 'liquid': app.tr(liquids[channel]!), 'zone': app.pick(zone)}),
+      action: app.tr('Add now'),
+    );
+    if (!ok || !context.mounted) return;
+    await act(context, (api) => api.request('/hydroponics/zones/${zone['id']}/dose', method: 'POST', body: {'channel': channel, 'duration_sec': seconds, 'confirmed': true}), done: app.tr('Done'));
+    await reload();
   }
 
   @override
   Widget build(BuildContext context) {
     final app = AppScope.of(context);
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_zones.isEmpty) return Center(child: Text(app.tr('No data yet.')));
+    final node = asMap(zone['node']);
+    final state = asMap(node['state']);
+    final circulation = asMap(state['circulation']);
+    final supply = asMap(state['supply']);
+    final running = circulation['on'] == true;
+    final byHand = circulation['state'] == 'paused' || circulation['state'] == 'manual_run';
+    final left = (circulation['remaining_sec'] as num?)?.toInt() ?? 0;
+    final online = node['online'] == true;
+    final level = reading(node, 'level');
+    final litres = zone['level_litres'] as num?;
+    final color = Place.hydroponic.color(context);
+    Widget bar(String key, String label, double low, double high, double min, double max, String unit, int digits) {
+      final r = reading(node, key);
+      return RangeBar(label: label, value: r?.value, fault: r?.fault ?? false, low: low, high: high, min: min, max: max, unit: unit, digits: digits);
+    }
 
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: _zones.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 14),
-        itemBuilder: (context, i) {
-          final z = _zones[i];
-          final node = z['node'] as Map<String, dynamic>?;
-          final online = node?['online'] == true;
-          final state = node?['state'] as Map<String, dynamic>? ?? {};
-          final circ = state['circulation'] as Map<String, dynamic>? ?? {};
-          final supply = state['supply'] as Map<String, dynamic>? ?? {};
-          final tankOk = state['tank'] != 'low';
-          return SectionCard(
-            title: app.pick(z),
-            subtitle: 'Pump: ${circ['on'] == true ? 'ON' : 'OFF'} · Mains: ${supply['mains'] == false ? 'OFF' : 'OK'}',
-            trailing: StatusBadge(label: online ? app.tr('Online') : app.tr('Offline'), tone: online ? BadgeTone.emerald : BadgeTone.rose),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: spaced([
+          CardHeader(icon: Place.hydroponic.icon, color: color, title: app.pick(zone), trailing: node.isEmpty ? null : OnlineBadge(online)),
+          ...nodeNotices(context, node),
+          if (state['tank'] == 'low') Notice(app.tr('The tank water is low. Fill the tank.'), tone: Tone.bad, icon: Icons.water_drop_outlined),
+          if (state['flow_fault'] == true) Notice(app.tr('The pump is on, but no water flows.'), tone: Tone.bad),
+          if (supply['mains'] == false) Notice(app.tr('No mains power: running on the battery'), icon: Icons.battery_alert_rounded),
+          if (node.isNotEmpty) ...[
+            Row(
               children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    StatusBadge(label: 'pH ${_val(node, 'ph', digits: 2)}', tone: BadgeTone.emerald),
-                    StatusBadge(label: 'EC ${_val(node, 'ec', digits: 2, unit: ' mS')}', tone: BadgeTone.blue),
-                    StatusBadge(label: 'Temp ${_val(node, 'solution_temp', digits: 1, unit: ' °C')}', tone: BadgeTone.amber),
-                    StatusBadge(label: 'Level ${_val(node, 'level', digits: 0, unit: '%')}', tone: tankOk ? BadgeTone.slate : BadgeTone.rose),
-                    if (supply['battery_v'] is num)
-                      StatusBadge(label: 'Bat ${(supply['battery_v'] as num).toStringAsFixed(1)} V', tone: BadgeTone.slate),
-                  ],
-                ),
-                if (app.can('control')) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                _Tank(level == null || level.fault ? null : level.value, low: state['tank'] == 'low'),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FilledButton.tonal(onPressed: _busy ? null : () => _circulation(z['id'].toString(), 'run'), child: Text(app.tr('Run'))),
-                      OutlinedButton(onPressed: _busy ? null : () => _circulation(z['id'].toString(), 'pause'), child: Text(app.tr('Pause'))),
-                      OutlinedButton(onPressed: _busy ? null : () => _circulation(z['id'].toString(), 'resume'), child: Text(app.tr('Resume'))),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : () => _doseDialog(z['id'].toString()),
-                        icon: const Icon(Icons.science_outlined, size: 16),
-                        label: Text(app.tr('Dose')),
+                      Muted(app.tr('Tank level')),
+                      Text(level == null || level.fault ? '–' : '${level.value.toStringAsFixed(0)} %', style: const TextStyle(fontSize: 26, height: 1.3, fontWeight: FontWeight.w800)),
+                      if (litres != null) Muted(app.tr('about {n} litres', {'n': litres.round()})),
+                      const SizedBox(height: 10),
+                      StatusBadge(
+                        app.tr(circulationStates[circulation['state']] ?? 'Waiting for the device'),
+                        tone: running ? Tone.good : (circulation['state'] == 'off_interval' ? Tone.info : Tone.warn),
+                        icon: running ? Icons.cyclone_rounded : Icons.pause_circle_outline_rounded,
                       ),
+                      if (left > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Countdown(seconds: left, since: state['ts'], style: const TextStyle(fontSize: 13))),
                     ],
                   ),
-                ],
+                ),
               ],
             ),
-          );
-        },
+            bar('ph', 'pH', _set('ph_min', 5.5), _set('ph_max', 6.5), 4, 8, '', 2),
+            bar('ec', 'EC', _set('ec_min', 1.2), _set('ec_max', 1.8), 0, math.max(3, _set('ec_max', 1.8) * 1.5), ' mS/cm', 2),
+            bar('solution_temp', app.tr('Water'), 0, _set('temp_warning', 28), 10, 40, ' °C', 1),
+          ],
+          if (app.can('circulation') && node.isNotEmpty)
+            byHand
+                ? BusyButton(label: app.tr('Back to the programme'), icon: Icons.autorenew_rounded, expand: true, onPressed: online ? () => _circulation(context, 'resume') : null)
+                : Row(
+                    children: [
+                      Expanded(child: BusyButton(label: app.tr('Run'), icon: Icons.play_arrow_rounded, tonal: true, onPressed: online ? () => _circulation(context, 'run') : null)),
+                      const SizedBox(width: 10),
+                      Expanded(child: BusyButton(label: app.tr('Pause'), icon: Icons.pause_rounded, tonal: true, onPressed: online ? () => _circulation(context, 'pause') : null)),
+                    ],
+                  ),
+          if (app.can('dose') && node.isNotEmpty)
+            OutlinedButton.icon(onPressed: online ? () => _dose(context) : null, icon: const Icon(Icons.science_outlined), label: Text(app.tr('Add nutrients or pH liquid'))),
+        ]),
       ),
+    );
+  }
+}
+
+/// The tank as a picture: the water stands as high as in the real one.
+class _Tank extends StatelessWidget {
+  const _Tank(this.percent, {required this.low});
+
+  final double? percent;
+  final bool low;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final water = low ? Tone.bad.color(context) : const Color(0xFF0EA5E9);
+    return ExcludeSemantics(
+      child: Container(
+        width: 92,
+        height: 118,
+        decoration: BoxDecoration(color: cs.surfaceContainerHighest, border: Border.all(color: cs.outline, width: 2), borderRadius: const BorderRadius.vertical(top: Radius.circular(10), bottom: Radius.circular(24))),
+        clipBehavior: Clip.antiAlias,
+        child: percent == null
+            ? Icon(Icons.question_mark_rounded, color: cs.onSurfaceVariant)
+            : TweenAnimationBuilder<double>(
+                tween: Tween(end: (percent! / 100).clamp(0.0, 1.0)),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutCubic,
+                builder: (_, value, _) => CustomPaint(painter: _Water(value, water), size: Size.infinite),
+              ),
+      ),
+    );
+  }
+}
+
+class _Water extends CustomPainter {
+  _Water(this.level, this.color);
+
+  final double level;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (shift, alpha) in const [(0.0, 0.35), (math.pi, 0.8)]) {
+      final path = Path()..moveTo(0, size.height);
+      for (var x = 0.0; x <= size.width; x += 2) {
+        path.lineTo(x, size.height * (1 - level) + math.sin(x / size.width * 2 * math.pi + shift) * 3);
+      }
+      path
+        ..lineTo(size.width, size.height)
+        ..close();
+      canvas.drawPath(path, Paint()..color = color.withValues(alpha: alpha));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Water old) => old.level != level || old.color != color;
+}
+
+class _DoseSheet extends StatefulWidget {
+  const _DoseSheet(this.zone);
+
+  final String zone;
+
+  @override
+  State<_DoseSheet> createState() => _DoseSheetState();
+}
+
+class _DoseSheetState extends State<_DoseSheet> {
+  String? _channel;
+  double _seconds = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: spaced([
+        CardHeader(icon: Icons.science_rounded, color: Place.hydroponic.color(context), title: app.tr('Add nutrients or pH liquid'), subtitle: widget.zone),
+        Tiles(
+          gap: 10,
+          children: [
+            for (final MapEntry(:key, :value) in liquids.entries)
+              ChoiceChip(
+                label: SizedBox(width: double.infinity, child: Text(app.tr(value), textAlign: TextAlign.center)),
+                labelPadding: const EdgeInsets.symmetric(vertical: 8),
+                showCheckmark: false,
+                selected: _channel == key,
+                onSelected: (_) => setState(() => _channel = key),
+              ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(app.tr('{n} seconds', {'n': _seconds.round()}), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Slider(value: _seconds, min: 1, max: 10, divisions: 9, label: '${_seconds.round()}', onChanged: (v) => setState(() => _seconds = v)),
+            Muted(app.tr('Start small. Wait until the water is mixed, then look at the value again.')),
+          ],
+        ),
+        FilledButton(onPressed: _channel == null ? null : () => Navigator.pop(context, (_channel!, _seconds.round())), child: Text(app.tr('Next'))),
+      ], 16),
     );
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity } from "lucide-react";
+import { Activity, Boxes, DatabaseBackup, Server } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { HealthBadge, Load } from "@/components/common";
 import { useApi } from "@/components/live";
@@ -19,7 +19,7 @@ export default function SystemPage() {
       <Load of={health}>
         {(h) => (
           <div className="grid items-start gap-5 lg:grid-cols-3">
-            <Section title="Server">
+            <Section title="Server" icon={Server}>
               <ul className="space-y-4 text-sm">
                 {Object.entries(h.host).map(([k, item]) => (
                   <li key={k}>
@@ -31,7 +31,7 @@ export default function SystemPage() {
                       </span>
                     </div>
                     {item.value !== null && (
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-foreground/[0.09]" aria-hidden>
                         <div className={`h-full rounded-full ${{ ok: "bg-success", warning: "bg-warning", critical: "bg-danger", unknown: "" }[item.status]}`} style={{ width: `${Math.min(100, Number(item.value))}%` }} />
                       </div>
                     )}
@@ -39,7 +39,7 @@ export default function SystemPage() {
                 ))}
               </ul>
             </Section>
-            <Section title="Services">
+            <Section title="Services" icon={Boxes}>
               <ul className="space-y-3 text-sm">
                 {Object.entries(h.services).map(([k, item]) => (
                   <li key={k} className="flex items-center justify-between gap-2">
@@ -49,7 +49,7 @@ export default function SystemPage() {
                 ))}
               </ul>
             </Section>
-            <Section title="Last backup">
+            <Section title="Last backup" icon={DatabaseBackup}>
               <div className="space-y-3 text-sm">
                 <HealthBadge status={h.backup.status} />
                 <p>{h.backup.finished_at ? format.dateTime(h.backup.finished_at) : tr("No backup found")}</p>

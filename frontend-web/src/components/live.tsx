@@ -127,10 +127,10 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   return (
     <LiveContext.Provider value={value}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-[120] flex flex-col items-center gap-2">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-4 top-20 z-[120] lg:top-auto lg:bottom-6 flex flex-col items-center gap-2">
         {notices.map((n) => (
-          <div key={n.id} className="pointer-events-auto flex max-w-md items-start gap-2 rounded-xl border border-border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-xl">
-            {n.ok ? <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" /> : <XCircle className="mt-0.5 size-4 shrink-0 text-danger" />}
+          <div key={n.id} className="pointer-events-auto rise flex max-w-md items-start gap-2.5 rounded-xl border border-border bg-popover px-4 py-3.5 text-sm font-medium text-popover-foreground shadow-xl">
+            {n.ok ? <CheckCircle2 className="mt-px size-5 shrink-0 text-success" /> : <XCircle className="mt-px size-5 shrink-0 text-danger" />}
             <span>{n.text}</span>
           </div>
         ))}

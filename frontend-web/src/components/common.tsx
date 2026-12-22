@@ -1,11 +1,11 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, CircleHelp, Info, Loader2, OctagonAlert, Wifi, WifiOff } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleHelp, CloudOff, Info, Loader2, OctagonAlert, Sprout, Wifi, WifiOff } from "lucide-react";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { useLive } from "@/components/live";
-import { Badge, Button, cn, Modal } from "@/components/ui";
-import { HEALTH_STATUS, SEVERITIES } from "@/lib/labels";
+import { Badge, Button, cn, Input, Modal } from "@/components/ui";
+import { DAYS, HEALTH_STATUS, SEVERITIES } from "@/lib/labels";
 import type { HealthItem, Severity } from "@/lib/types";
 
 /** Shows loading and errors, then the content. */
@@ -14,23 +14,35 @@ export function Load<T>({ of, children }: { of: { data: T | null; error: unknown
   if (of.data !== null) return <>{children(of.data)}</>;
   if (of.error)
     return (
-      <div role="alert" className="flex flex-col items-center gap-3 py-16 text-center text-sm">
-        <p className="text-danger">{errorText(of.error)}</p>
+      <div role="alert" className="flex flex-col items-center gap-4 px-4 py-14 text-center text-sm">
+        <span className="grid size-14 place-items-center rounded-full bg-danger-soft text-danger">
+          <CloudOff className="size-6" />
+        </span>
+        <p className="max-w-md font-medium text-danger">{errorText(of.error)}</p>
         <Button variant="outline" size="lg" onClick={() => of.reload()}>
           {tr("Try again")}
         </Button>
       </div>
     );
   return (
-    <div className="grid place-items-center py-16">
-      <Loader2 className="size-6 animate-spin text-primary" aria-label={tr("Loading")} />
+    <div role="status" aria-label={tr("Loading")} className="grid animate-pulse gap-4 p-1 sm:grid-cols-2">
+      {[0, 1, 2, 3].map((n) => (
+        <div key={n} className="h-32 rounded-xl bg-foreground/[0.06]" />
+      ))}
     </div>
   );
 }
 
-export function Empty({ text }: { text: string }) {
+export function Empty({ text, icon: Icon = Sprout }: { text: string; icon?: React.ComponentType<{ className?: string }> }) {
   const { tr } = useAuth();
-  return <p className="px-4 py-10 text-center text-sm text-muted-foreground">{tr(text)}</p>;
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-12 text-center">
+      <span aria-hidden className="grid size-14 place-items-center rounded-full bg-accent text-primary">
+        <Icon className="size-6" />
+      </span>
+      <p className="max-w-sm text-sm text-muted-foreground">{tr(text)}</p>
+    </div>
+  );
 }
 
 /** Severity is shown by icon, text and colour, never by colour alone (IF-UI-03). */
@@ -98,7 +110,7 @@ export function Check({ label, checked, onChange, disabled }: { label: string; c
 export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (value: T) => void }) {
   const { tr } = useAuth();
   return (
-    <div role="group" aria-label={tr(label)} className="inline-flex flex-wrap rounded-lg border border-border bg-muted/40 p-0.5">
+    <div role="group" aria-label={tr(label)} className="inline-flex flex-wrap rounded-xl bg-foreground/[0.06] p-1">
       {options.map(([key, text]) => (
         <button
           key={key}
@@ -106,8 +118,8 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
           aria-pressed={value === key}
           onClick={() => onChange(key)}
           className={cn(
-            "min-h-10 cursor-pointer rounded-md px-3 text-sm font-medium transition-colors",
-            value === key ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground"
+            "min-h-10 cursor-pointer rounded-lg px-3.5 text-sm font-medium transition-colors",
+            value === key ? "bg-card font-semibold text-primary shadow-sm" : "text-muted-foreground hover:text-foreground"
           )}
         >
           {tr(text)}
@@ -199,4 +211,50 @@ export function useCountdown(seconds: number | null | undefined, since: string |
     return () => window.clearInterval(timer);
   }, [total, key]);
   return Math.max(0, Math.round(total - (Date.now() - start.current.at) / 1000));
+}
+
+/** Minutes with large quick choices, for a thumb on a phone. The number can also be typed. */
+export function Minutes({ label, hint, min = 1, max, value, onChange }: { label: string; hint?: string; min?: number; max: number; value: string; onChange: (value: string) => void }) {
+  const { tr } = useAuth();
+  const quick = [...new Set([5, 10, 15, 30, 60, 120, 240, 720].filter((n) => n >= min && n <= max))].slice(0, 6);
+  return (
+    <div className="grid gap-3">
+      <Field label={label} hint={hint}>
+        <Input className="h-14 text-center text-2xl font-bold tabular-nums" type="number" inputMode="numeric" required min={min} max={max} value={value} onChange={(e) => onChange(e.target.value)} />
+      </Field>
+      <div role="group" aria-label={tr(label)} className="grid grid-cols-3 gap-2 sm:flex">
+        {quick.map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={Number(value) === n}
+            onClick={() => onChange(String(n))}
+            className={cn(
+              "min-h-11 flex-1 cursor-pointer rounded-lg px-3 text-sm font-semibold whitespace-nowrap transition-colors",
+              Number(value) === n ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground hover:bg-primary/20"
+            )}
+          >
+            {tr("{n} min", { n })}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Days of the week as small chips. */
+export function DayChips({ days }: { days: number[] }) {
+  const { tr } = useAuth();
+  return (
+    <ul className="flex flex-wrap gap-1">
+      {DAYS.map((name, i) => {
+        const on = days.includes(i + 1);
+        return (
+          <li key={name} aria-hidden={!on} className={cn("rounded-md px-2 py-0.5 text-xs font-semibold", on ? "bg-accent text-accent-foreground" : "bg-muted/60 font-normal text-muted-foreground line-through")}>
+            {tr(name)}
+          </li>
+        );
+      })}
+    </ul>
+  );
 }

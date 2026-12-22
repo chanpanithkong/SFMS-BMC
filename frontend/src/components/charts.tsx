@@ -1,11 +1,9 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
   ReferenceArea,
@@ -16,7 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { useAuth } from "@/components/auth-provider";
-import { Button, Section } from "@/components/ui";
+import { Button, Section, cn } from "@/components/ui";
 import { msg } from "@/i18n/key";
 import { useFormat } from "@/lib/use-format";
 
@@ -193,7 +191,7 @@ export function MetricChart({
                     );
                   }}
                 />
-                <Line type="linear" dataKey="value" stroke="var(--chart-1)" strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
+                <Line type="linear" dataKey="value" stroke="var(--chart-1)" strokeWidth={2.5} dot={false} activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }} isAnimationActive={false} />
                 {over > 0 && <Line dataKey="over" stroke="none" dot={{ r: 2.5, fill: "var(--danger)", stroke: "none" }} activeDot={false} isAnimationActive={false} />}
               </LineChart>
             </ResponsiveContainer>
@@ -230,113 +228,28 @@ export function MetricChart({
   );
 }
 
-export function BarMetricChart({
-  title,
-  unit,
-  data,
-  limit,
-  limitLabel,
-  className,
-}: {
-  title: string;
-  unit?: string;
-  data: BarDatum[];
-  limit?: number;
-  limitLabel?: string;
-  className?: string;
-}) {
+/** A few amounts next to each other. Every bar has its number in words, so it needs no table. */
+export function Bars({ title, icon, data, limit, note }: { title: string; icon?: LucideIcon; data: BarDatum[]; limit?: number; note?: string }) {
   const { tr } = useAuth();
-  const [table, setTable] = useState(false);
-
-  const maxVal = Math.max(1, ...data.map((d) => d.value), ...(limit !== undefined ? [limit] : []));
-
   return (
-    <Section
-      title={title}
-      description={unit}
-      className={className}
-      actions={
-        <Button variant="outline" size="sm" aria-pressed={table} onClick={() => setTable(!table)} disabled={!data.length}>
-          {table ? tr("Show chart") : tr("Show table")}
-        </Button>
-      }
-    >
-      {!data.length ? (
-        <p className="grid h-52 place-items-center text-sm text-muted-foreground">{tr("No data for this period.")}</p>
-      ) : table ? (
-        <div className="scrollbar-thin h-52 overflow-y-auto" tabIndex={0} role="region" aria-label={tr(title)}>
-          <table className="w-full text-sm tabular-nums">
-            <thead className="sticky top-0 bg-card text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="py-1.5">{tr("Name")}</th>
-                <th className="text-right">{tr("Value")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((d) => (
-                <tr key={d.label} className="border-t border-border">
-                  <td className="py-1.5">{d.label}</td>
-                  <td className="text-right">
-                    {d.detail ?? `${d.value}${unit ? ` ${unit}` : ""}`}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <figure>
-          <div className="h-52">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false}>
-                <CartesianGrid vertical={false} stroke="var(--border)" />
-                {limit !== undefined && <ReferenceLine y={limit} stroke="var(--danger)" strokeDasharray="4 4" />}
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
-                  stroke="var(--border)"
-                  tickLine={false}
-                />
-                <YAxis
-                  domain={[0, Math.ceil(maxVal * 1.15)]}
-                  allowDecimals={false}
-                  width={36}
-                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <ChartTooltip
-                  isAnimationActive={false}
-                  cursor={{ fill: "var(--muted)", opacity: 0.4 }}
-                  content={({ active, payload }) => {
-                    const row = payload?.[0]?.payload as BarDatum | undefined;
-                    if (!active || !row) return null;
-                    return (
-                      <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg">
-                        <p className="font-medium">{row.label}</p>
-                        <p className="mt-0.5 text-sm font-semibold tabular-nums">
-                          {row.detail ?? `${row.value}${unit ? ` ${unit}` : ""}`}
-                        </p>
-                      </div>
-                    );
-                  }}
-                />
-                <Bar dataKey="value" radius={[6, 6, 0, 0]} maxBarSize={44} isAnimationActive={false}>
-                  {data.map((entry, idx) => (
-                    <Cell key={entry.label + idx} fill={entry.color ?? "var(--chart-1)"} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          {limit !== undefined && limitLabel && (
-            <figcaption className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="w-4 border-t-2 border-dashed border-danger" aria-hidden />
-              {tr(limitLabel, { limit })}
-            </figcaption>
-          )}
-        </figure>
-      )}
+    <Section title={title} icon={icon}>
+      <ul className="space-y-3.5">
+        {data.map((d) => {
+          const full = d.max ?? limit ?? Math.max(1, ...data.map((x) => x.value));
+          return (
+            <li key={d.label}>
+              <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 break-words font-medium">{d.label}</span>
+                <span className="shrink-0 font-semibold tabular-nums">{d.detail ?? d.value}</span>
+              </div>
+              <div aria-hidden className="h-2.5 overflow-hidden rounded-full bg-foreground/[0.08]">
+                <div className={cn("h-full rounded-full transition-[width] duration-500", d.color ?? "bg-primary")} style={{ width: `${full ? Math.min(100, (d.value / full) * 100) : 0}%` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {note && <p className="mt-4 text-xs text-muted-foreground">{note}</p>}
     </Section>
   );
 }
