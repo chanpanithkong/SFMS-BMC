@@ -308,5 +308,10 @@
   "Alerts by severity": "ការជូនដំណឹងតាមកម្រិត",
   "Daily limit {limit} s": "កំណត់ប្រចាំថ្ងៃ {limit} វិនាទី",
   "Doses: {count}": "ការបន្ថែមសារធាតុ៖ {count}",
-  "Waterings: {count}": "ការស្រោចទឹក៖ {count}"
+  "Waterings: {count}": "ការស្រោចទឹក៖ {count}",
+  "All systems normal": "ប្រព័ន្ធទាំងអស់ដំណើរការធម្មតា",
+  "Attention required": "ត្រូវការការយកចិត្តទុកដាក់",
+  "{online} of {total} devices online across {zones} zones": "ឧបករណ៍ {online} ក្នុងចំណោម {total} កំពុងតភ្ជាប់នៅទូទាំង {zones} តំបន់",
+  "Healthy zones": "តំបន់ដែលមានសុខភាពល្អ",
+  "Battery": "ថ្មបម្រុង"
 }

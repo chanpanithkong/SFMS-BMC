@@ -853,5 +853,11 @@
   "Please sign in again.": "សូមចូលប្រើម្តងទៀត។",
   "This camera was switched off or changed.": "កាមេរ៉ានេះត្រូវបានបិទ ឬកែប្រែ។",
   "The connection to the camera was lost.": "ការតភ្ជាប់ទៅកាមេរ៉ាបានដាច់។",
-  "This camera was opened in another window.": "កាមេរ៉ានេះត្រូវបានបើកក្នុងផ្ទាំងមួយទៀត។"
+  "This camera was opened in another window.": "កាមេរ៉ានេះត្រូវបានបើកក្នុងផ្ទាំងមួយទៀត។",
+  "Critical alerts need attention": "ការជូនដំណឹងធ្ងន់ធ្ងរត្រូវការការយកចិត្តទុកដាក់",
+  "Some items need attention": "មានចំណុចមួយចំនួនត្រូវការការយកចិត្តទុកដាក់",
+  "All systems running smoothly": "ប្រព័ន្ធទាំងអស់ដំណើរការយ៉ាងរលូន",
+  "Online: {online}/{total} devices · Active alerts: {alerts}": "តភ្ជាប់៖ ឧបករណ៍ {online}/{total} · ការជូនដំណឹងសកម្ម៖ {alerts}",
+  "Device availability": "ភាពអាចប្រើបានរបស់ឧបករណ៍",
+  "Quick actions": "សកម្មភាពរហ័ស"
 }

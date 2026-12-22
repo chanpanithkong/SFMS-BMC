@@ -276,12 +276,13 @@ async def register_telegram_webhook(ctx: Dict[str, Any]) -> None:
     while True:
         try:
             answer = await call(ctx["http"], "setWebhook", **body)
-            answer.raise_for_status()
-            log.info("telegram webhook registered")
-            return
+            if answer.status_code == 200:
+                log.info("telegram webhook registered")
+                return
+            log.warning("telegram setWebhook refused: %s", answer.status_code)
         except Exception as exc:
             log.warning("telegram setWebhook failed: %s", type(exc).__name__)
-            await asyncio.sleep(30)
+        await asyncio.sleep(30)
 
 
 async def poll_telegram(ctx: Dict[str, Any]) -> None:

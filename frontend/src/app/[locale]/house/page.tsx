@@ -116,7 +116,7 @@ export default function HousePage() {
                   }
                 >
                   {zone.outputs?.length ? (
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-2">
                       {zone.outputs.map((o) => {
                         const isHigh = o.safety_class === "high_power" || o.type === "appliance";
                         const disabled = !connected || !o.online || o.maintenance || busyId === o.id;

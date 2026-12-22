@@ -28,7 +28,7 @@ export default function HydroponicsListPage() {
       <Load of={zones}>
         {(list) =>
           list.length ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               {list.map((z) => {
                 const node = z.nodes[0];
                 const r = node?.readings ?? {};
