@@ -12,8 +12,8 @@ if [ ! -f .env ]; then
       ADMIN_PASSWORD=change-me) echo "ADMIN_PASSWORD=$(openssl rand -hex 10)" ;;
       *=change-me) echo "${line%%=*}=$(openssl rand -hex 32)" ;;
       ALLOWED_ORIGINS=*)
-        list='"https://localhost","https://shf.local"'
-        for host in "$@"; do list="$list,\"https://$host\""; done
+        list='"https://localhost","https://shf.local","https://localhost:8443","https://shf.local:8443"'
+        for host in "$@"; do list="$list,\"https://$host\",\"https://$host:8443\""; done  # 8443: the viewer website
         echo "ALLOWED_ORIGINS=[$list]" ;;
       *) echo "$line" ;;
     esac

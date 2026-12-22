@@ -43,11 +43,11 @@ export function DisplayControls() {
       >
         <span className="size-3.5 shrink-0 rounded-full border-2 border-white/80" style={{ backgroundColor: activeTheme.swatch }} />
         <Palette className="hidden size-3.5 sm:block" aria-hidden />
-        <ChevronDown className="size-3.5" aria-hidden />
+        <ChevronDown className="hidden size-3.5 sm:block" aria-hidden />
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 rise mt-2 w-72 max-w-[85vw] space-y-4 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-xl">
+        <div className="fixed inset-x-4 top-20 z-50 sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 rise sm:mt-2 sm:w-72 space-y-4 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-xl">
           <div>
             <p className="mb-2 text-sm font-semibold">{tr("Theme Color")}</p>
             <div className="grid grid-cols-5 gap-2">

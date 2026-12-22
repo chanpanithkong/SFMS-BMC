@@ -222,7 +222,7 @@ export function Minutes({ label, hint, min = 1, max, value, onChange }: { label:
       <Field label={label} hint={hint}>
         <Input className="h-14 text-center text-2xl font-bold tabular-nums" type="number" inputMode="numeric" required min={min} max={max} value={value} onChange={(e) => onChange(e.target.value)} />
       </Field>
-      <div role="group" aria-label={tr(label)} className="grid grid-cols-3 gap-2 sm:flex">
+      <div role="group" aria-label={tr(label)} className={cn("grid grid-cols-3 gap-2", quick.length < 6 && "sm:flex")}>
         {quick.map((n) => (
           <button
             key={n}

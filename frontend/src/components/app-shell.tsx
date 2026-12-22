@@ -23,7 +23,7 @@ const NAV_ITEMS = [
 ] as const;
 
 /** Round buttons on the coloured top bar. */
-export const BAR_BUTTON = "min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg bg-white/[0.12] px-2.5 text-white ring-1 ring-white/10 transition-colors hover:bg-white/20 focus-visible:outline-white";
+export const BAR_BUTTON = "min-h-[42px] min-w-[42px] cursor-pointer items-center justify-center rounded-lg bg-white/[0.12] px-2 sm:min-h-11 sm:min-w-11 sm:px-2.5 text-white ring-1 ring-white/10 transition-colors hover:bg-white/20 focus-visible:outline-white";
 
 /** English or Khmer, on a coloured background. */
 export function LanguageSwitch() {
@@ -37,7 +37,7 @@ export function LanguageSwitch() {
           lang={l}
           onClick={() => setLang(l)}
           aria-pressed={lang === l}
-          className={cn("min-h-9 cursor-pointer rounded-md px-2.5 text-xs font-semibold transition-colors focus-visible:outline-white", lang === l ? "bg-white text-accent-foreground shadow-sm" : "text-white hover:bg-white/10")}
+          className={cn("min-h-[34px] cursor-pointer rounded-md px-2.5 text-[13px] font-semibold sm:min-h-9 sm:text-xs transition-colors focus-visible:outline-white", lang === l ? "bg-white text-accent-foreground shadow-sm" : "text-white hover:bg-white/10")}
         >
           {l === "en" ? "EN" : "ខ្មែរ"}
         </button>
@@ -107,9 +107,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col bg-background">
       <header className="z-30 bg-background/90 px-3 pt-3 pb-1 backdrop-blur-md sm:px-6 lg:sticky lg:top-0">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-2xl bg-hero p-2.5 text-white shadow-card min-[1700px]:flex-nowrap">
-          <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-white">
+          <Link href="/" aria-label={tr("Smart Home and Farm")} className="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-white">
             <span className="relative shrink-0">
-              <Logo className="size-11" />
+              <Logo className="size-[42px] sm:size-11" />
               <span aria-hidden className={cn("absolute -top-1 -right-1 size-3.5 rounded-full border-2 border-white", connected ? "bg-success" : "bg-destructive")} />
             </span>
             <span className="hidden min-w-0 leading-tight sm:block">
@@ -171,7 +171,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   href={href}
                   aria-current={on ? "page" : undefined}
                   aria-label={count ? `${tr(label)}: ${count}` : tr(label)}
-                  className={cn("relative flex h-11 min-w-[42px] items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold", on ? "bg-primary px-3 text-primary-foreground" : "text-muted-foreground")}
+                  className={cn("relative flex h-11 min-w-[38px] items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold", on ? "bg-primary px-2.5 text-primary-foreground" : "text-muted-foreground")}
                 >
                   <Icon className="size-[21px] shrink-0" aria-hidden />
                   {on && <span className="truncate">{tr(label)}</span>}

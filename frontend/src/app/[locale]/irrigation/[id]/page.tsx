@@ -171,7 +171,7 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
                   )}
                   <dl className="mt-4 mb-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs tabular-nums [&>dt]:text-muted-foreground">
                     <dt>{tr("Today")}</dt>
-                    <dd className={cn("font-medium", usedMin >= limit && "text-danger")}>{`${usedMin} / ${format.duration(limit * 60)}`}</dd>
+                    <dd className={cn("font-medium", usedMin >= limit && "text-danger")}>{`${usedMin} / ${tr("{n} min", { n: limit })}`}</dd>
                     {b.next.length > 0 && (
                       <>
                         <dt>{tr("Next")}</dt>

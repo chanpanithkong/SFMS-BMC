@@ -75,7 +75,7 @@ export default function HousePage() {
                   <Card key={zone.id} className="p-4 sm:p-5">
                     <div className="mb-4 flex flex-wrap items-center gap-3">
                       <Bubble icon={PLACES.house.icon} tone={PLACES.house.tone} />
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-[8rem] flex-1">
                         <h2 className="break-words text-lg font-bold">{pick(zone)}</h2>
                         <p className="text-sm text-muted-foreground">{tr("{on} of {total} outputs on", { on: onCount, total: outputs.length })}</p>
                       </div>
@@ -88,7 +88,7 @@ export default function HousePage() {
                       )}
                     </div>
                     {outputs.length ? (
-                      <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
+                      <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
                         {outputs.map((o) => {
                           const isHigh = o.safety_class === "high_power" || o.type === "appliance";
                           const on = o.online && !!o.on;

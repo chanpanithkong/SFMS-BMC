@@ -24,7 +24,7 @@ sh scripts/setup.sh 192.168.1.10     # the address of the Pi; leave it out for t
 docker compose up -d --build
 ```
 
-1. Open `https://localhost`, or `https://` and the address of the Pi.
+1. Open `https://localhost`, or `https://` and the address of the Pi. The simpler viewer website, for a wall screen or tablet, is at the same address with `:8443`.
 2. Sign in with `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env`, and choose a new password.
 3. Install `nginx/certs/ca.crt` as a trusted certificate on each phone and computer. Never share `ca.key`.
 
@@ -115,7 +115,7 @@ After a change to the database models, run `alembic revision --autogenerate` in 
 | Update | `git pull && docker compose up -d --build` |
 | Back up now | `docker compose exec backup sh /backup.sh now` |
 
-A backup also runs every night at 02:00.
+A backup also runs every night at 02:00. If the computer was off or asleep then, the backup runs a few minutes after it is on again.
 
 ### Restore a backup
 

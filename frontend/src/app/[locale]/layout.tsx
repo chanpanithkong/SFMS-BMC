@@ -35,6 +35,7 @@ const khmer = localFont({
 export const metadata: Metadata = {
   title: "SHF — Smart Home and Farm",
   description: "Live monitoring for Smart Home, Poultry Farm, Hydroponics and Soil Irrigation.",
+  icons: { icon: "/icon-192.png", apple: "/icon-192.png" },
 };
 
 export default async function LocaleLayout({

@@ -82,6 +82,7 @@ export default function DashboardPage() {
                     active === 0 && <Empty icon={CheckCircle2} text="No active alerts." />
                   )}
                 </Card>
+                <div className="hidden sm:block">
                 <Bars
                   title="Devices online by area"
                   icon={Cpu}
@@ -91,6 +92,7 @@ export default function DashboardPage() {
                     return { label: tr(PLACES[t].label), value: on, max: own.length, color: PLACES[t].solid, detail: `${on} / ${own.length}` };
                   })}
                 />
+                </div>
               </div>
 
               <div className="min-w-0 xl:col-span-8">

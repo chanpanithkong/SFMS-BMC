@@ -163,7 +163,7 @@ function Body({ zone: z }: { zone: Zone }) {
 
   if (z.type === "house") {
     return z.outputs?.length ? (
-      <ul className="grid grid-cols-2 gap-2.5">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10rem),1fr))] gap-2.5">
         {z.outputs.map((o) => (
           <OutputChip key={o.id} output={o} solid={PLACES.house.solid} />
         ))}
