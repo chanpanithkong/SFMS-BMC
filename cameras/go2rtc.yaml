@@ -1,0 +1,9 @@
+# The backend adds and removes the cameras while it runs; nothing about them is stored here.
+app:
+  modules: [api, ws, rtsp, mp4, mjpeg, ffmpeg, exec]
+api:
+  listen: ":1984"
+rtsp:
+  listen: "127.0.0.1:8554" # only ffmpeg inside this container reads it, for photos
+log:
+  level: warn

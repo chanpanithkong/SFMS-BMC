@@ -5,7 +5,7 @@ import uuid
 from collections import deque
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Deque, Dict, List, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 from redis.exceptions import RedisError
 from sqlalchemy import select
@@ -32,6 +32,11 @@ class Subject:
     device_id: Optional[uuid.UUID] = None
     zone_id: Optional[uuid.UUID] = None
     names: Dict[str, Any] = field(default_factory=dict)
+    camera_id: Optional[uuid.UUID] = None
+
+    @property
+    def key(self) -> Optional[uuid.UUID]:
+        return self.camera_id or self.device_id or self.zone_id
 
 
 @dataclass
@@ -58,6 +63,8 @@ def holds(operator: str, value: float, threshold: float, margin: float, active: 
 
 
 class AlertEngine:
+    on_raised: Optional[Callable[["Active", Dict[str, Any]], None]] = None  # set by the cameras; must return at once
+
     def __init__(self) -> None:
         self.rules: List[AlertRule] = []
         self.by_code: Dict[str, AlertRule] = {}
@@ -89,8 +96,9 @@ class AlertEngine:
             }
         for row in rows:
             rule_id = uuid.UUID(row.details["rule_id"])
-            subject = Subject(row.device_id, row.zone_id, row.details.get("names", {}))
-            self.active[(rule_id, row.device_id or row.zone_id)] = Active(
+            camera = row.details.get("camera_id")
+            subject = Subject(row.device_id, row.zone_id, row.details.get("names", {}), uuid.UUID(camera) if camera else None)
+            self.active[(rule_id, subject.key)] = Active(
                 row.id, rule_id, subject, row.ts, dict(row.details), row.severity or "warning",
                 (row.id, "alert.acked") in marks, (row.id, "alert.notified") in marks,
             )
@@ -127,12 +135,12 @@ class AlertEngine:
                 if settings is None or name is None:
                     continue
                 threshold = getattr(settings, name)
-            active = (rule.id, subject.device_id or subject.zone_id) in self.active
+            active = (rule.id, subject.key) in self.active
             on = holds(rule.operator, value, threshold, rule.clear_margin, active)
             await self._check(rule, on, subject, None, {"value": value, "threshold": threshold, "unit": METRIC_UNITS.get(metric) or unit_of(metric)})
 
     async def _check(self, rule: AlertRule, on: bool, subject: Subject, since: Optional[datetime], extra: Dict[str, Any]) -> None:
-        key = (rule.id, subject.device_id or subject.zone_id)
+        key = (rule.id, subject.key)
         async with self._lock:
             if not on:
                 self.pending.pop(key, None)
@@ -148,7 +156,7 @@ class AlertEngine:
                 self.pending.pop(key, None)
 
     async def drop_device(self, device_id: uuid.UUID) -> None:
-        """Close the alerts of a node that was removed or disabled."""
+        """Close the alerts of a node or camera that was removed or disabled."""
         async with self._lock:
             for key in [k for k in self.active if k[1] == device_id]:
                 await self._clear(key, silent=True, reason="device_removed")
@@ -167,6 +175,7 @@ class AlertEngine:
             "hint_en": builtin.hint_en if builtin else "",
             "hint_km": builtin.hint_km if builtin else "",
             "names": subject.names,
+            **({"camera_id": str(subject.camera_id)} if subject.camera_id else {}),
             **extra,
         }
         async with SessionLocal() as db:
@@ -178,6 +187,8 @@ class AlertEngine:
         log.warning("alert raised", extra={"code": rule.code or str(rule.id), "subject": str(key[1])})
         hub.broadcast("alert.raised", self._event(active, row.ts))
         await self._notify(active, rule)
+        if self.on_raised:
+            self.on_raised(active, self._message(active, rule))
 
     async def _clear(self, key: Key, silent: bool = False, reason: Optional[str] = None) -> None:
         active = self.active[key]
@@ -191,7 +202,7 @@ class AlertEngine:
         hub.broadcast("alert.cleared", self._event(active, now))
         if active.sent and not silent:
             rule = next((r for r in self.rules if r.id == active.rule_id), None)
-            await self._send({**self._message(active, rule), "kind": "recovery", "duration_sec": duration, "ts": iso(now)})
+            await self.send({**self._message(active, rule), "kind": "recovery", "duration_sec": duration, "ts": iso(now)})
 
     # ---- delivery ----
     async def tick(self) -> None:
@@ -210,7 +221,7 @@ class AlertEngine:
                     await self._notify(active, rule)
 
     async def _notify(self, active: Active, rule: AlertRule) -> None:
-        subject = active.subject.device_id or active.subject.zone_id or "server"
+        subject = active.subject.key or "server"
         try:
             first = await get_redis().set(f"alert:cooldown:{rule.id}:{subject}", "1", ex=rule.cooldown_sec, nx=True)
         except RedisError:
@@ -219,20 +230,20 @@ class AlertEngine:
             first = True  # no deduplication while Redis is down, but only one message per alert
         if not first:
             return
-        await self._send({**self._message(active, rule), "kind": "alert", "ts": iso(active.raised_at)})
+        await self.send({**self._message(active, rule), "kind": "alert", "ts": iso(active.raised_at)})
         if not active.sent:
             active.sent = True
             async with SessionLocal() as db:
                 log_event(db, "alert.notified", ref_id=active.alert_id, device_id=active.subject.device_id, zone_id=active.subject.zone_id)
                 await db.commit()
 
-    async def _send(self, payload: Dict[str, Any]) -> None:
+    async def send(self, payload: Dict[str, Any], job: str = "deliver_alert") -> None:
         try:
             if self.enqueue is None:
                 raise OSError("queue not ready")
-            await self.enqueue("deliver_alert", payload)
+            await self.enqueue(job, payload)
         except (RedisError, OSError):
-            self.outbox.append(("deliver_alert", payload))
+            self.outbox.append((job, payload))
 
     def _message(self, active: Active, rule: Optional[AlertRule]) -> Dict[str, Any]:
         return {"alert_id": str(active.alert_id), "severity": active.severity, "details": dict(active.details),

@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, Moon, Send, UserCheck } from "lucide-react";
+import { KeyRound, MessageCircle, Moon, Send, UserCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { LanguageSwitch } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
@@ -21,6 +21,9 @@ export default function ProfilePage() {
   const [linked, setLinked] = useState(user?.telegram_linked ?? false);
   const [code, setCode] = useState<Code | null>(null);
   const [asking, setAsking] = useState(false);
+  const [fbLinked, setFbLinked] = useState(user?.facebook_linked ?? false);
+  const [fbCode, setFbCode] = useState<Code | null>(null);
+  const [askingFb, setAskingFb] = useState(false);
   const [quiet, setQuiet] = useState(user?.quiet_hours ?? null);
   const [start, setStart] = useState(user?.quiet_hours?.start ?? "22:00");
   const [end, setEnd] = useState(user?.quiet_hours?.end ?? "06:00");
@@ -48,6 +51,22 @@ export default function ProfilePage() {
       window.clearTimeout(end);
     };
   }, [code]);
+
+  useEffect(() => {
+    if (!fbCode) return;
+    const timer = window.setInterval(async () => {
+      const me = await api<{ facebook_linked: boolean }>("/me").catch(() => null);
+      if (me?.facebook_linked) {
+        setFbLinked(true);
+        setFbCode(null);
+      }
+    }, 3000);
+    const end = window.setTimeout(() => setFbCode(null), 600000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(end);
+    };
+  }, [fbCode]);
 
   if (!user) return null;
   return (
@@ -94,6 +113,36 @@ export default function ProfilePage() {
                 <Button size="lg" disabled={busy} onClick={() => void run(async () => setCode(await api<Code>("/me/telegram-link", "POST")))}>
                   <Send className="size-4" />
                   {tr("Link Telegram")}
+                </Button>
+              </div>
+            )}
+          </div>
+        </Section>
+        <Section title="Facebook Messenger alerts" description="Link your Facebook Messenger account to receive alerts on your phone.">
+          <div className="space-y-4 text-sm">
+            <Badge tone={fbLinked ? "emerald" : "slate"}>{fbLinked ? tr("Linked") : tr("Not linked")}</Badge>
+            {fbLinked ? (
+              <div>
+                <Button variant="outline" size="lg" onClick={() => setAskingFb(true)}>
+                  {tr("Remove link")}
+                </Button>
+              </div>
+            ) : fbCode ? (
+              <div className="space-y-3">
+                <p>{tr("Send this code to the Facebook page within 10 minutes. The code works once.")}</p>
+                <p className="w-fit rounded-lg border border-border bg-muted/50 px-3 py-2 font-mono select-all">{fbCode.code}</p>
+                {fbCode.url && (
+                  <a href={fbCode.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-4 font-medium text-primary-foreground">
+                    <MessageCircle className="size-4" />
+                    {tr("Open Messenger")}
+                  </a>
+                )}
+              </div>
+            ) : (
+              <div>
+                <Button size="lg" disabled={busy} onClick={() => void run(async () => setFbCode(await api<Code>("/me/facebook-link", "POST")))}>
+                  <MessageCircle className="size-4" />
+                  {tr("Link Facebook Messenger")}
                 </Button>
               </div>
             )}
@@ -213,6 +262,20 @@ export default function ProfilePage() {
         }}
       >
         <p>{tr("You will no longer receive alerts in your private Telegram chat.")}</p>
+      </Confirm>
+      <Confirm
+        open={askingFb}
+        title="Remove link"
+        action="Remove link"
+        danger
+        busy={busy}
+        onClose={() => setAskingFb(false)}
+        onConfirm={async () => {
+          if (await run(() => api("/me/facebook-link", "DELETE"))) setFbLinked(false);
+          setAskingFb(false);
+        }}
+      >
+        <p>{tr("You will no longer receive alerts in your Facebook Messenger chat.")}</p>
       </Confirm>
     </>
   );

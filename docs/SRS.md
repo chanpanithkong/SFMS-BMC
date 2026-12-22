@@ -5,8 +5,8 @@
 | Field | Value |
 | --- | --- |
 | Document ID | SHF-SRS-001 |
-| Version | 1.8 (Draft for review) |
-| Date | 2026-12-19 |
+| Version | 1.9 (Draft for review) |
+| Date | 2026-12-20 |
 | Standard | ISO/IEC/IEEE 29148:2018, using the section layout of IEEE 830-1998 |
 | Status | Not yet approved. The open decisions in [Appendix A](#appendix-a--open-issues-and-decisions-needed) need an answer before baseline. |
 
@@ -23,6 +23,7 @@
 | 1.6 | 2026-12-17 | Owner decisions for building: one web app with an administration area instead of a separate `frontend-admin`, and delivery in phases, hydroponics first (section 1.2). Repository structure, container list, screens and API summary updated to match. OI-01 decided. No requirement was added, withdrawn or changed in meaning. |
 | 1.7 | 2026-12-18 | Decision OI-12 reversed: soil irrigation is in scope again, as section 3.9 (FR-IRR-21 to FR-IRR-45). Water source, number of beds, sensors and watering mode are settings. A-09, IF-HW-09, OI-16 to OI-18, the irrigation screen, API group and defaults added. FR-ADMIN-04, FR-ALERT-13, FR-SCHED-03, section 2.3 and the traceability matrix extended. |
 | 1.8 | 2026-12-19 | Water-leak alert added as FR-IRR-46, with its built-in rule in FR-IRR-45, its state in FR-IRR-43 and its fixed time in Appendix B. |
+| 1.9 | 2026-12-20 | Cameras are in scope, as section 3.10 (FR-CAM-01 to FR-CAM-14): live view and photos with alerts, for all roles, with any number of cameras up to 16. Recording, sound and image analysis stay out of scope. C-10, A-10, IF-CAM-01, IF-HW-10, NFR-PERF-07, NFR-SEC-16, NFR-SEC-17, NFR-OPS-13, OI-19 to OI-21, the screens, API group, data and defaults added. FR-ADMIN-04, FR-ALERT-13, NFR-SEC-05, NFR-SEC-07 and section 2.3 extended. |
 
 ### Contents
 
@@ -54,6 +55,7 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 - Poultry climate and brooder monitoring, exhaust fan, heat lamp and lighting control.
 - Hydroponic lettuce in an NFT system: nutrient circulation, pH, EC, solution temperature and tank monitoring, and automatic dosing of pH and nutrients.
 - Soil irrigation of plant beds through valves, from a pump or from mains pressure, by timer or by soil moisture.
+- Cameras: live view and photos with alerts, in the app and in Telegram.
 - Alert rules, offline detection and Telegram notifications in English and Khmer.
 - Administration of users, devices, zones, alert rules, audit log and system health.
 - ESP32 firmware behaviour needed for safe operation without the Pi or Wi-Fi.
@@ -66,11 +68,13 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 | 2 | Poultry and house control, schedules | Built with simulated nodes, without air conditioners (OI-07); see `docs/TRACEABILITY.md` |
 | 3 | ESP32 firmware, wiring and commissioning on the Raspberry Pi | Firmware of all four node types built (`docs/NODE_FIRMWARE.md`), not yet run on real hardware; wiring and commissioning not started |
 | 4 | Soil irrigation (section 3.9): node firmware, server, app, simulator | Built with a simulated node; firmware tested on a PC and in the emulator, not yet on real hardware; see `docs/TRACEABILITY.md` |
+| 5 | Cameras (section 3.10): video service, server, app, Telegram photos, simulated camera | Built with a simulated camera, not yet with a real one; see `docs/TRACEABILITY.md` |
 
 **Out of scope for version 1**
 
 - Native iOS or Android applications, voice assistants and cloud hosting.
-- Cameras, door locks, gas or smoke detection, and intrusion alarms.
+- Video recording, sound from cameras, motion, person or animal detection, and camera movement (pan, tilt, zoom).
+- Door locks, gas or smoke detection, and intrusion alarms.
 - Feed, egg, flock-health, sales or inventory management.
 - Cooling of the nutrient solution, measurement of individual nutrients (N, P, K), fertiliser injection into irrigation water, and weather forecasts.
 - Design or certification of mains electrical installations.
@@ -104,9 +108,11 @@ The system, referred to as **SHF** (Smart Home and Farm), runs on one Raspberry 
 | OTA | Over-the-air firmware update |
 | PWA | Progressive Web App |
 | RBAC | Role-Based Access Control |
+| PoE | Power over Ethernet; one cable for network and power |
 | RCD / MCB | Residual Current Device / Miniature Circuit Breaker |
 | Reservoir | Tank that holds the nutrient solution |
 | RTC | Battery-backed Real-Time Clock |
+| RTSP | Real-Time Streaming Protocol; the usual way to read video from an IP camera |
 | p95 | 95th percentile of measured values |
 | Zone | Named physical area, such as "Kitchen", "Coop 1" or "Lettuce System A" |
 
@@ -167,6 +173,7 @@ flowchart TB
         PG[("postgres 16")]
         RD[("redis 7")]
         MQ["mosquitto - MQTT 2"]
+        CAM["camera service - go2rtc, cameras profile"]
         MON["monitoring profile - Uptime Kuma, Dozzle"]
     end
 
@@ -175,6 +182,10 @@ flowchart TB
         N2["Poultry node - climate, fan, heat lamp, lights"]
         N3["Hydroponic nodes, one per reservoir - pH, EC, tank, circulation, dosing"]
         N4["Irrigation nodes, one per water source - pump, valves, soil moisture"]
+    end
+
+    subgraph CAMNET["Local network - IP cameras"]
+        C1["Cameras - coop, tanks, garden, house"]
     end
 
     U -->|"HTTPS and WSS on LAN"| NG
@@ -194,6 +205,9 @@ flowchart TB
     MQ <-->|"MQTT"| N2
     MQ <-->|"MQTT"| N3
     MQ <-->|"MQTT"| N4
+    NG -->|"Live video, after a permission check"| CAM
+    BE -->|"Camera list and photos"| CAM
+    CAM -->|"RTSP"| C1
     PI -->|"Time sync"| NTP
     MON -.->|"Health checks"| NG
 ```
@@ -234,6 +248,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | Capability | `admin` | `user` | `viewer` |
 | --- | :---: | :---: | :---: |
 | View devices, sensors, charts and alerts | Yes | Yes | Yes |
+| Watch live cameras and see alert photos | Yes | Yes | Yes |
 | Change own password, language and Telegram link | Yes | Yes | Yes |
 | Control standard devices | Yes | Yes | No |
 | Control `high_power` devices after confirmation | Yes | Yes | No |
@@ -245,6 +260,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | Change safety limits, programmes, and poultry, hydroponic or irrigation settings | Yes | No | No |
 | Give a manual dose, calibrate probes (including soil-moisture probes), use maintenance mode | Yes | No | No |
 | Manage users, devices, zones and alert rules | Yes | No | No |
+| Add, change, switch off and remove cameras | Yes | No | No |
 | View audit log and system health | Yes | No | No |
 
 ### 2.4 Operating Environment
@@ -257,6 +273,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | Runtime | Docker Engine with Compose v2; all images available for `linux/arm64` |
 | Core containers | `postgres` (16), `redis` (7), `mosquitto` (2), `backend`, `worker`, `frontend-web`, `nginx` |
 | Optional profile | `monitoring`: `uptime-kuma`, `dozzle` |
+| Optional profile | `cameras`: the camera service (go2rtc) |
 | Field network | 2.4 GHz Wi-Fi with RSSI of -70 dBm or better at each node |
 | Remote access | Tailscale on the host; no router port forwarding |
 | Outdoor equipment | Enclosures rated IP65 or higher, cable glands, internal temperature within component ratings |
@@ -276,6 +293,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | C-07 | The HTTP `Secure` cookie and PWA service worker both require HTTPS, including on the LAN. |
 | C-08 | Mains wiring is installed and inspected by a qualified electrician under local rules. |
 | C-09 | The firmware MQTT library shall support publishing at QoS 1, retained messages, LWT and payloads of 4 KB. Libraries that publish only at QoS 0, such as PubSubClient, do not meet section 4.3. |
+| C-10 | A camera is only for looking. No control, interlock, schedule or alert condition shall depend on a camera or on the camera service. |
 
 ### 2.6 Assumptions and Dependencies
 
@@ -289,6 +307,7 @@ Safety functions are placed at the lowest level that can perform them, so that f
 | A-06 | A Raspberry Pi 4 has no RTC. After a power cut without Internet, its clock may be wrong until time is synchronised (see NFR-REL-06). |
 | A-07 | Telegram is reachable from the site and each recipient has started a chat with the bot. |
 | A-09 | Each irrigation zone has one water source and its own ESP32 node, which controls the pump, valves and sensors of that source. More beds or probes than one node allows (FR-IRR-22) need a second zone with its own source or a later external ADC (OI-18). |
+| A-10 | Cameras are ready-made IP cameras with RTSP and an H.264 stream, on the same local network as the Pi or on a network that the Pi can reach. |
 | A-08 | During a mains power cut, circulation runs from its backup supply (IF-HW-08) for a limited time. Alerts during the cut also need the Pi, router and ONT to be on a UPS (A-05). |
 
 ---
@@ -481,7 +500,7 @@ Soil irrigation returned in version 1.7 with new identifiers: see section 3.9, F
 | FR-ALERT-10 | Must | If five or more nodes go offline within 60 s, or the broker connection is lost, the system shall send one combined alert. | Stopping Mosquitto with 10 nodes connected sends one message, not 10. | T |
 | FR-ALERT-11 | Must | The UI shall list active and past alerts and let a `user` or `admin` acknowledge them. Acknowledgement stops repeats until the condition clears. | The name and time of the acknowledging person are stored, and no repeat is sent after the cooldown. | T |
 | FR-ALERT-12 | Must | A user shall link Telegram with a single-use code valid for 10 minutes. The bot shall ignore chats that are not linked. | An expired or used code fails. Messages from an unlinked chat reveal no system data. | T |
-| FR-ALERT-13 | Must | Tank low, circulation stopped, mains loss, low backup battery, pH or EC out of range, dosing limit or dosing without effect, sensor fault, fail-safe activation, `high_power` runtime cut-off, scheduled-command failure and the irrigation events of FR-IRR-45 shall have built-in alert rules that can be adjusted but not deleted. | Deleting a built-in rule returns 409. Each event raises its alert on a new installation. | T |
+| FR-ALERT-13 | Must | Tank low, circulation stopped, mains loss, low backup battery, pH or EC out of range, dosing limit or dosing without effect, sensor fault, fail-safe activation, `high_power` runtime cut-off, scheduled-command failure the irrigation events of FR-IRR-45 and a camera that does not answer (FR-CAM-12) shall have built-in alert rules that can be adjusted but not deleted. | Deleting a built-in rule returns 409. Each event raises its alert on a new installation. | T |
 | FR-ALERT-14 | Should | Alert evaluation shall continue if Redis is unavailable, without deduplication. | With Redis stopped, the backend still shows a new threshold alert in the UI. Telegram delivery resumes after Redis returns. | T |
 | FR-ALERT-15 | Could | Users shall be able to set quiet hours for `info` and `warning` messages. | During quiet hours only `critical` messages are sent; the others arrive in one summary afterwards. | T |
 
@@ -517,7 +536,7 @@ Reference Khmer terms, subject to the review in FR-I18N-09:
 | FR-ADMIN-01 | Must | An `admin` shall register a node with a unique device UID, type, zone and names. The system shall create unique MQTT credentials and show the password once. | The node can connect within 10 s of registration without a broker restart. The password cannot be retrieved again. | T |
 | FR-ADMIN-02 | Must | An `admin` shall be able to rotate credentials of a node and disable or remove it. | Old credentials are refused and the session is closed within 10 s. History stays available after removal. | T |
 | FR-ADMIN-03 | Must | An `admin` shall configure each device: type, output or input channel (GPIO or relay expander), units, limits, calibration and safety class. | Invalid or duplicate channels on a node return 422. The node reports the applied configuration version. | T |
-| FR-ADMIN-04 | Must | An `admin` shall create, edit and delete zones of type `house`, `poultry`, `hydroponic` or `irrigation`. | A zone that still contains devices cannot be deleted (409). | T |
+| FR-ADMIN-04 | Must | An `admin` shall create, edit and delete zones of type `house`, `poultry`, `hydroponic` or `irrigation`. | A zone that still contains devices or cameras cannot be deleted (409). | T |
 | FR-ADMIN-05 | Must | An `admin` shall create, edit, enable, disable and delete alert rules, and send a test notification. | The test message arrives in Telegram within 10 s and is marked as a test. | T |
 | FR-ADMIN-06 | Must | An `admin` shall create, edit, disable and reactivate users, assign roles, reset passwords and revoke sessions. | Each operation works, is logged, and follows FR-AUTH-06 and FR-AUTH-09. | T |
 | FR-ADMIN-07 | Must | An `admin` shall view `event_logs` with filters for date, user, device, event type and result, in pages of up to 100 rows. | Filter results match direct database queries. No interface to edit or delete entries exists. | T |
@@ -605,6 +624,56 @@ flowchart TD
     S -->|"Yes"| E["Stop pump, close valves after 2 s, record the run"]
 ```
 
+### 3.10 FR-CAM – Cameras
+
+Cameras show what the sensors cannot: the birds, a leak, the state of the plants. The number of cameras and their places differ per site, so an `admin` adds them in the app. All three roles may watch. The system passes the picture on as the camera sends it; it does not record it or examine it.
+
+**Setting up**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-CAM-01 | Must | An `admin` shall add, change, switch off and remove cameras in the app, at most 16, without a change of files and without a restart. A camera has `name_en`, `name_km`, a zone or "no zone", an address, a user name, a password and an order of display. | A new camera shows its picture within 15 s of saving. A 17th camera returns 422. Removing or switching off a camera ends its open live views within 5 s. | T |
+| FR-CAM-02 | Must | Before saving, the `admin` shall be able to test the connection. The result shall be a photo, or the reason: address not reachable, sign-in refused, or video format not supported. | Each of the three causes gives its own message in EN and KM within 10 s. | T |
+| FR-CAM-03 | Should | A camera may have two streams: a small one for lists and phones, and a large one for full screen. With only one, it shall be used for both. | Opening full screen changes to the large stream. A camera with one stream works in both places. | T |
+
+**Watching**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-CAM-04 | Must | All roles shall see a Cameras page with every camera that is switched on, and the cameras of a zone on the page of that zone. Pages shall first show a still photo at most 60 s old; live video shall start only when the person opens it. | `admin`, `user` and `viewer` can open every camera. A page with 16 cameras starts no video by itself. | T |
+| FR-CAM-05 | Must | Live video shall play in the supported browsers (section 2.4) without an extra app, also through Tailscale. | Video plays on Android Chrome, iOS Safari, Edge and desktop Chrome, on the LAN and through Tailscale. | T |
+| FR-CAM-06 | Must | A live view shall end by itself after 10 minutes, when its page is closed or hidden, and when the person signs out or is disabled. One press shall continue it. | Each case ends the stream within 10 s. | T |
+| FR-CAM-07 | Must | The picture shall show the camera name and its state. Without new frames for 10 s, the app shall say that the picture is not live. An old picture shall never look like a live one. | Disconnecting the camera during a live view shows the message within 15 s. A still photo always shows its time. | T |
+| FR-CAM-08 | Must | The system shall not pass on, store or send sound from a camera. | A camera with a microphone gives a stream without an audio track. | T |
+
+**Photos with alerts**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-CAM-09 | Must | When an alert of severity `warning` or `critical` is raised for a zone or one of its devices, the system shall take one photo from each camera of that zone that has "photos with alerts" on, at most 2 cameras in order of display, and keep it with the alert. Repeats and recovery messages shall take no photo. | Raising a coop alert with 3 coop cameras stores 2 photos. The alert page shows them with their time to all roles. | T |
+| FR-CAM-10 | Must | The photos shall be sent to the same Telegram recipients as the alert, after its text. The text shall never wait for a photo. A per-camera setting, on by default, shall keep photos of that camera out of Telegram. | With a camera that does not answer, the text arrives as fast as without cameras. With a working one, the photo follows within 15 s. With the setting off, the photo is only in the app. | T |
+| FR-CAM-11 | Must | A photo that cannot be taken within 10 s shall be skipped, and the alert shall say that no photo is available. | The alert is stored, shown and sent as usual. | T |
+
+**State and records**
+
+| ID | Priority | Requirement | Acceptance criteria | Ver. |
+| --- | --- | --- | --- | :---: |
+| FR-CAM-12 | Must | The system shall check each camera that is switched on every 60 s. A camera that does not answer for 5 minutes shall raise a `warning` with a built-in rule (FR-ALERT-13). | Unplugging a camera raises one alert after 5 to 7 minutes. It clears within 2 minutes of the camera's return. | T |
+| FR-CAM-13 | Must | Adding, changing, switching off and removing a camera, and the start of each live view with its person and camera, shall be recorded in `event_logs`. | Each action gives one entry. No password or full address with a password appears in it. | T |
+| FR-CAM-14 | Must | A failure or overload of a camera or of the camera service shall not delay control, readings, schedules or alerts. | With the camera service stopped, and with 8 live views open, NFR-PERF-01 to NFR-PERF-04 still hold. | T |
+
+```mermaid
+flowchart LR
+    A["Person opens a camera"] --> B{"Signed in, camera on, a view free?"}
+    B -->|"No"| X["Message with the reason"]
+    B -->|"Yes"| C["Record the view, single-use ticket"]
+    C --> D["Video through nginx for at most 10 minutes"]
+    E["Alert raised in a zone"] --> F["Send the text at once"]
+    E --> G["Take a photo from up to 2 cameras"]
+    G -->|"Within 10 s"| H["Keep it with the alert, send it after the text"]
+    G -->|"Too late"| I["Alert says: no photo"]
+```
+
 ---
 
 ## 4. External Interface Requirements
@@ -630,7 +699,8 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | Hydroponics | pH, EC, solution temperature, tank, circulation, dosing, history | `Card`, `Progress`, `Badge`, `Dialog`, `AlertDialog`, `Table`, `Chart` |
 | Irrigation | Water source state, beds with valve, moisture, mode, next run and minutes today, run and stop, history, settings and probe calibration for `admin` | `Card`, `Badge`, `Progress`, `Dialog`, `AlertDialog`, `Chart` |
 | Schedules | List and editor | `Table`, `Sheet`, `Form`, `ToggleGroup`, `Switch`, `AlertDialog` |
-| Alerts | Active and past alerts, acknowledgement | `Table`, `Badge`, `Button`, `Sonner` |
+| Cameras | Still photo of each camera, live view, full screen, state | `Card`, `Badge`, `Dialog`, `Button` |
+| Alerts | Active and past alerts with their photos, acknowledgement | `Table`, `Badge`, `Button`, `Sonner` |
 | Profile | Password, language, Telegram link | `Form`, `Select`, `Dialog` |
 
 **Administration area (path `/admin`, visible to `admin` only)**
@@ -640,6 +710,7 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | Overview | Node status, alert counts, health summary | `Card`, `Chart`, `Badge` |
 | Devices and MQTT | Registration, credentials, configuration, guided calibration, maintenance mode | `Table`, `Dialog`, `Form`, `Tabs`, `AlertDialog` |
 | Zones | Zone list and editor | `Table`, `Dialog`, `Form` |
+| Cameras | Camera list and editor, connection test, photo settings | `Table`, `Dialog`, `Form`, `Switch`, `AlertDialog` |
 | Alert rules | Rule editor, recipients, test send | `Table`, `Sheet`, `Form`, `Switch`, `Select` |
 | Users | Accounts, roles, sessions | `Table`, `Dialog`, `DropdownMenu`, `Badge` |
 | Audit log | Filtered event viewer, export | `Table`, `Popover`, `Calendar`, `Pagination` |
@@ -659,6 +730,7 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | IF-HW-07 | Must | Dosing shall use peristaltic pumps that do not siphon when unpowered. Acid and base shall be kept in labelled, separate, closed containers with spill trays, out of reach of children and animals. | With power off and full containers, no liquid passes in 24 h. Inspection confirms storage and labels. | T, I |
 | IF-HW-08 | Must | Each hydroponic zone shall have a backup supply that takes over without interruption and powers the circulation pump, its node, the float switch and the flow sensor for at least the backup runtime (default 4 hours), with the pump running continuously. Zones may share one supply if it is sized for all their pumps running together and each zone has its own fuse. The battery shall be fused, protected from over-discharge, ventilated and kept dry. | With a fully charged battery and mains removed, circulation runs for the set time without a node restart. The test is repeated every 6 months and after each battery change. Inspection confirms fuse, protection and location. | T, I |
 | IF-HW-09 | Must | Irrigation valves shall be normally-closed solenoid valves (12 V or 24 V DC, or 24 V AC through a relay), each driven through its own MOSFET or relay with suppression (IF-HW-05). An irrigation pump shall be switched as a motor load with a manual isolator (IF-HW-03). Soil-moisture probes shall be capacitive, powered at 3.3 V, on ADC1 pins (C-06), with a pull-down so that a cut cable reads as a fault (FR-IRR-36). Outdoor parts shall meet IF-HW-04. | Removing power closes every valve. Inspection confirms the valve type, suppression, isolator and enclosure. A cut probe cable reads as a fault. | T, I |
+| IF-HW-10 | Must | Cameras outdoors and in the coop shall be rated IP65 or higher and give a picture in the dark. They shall be fixed out of reach of animals, and away from the direct heat of the heat lamp. Ethernet with PoE should be used where a cable can be laid. | Inspection confirms rating and mounting. A photo taken at night shows the area. | I |
 
 | Component | Interface to ESP32 | Notes |
 | --- | --- | --- |
@@ -690,6 +762,7 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | IF-MQTT-01 | Must | All MQTT traffic shall follow the topic map below, use UTF-8 JSON with `v` (schema version) and `ts` (UTC, ISO 8601), and be validated on receipt. | Malformed, oversized (above 4 KB) or unknown messages are discarded and counted without interrupting the backend or node. | T |
 | IF-MQTT-02 | Must | Commands shall include `cmd_id`, `issued_at` and `expires_at` (10 s later), shall not be retained, and shall be sent to clean sessions. A node shall ignore expired, retained and repeated commands. | A retained, an expired and a duplicate command cause no output change. | T |
 | IF-TG-01 | Must | The system shall use the Telegram Bot API by outbound HTTPS long polling and message sending, without a public webhook. | Linking and alerts work with no inbound port open to the Internet. | T |
+| IF-CAM-01 | Must | The camera service shall read cameras by RTSP with H.264 video and pass it on without converting it, over the WebSocket connection of Nginx on port 443. A camera that offers only H.265 or a maker's cloud service is not supported. | With 4 live views, the camera service uses at most 25 % of one CPU core. No extra port is open. | T |
 
 **REST API summary**
 
@@ -711,6 +784,8 @@ The component columns name the type of control, using shadcn/ui names. The app i
 | Irrigation | `PATCH /api/irrigation/zones/{id}/settings`; `POST /api/irrigation/zones/{id}/beds/{bed_id}/calibrate` | `admin` |
 | Schedules | `GET /api/schedules` | `viewer` |
 | Schedules | `POST /api/schedules`; `PATCH, DELETE /api/schedules/{id}` | `user` (`admin` for `high_power`) |
+| Cameras | `GET /api/cameras`, `GET /api/cameras/{id}/photo`, `GET /api/camera-photos/{id}`; `POST /api/cameras/{id}/live` (single-use ticket) | `viewer` |
+| Cameras | `GET, POST /api/admin/cameras`; `PATCH, DELETE /api/admin/cameras/{id}`; `POST /api/admin/cameras/test` | `admin` |
 | Alerts | `GET /api/alerts` | `viewer` |
 | Alerts | `POST /api/alerts/{id}/ack` | `user` |
 | Admin | `/api/admin/users`, `/devices`, `/zones`, `/alert-rules`, `/event-logs` (and `/event-logs/export`) | `admin` |
@@ -792,6 +867,7 @@ Example command and ACK:
 | NFR-PERF-04 | Must | The system shall process 50 MQTT messages per second for 10 minutes without loss in the backend. | All messages sent are stored, aggregated or counted as rejected. | T |
 | NFR-PERF-05 | Should | Dashboard Largest Contentful Paint shall be at most 2.5 s on a mid-range Android phone over LAN Wi-Fi, first visit. | Median of 5 Lighthouse runs with mobile CPU throttling. | T |
 | NFR-PERF-06 | Must | All core containers together shall use at most 3.0 GB RAM at the scale of A-01, with a memory limit set for each container. | 24 h soak test on a 4 GB Pi shows no out-of-memory termination. | T |
+| NFR-PERF-07 | Must | The system shall carry at least 8 live views at the same time. A further one shall be refused with a clear message. Live video shall start within 5 s and be at most 3 s behind (p95) on the LAN. The camera service shall use at most 256 MB RAM, inside the limit of NFR-PERF-06. | 20 starts on the reference Pi with streams of 1 Mbit/s. | T |
 
 **Reliability and fail-safe behaviour**
 
@@ -818,9 +894,9 @@ Example command and ACK:
 | NFR-SEC-02 | Must | Mosquitto ACLs shall deny by default. A node may publish only its own `status`, `heartbeat`, `telemetry`, `state`, `event` and `ack` topics, and read only its own `cmd` and `config`. | Node A cannot publish or read any topic of node B and cannot publish to its own `cmd`. | T |
 | NFR-SEC-03 | Should | The broker shall support TLS on port 8883. When enabled, nodes shall verify the server certificate. | With TLS enabled, a node refuses a broker with an untrusted certificate. Plain port 1883 can be disabled by configuration. | T |
 | NFR-SEC-04 | Must | Passwords shall be hashed with Argon2id (at least 19 MiB memory, 2 iterations, 1 lane) or bcrypt (cost 12 or higher). | Database inspection confirms parameters. No plain-text password occurs in logs, backups or API responses. | I, T |
-| NFR-SEC-05 | Must | Postgres, Redis, FastAPI and the web app shall be on an internal Docker network with no published ports. Only Nginx (80, 443) and Mosquitto (1883 or 8883) shall be published. | A port scan from a LAN host finds no other project port, apart from the monitoring exception in NFR-SEC-06. | T |
+| NFR-SEC-05 | Must | Postgres, Redis, FastAPI and the web app shall be on an internal Docker network with no published ports. Only Nginx (80, 443) and Mosquitto (1883 or 8883) shall be published. This also holds for the camera service and its own web page. | A port scan from a LAN host finds no other project port, apart from the monitoring exception in NFR-SEC-06. | T |
 | NFR-SEC-06 | Must | Uptime Kuma and Dozzle shall be reachable only through the Tailscale interface, shall require login, and shall not be started by default. | Both are unreachable from the LAN address. Neither container runs without the `monitoring` profile. | T |
-| NFR-SEC-07 | Must | Only the worker shall have outbound Internet access from the application network, for Telegram. | The backend, Postgres and Redis containers cannot connect to an Internet address. | T |
+| NFR-SEC-07 | Must | Only the worker shall have outbound Internet access from the application network, for Telegram. The camera service may connect only to cameras on the local network. | The backend, Postgres, Redis and camera service containers cannot connect to an Internet address. | T |
 | NFR-SEC-08 | Must | All browser traffic shall use HTTPS with TLS 1.2 or higher, on both LAN and Tailscale. HTTP shall redirect to HTTPS. | TLS 1.1 is refused, and HTTP returns 301 or 308. Client devices show no certificate warning after documented setup. | T |
 | NFR-SEC-09 | Must | Nginx shall send `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` and `frame-ancestors 'none'`, and hide its version. | Headers are present on pages, API responses and errors. The policy contains no `unsafe-eval` and no wildcard script source. | T |
 | NFR-SEC-10 | Must | CORS shall allow only origins listed in configuration. Wildcard origins shall be refused at startup. | A request from an unlisted origin receives no CORS permission. The WebSocket endpoint also rejects unlisted origins. | T |
@@ -829,6 +905,8 @@ Example command and ACK:
 | NFR-SEC-13 | Must | Secrets shall not be stored in Git or container images. Deployment shall fail if a default or empty secret is detected. | A secret scan of the repository and images finds none. Starting with an example secret stops with a clear message. | T |
 | NFR-SEC-14 | Must | The system shall be reachable remotely only through Tailscale, with no router port forwarding. | An external port scan of the site's public IP finds no SHF service. | T |
 | NFR-SEC-15 | Should | Container images shall use pinned versions, run as non-root where the image allows it, and be scanned before release. | No image uses `latest`. No known critical vulnerability with an available fix remains. | I |
+| NFR-SEC-16 | Must | Camera passwords shall be stored encrypted, with the key outside the database, and shall never be returned by the API or sent to a browser. A browser shall reach video and photos only through Nginx after a check of the person's sign-in. | The API, logs, backups and browser traffic contain no readable camera password. Video and photo addresses without a valid session return 401. | I, T |
+| NFR-SEC-17 | Must | Only private IPv4 addresses that are not used by SHF itself shall be accepted for cameras. Cameras should be on their own network or blocked from the Internet, and their factory passwords shall be changed. | `localhost`, container names, Docker addresses and public addresses return 422. The installation record confirms the new passwords. | T, I |
 
 ### 5.3 Maintainability and Operations
 
@@ -846,6 +924,7 @@ Example command and ACK:
 | NFR-OPS-10 | Should | Automated tests shall cover at least 80 % of backend lines, and 100 % of branches in circulation, dosing, runtime-cap and fail-safe decision code, including firmware logic built for a host computer. | The CI coverage report meets both limits. | T |
 | NFR-OPS-11 | Must | Backend and worker logs shall be structured JSON with time, level, service and request or command ID. | One command can be followed from API to ACK using its `cmd_id`. | T |
 | NFR-OPS-12 | Should | The project shall include a node simulator that follows the MQTT contract in section 4.3 for all three node types, can run at least 30 nodes, and can produce faults such as sensor failure, tank low, missing ACK and disconnection. | The load, reconnection and alert tests in this document run with the simulator and no hardware. | D |
+| NFR-OPS-13 | Should | The project shall include a simulated camera that gives an RTSP test picture with the time in it, and can be switched off, refuse the sign-in and stop sending frames. | The FR-CAM tests run without a real camera. | D |
 
 ---
 
@@ -862,6 +941,8 @@ Example command and ACK:
 | `sensor_readings` | Time-series values | `device_id`, `metric`, `ts`, `value`, `quality` |
 | `alert_rules` | Conditions and delivery | `id`, `name_en`, `name_km`, `device_id` or `zone_id`, `metric`, `operator`, `threshold`, `clear_margin`, `hold_sec`, `severity`, `cooldown_sec`, `recipients`, `is_builtin`, `is_enabled` |
 | `firmware` | Last uploaded firmware of each type of node | `node_type`, `version`, `size`, `sha256`, `data`, `uploaded_at` |
+| `cameras` | Cameras and their settings | `id`, `zone_id` (may be empty), `name_en`, `name_km`, `address`, `address_small`, `username`, `password_encrypted`, `alert_photos`, `telegram_photos`, `sort_order`, `is_enabled`, `last_seen_at` |
+| `camera_photos` | Photos taken with alerts; the picture itself is a file on the SSD | `id`, `camera_id`, `alert_id`, `ts`, `file`, `size` |
 | `event_logs` | Audit, commands, alerts, doses, circulation stops and schedule results | `id`, `ts`, `event_type`, `severity`, `actor_type`, `actor_id`, `source_ip`, `device_id`, `zone_id`, `result`, `details` |
 
 An hourly summary table derived from `sensor_readings` (minimum, maximum, average and count) supports long-range charts. Alert acknowledgement and recovery are separate `event_logs` entries that refer to the original alert, which keeps the log append-only.
@@ -876,6 +957,9 @@ erDiagram
     devices ||--o{ sensor_readings : produces
     devices ||--o{ alert_rules : "is monitored by"
     zones ||--o{ alert_rules : "is monitored by"
+    zones |o--o{ cameras : "is watched by"
+    cameras ||--o{ camera_photos : takes
+    event_logs ||--o{ camera_photos : "alert has"
     users ||--o{ schedules : creates
     users ||--o{ event_logs : "acts in"
     devices ||--o{ event_logs : "appears in"
@@ -895,6 +979,8 @@ erDiagram
 | `sensor_readings` (1-minute) | 90 days | Weekly partitions removed after expiry |
 | Hourly summary | 2 years | Daily deletion job |
 | `event_logs` | 365 days | Daily deletion job using the retention role |
+| Alert photos | 30 days, and at most 1 GB; the oldest go first | Daily deletion job. Not part of the database backup |
+| Live video and the still photos of FR-CAM-04 | Not stored on the SSD | Kept in memory only |
 | `schedules`, `alert_rules`, `zones`, `devices`, `users` | Life of the system | Deactivation, or deletion by `admin` where allowed |
 | Database backups | 14 daily and 8 weekly | Rotation after a successful backup |
 | Container logs | 3 files of 10 MB per container | Docker rotation |
@@ -915,6 +1001,7 @@ erDiagram
 | BG-6 Monitoring | Detect faults early and keep the system maintainable | FR-ALERT-01 to FR-ALERT-15, FR-ADMIN-03 to FR-ADMIN-05, FR-ADMIN-09 to FR-ADMIN-14 | IF-WS-01, IF-TG-01 | NFR-PERF-02 to NFR-PERF-04, NFR-PERF-06, NFR-REL-08, NFR-REL-09, NFR-OPS-01 to NFR-OPS-12 |
 | BG-7 EN/KH | Let every user work in English or Khmer | FR-I18N-01 to FR-I18N-09, FR-ALERT-07, FR-ALERT-08, FR-ADMIN-08 | IF-UI-01, IF-API-01 | NFR-PERF-05 |
 | BG-8 Irrigation | Water plant beds enough, without dry-running the pump, flooding or wasting water | FR-IRR-21 to FR-IRR-46, FR-SCHED-03, FR-ADMIN-04, FR-ALERT-13 | IF-HW-01, IF-HW-03 to IF-HW-05, IF-HW-09, IF-MQTT-01, IF-MQTT-02 | NFR-REL-01 to NFR-REL-03, NFR-REL-10 to NFR-REL-12, NFR-OPS-10 |
+| BG-9 Cameras | See the animals, plants and rooms from a phone, and see what happened when an alert comes | FR-CAM-01 to FR-CAM-14, FR-ADMIN-04, FR-ALERT-13 | IF-CAM-01, IF-HW-10, IF-UI-01 to IF-UI-03, IF-TG-01 | NFR-PERF-07, NFR-SEC-05, NFR-SEC-07, NFR-SEC-16, NFR-SEC-17, NFR-OPS-13 |
 
 ---
 
@@ -942,6 +1029,9 @@ Each item has a working assumption, used in this version until the owner decides
 | OI-16 | Which valves, pumps and water sources will the first irrigation site use? | 12 V DC normally-closed valves; either a 12 V or 24 V DC pump from a tank with a float switch, or mains pressure without a pump. Both are supported by settings. | IF-HW-09, FR-IRR-23 |
 | OI-17 | Which soil-moisture probe will be used, and at what depth? | Capacitive probe at root depth, about 10 cm, one per bed; resistive probes are not supported because they corrode | FR-IRR-36, FR-IRR-37 |
 | OI-18 | Are more than 6 moisture probes or 12 valves needed on one water source? | No. If yes, a later version adds an external ADC such as the ADS1115 and a relay expander. | A-09, FR-IRR-22 |
+| OI-19 | **Decided 2026-12-20:** are cameras needed, how many, and who may watch? | Yes: any number up to 16, added in the app; live view and photos with alerts, no recording; all roles may watch every camera. | Section 3.10 |
+| OI-20 | Will there be cameras in living areas? All roles include `viewer`, which may be a guest, and photos may go to a Telegram group. | Cameras start with the coop, tanks and garden. A camera in a living area is fitted only when everyone who lives there agrees, with its Telegram photos switched off. | FR-CAM-04, FR-CAM-10 |
+| OI-21 | Which camera model will be bought? | Any model that meets IF-CAM-01; one is bought and tested with the app before the others. | IF-CAM-01, IF-HW-10 |
 
 ## Appendix B – Default Parameters
 
@@ -986,6 +1076,11 @@ Each item has a working assumption, used in this version until the owner decides
 | Valve and pump delay | 2 s | Fixed in firmware | FR-IRR-27 |
 | No-flow stop | 30 s | Fixed in firmware | FR-IRR-30 |
 | Leak detection and its end | 60 s each | Fixed in firmware | FR-IRR-46 |
+| Number of cameras | None | 0 to 16 | FR-CAM-01 |
+| End of a live view | 10 minutes | Fixed | FR-CAM-06 |
+| Photos with alerts; photos in Telegram | On; on | On or off per camera | FR-CAM-09, FR-CAM-10 |
+| Camera-offline alert | 5 minutes | 2 to 60 minutes | FR-CAM-12 |
+| Age and size of kept photos | 30 days, 1 GB | 1 to 365 days, 0.1 to 10 GB | Section 6.3 |
 | Low-water release | 60 s of steady water | Fixed in firmware | FR-IRR-29 |
 
 The hydroponic defaults are starting values. Dose size and lockout depend on reservoir volume, pump flow and concentrate strength. Before automatic dosing is enabled, they shall be set on site from measured test doses, with the pH and EC checked by a hand-held meter.

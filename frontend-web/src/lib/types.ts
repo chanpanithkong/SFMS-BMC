@@ -224,7 +224,34 @@ export interface Zone extends Named {
   irrigation?: IrrigationZone;
   outputs?: Output[];
 }
+export interface Camera extends Named {
+  id: string;
+  zone: (Named & { id: string; type: ZoneType }) | null;
+  online: boolean | null; // null: not checked yet
+  reason: string | null;
+  last_seen_at: string | null;
+  photo_ts: string | null;
+  two_streams: boolean;
+}
+export interface AdminCamera extends Omit<Camera, "photo_ts" | "two_streams"> {
+  raw_name_en: string | null;
+  raw_name_km: string | null;
+  address: string;
+  address_small: string | null;
+  username: string;
+  has_password: boolean;
+  alert_photos: boolean;
+  telegram_photos: boolean;
+  sort_order: number;
+  is_enabled: boolean;
+}
+export interface AlertPhoto extends Named {
+  id: string | null; // null: no photo, or it is no longer kept
+  ts: string;
+  expired: boolean;
+}
 export interface Alert {
+  photos: AlertPhoto[];
   id: string;
   severity: Severity;
   raised_at: string;

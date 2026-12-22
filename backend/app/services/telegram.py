@@ -48,6 +48,13 @@ def render(payload: Dict[str, Any], lang: str) -> str:
     return "\n".join(lines)
 
 
+def caption(payload: Dict[str, Any], lang: str) -> str:
+    """Under a photo of an alert: what happened, which camera, and when the photo was taken (FR-CAM-10)."""
+    local = datetime.fromisoformat(payload["ts"].replace("Z", "+00:00")).astimezone(LOCAL)
+    return (f"{ICONS[payload['severity']]} <b>{html.escape(str(payload['details'].get(f'title_{lang}') or ''))}</b>\n"
+            f"📷 {html.escape(str(payload['camera'][f'name_{lang}'] or ''))} · {local:%d/%m/%Y %H:%M:%S}")
+
+
 def render_both(payload: Dict[str, Any]) -> str:
     return render(payload, "en") + "\n\n" + render(payload, "km")
 

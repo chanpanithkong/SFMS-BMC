@@ -1,0 +1,15 @@
+# Simulated camera for tests (NFR-OPS-13): rtsp://camera-simulator:8554/main and /small, user "camera", password "test-camera"
+# Off: docker compose stop camera-simulator. No more frames: docker compose pause camera-simulator. Sign-in refused: save another password in the app.
+app:
+  modules: [rtsp, exec, ffmpeg]
+rtsp:
+  listen: ":8554"
+  username: camera
+  password: test-camera
+streams:
+  # with sound, to prove that SHF does not pass it on (FR-CAM-08)
+  main: exec:ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=size=1280x720:rate=15 -re -f lavfi -i sine=frequency=440 -vf "drawtext=text='%{localtime}':fontsize=48:x=40:y=40:box=1" -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p -g 30 -b:v 1500k -c:a aac -rtsp_transport tcp -f rtsp {output}
+  small: exec:ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=size=640x360:rate=10 -re -f lavfi -i sine=frequency=440 -vf "drawtext=text='%{localtime}':fontsize=28:x=20:y=20:box=1" -c:v libx264 -preset ultrafast -tune zerolatency -profile:v baseline -pix_fmt yuv420p -g 20 -b:v 400k -c:a aac -rtsp_transport tcp -f rtsp {output}
+  h265: exec:ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=size=640x360:rate=10 -c:v libx265 -preset ultrafast -pix_fmt yuv420p -g 20 -rtsp_transport tcp -f rtsp {output}
+log:
+  level: warn

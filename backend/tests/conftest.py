@@ -17,6 +17,8 @@ os.environ.update(
     TELEGRAM_BOT_TOKEN="000:unit",
     TELEGRAM_GROUP_CHAT_IDS='["-100200"]',
     COMMAND_TIMEOUT_SEC="0.3",
+    CAMERA_KEY=uuid.uuid4().hex * 2,
+    PHOTO_DIR=str(_dir),
     BACKUP_STATUS_FILE=str(_dir / "status.json"),
 )
 
@@ -31,6 +33,7 @@ from app.core.security import hash_password  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
 from app.services.alerts import engine  # noqa: E402
+from app.services.cameras import cameras  # noqa: E402
 from app.services.clock import clock  # noqa: E402
 from app.services.hub import hub  # noqa: E402
 from app.services.mqtt import link  # noqa: E402
@@ -96,12 +99,13 @@ async def env():
     hub.connections.clear()
     runtime.__init__()
     engine.__init__()
+    cameras.__init__()
     broker = FakeBroker()
     link.publish, link.control = broker.publish, broker.control
-    broker.alerts = []
+    broker.alerts, broker.photos = [], []
 
     async def enqueue(job, payload):
-        broker.alerts.append(payload)
+        (broker.alerts if job == "deliver_alert" else broker.photos).append(payload)
 
     engine.enqueue = enqueue
     await seed()

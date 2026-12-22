@@ -1,6 +1,7 @@
 "use client";
 
 import { House } from "lucide-react";
+import { ZoneCameras } from "@/components/cameras";
 import { Empty, Load } from "@/components/common";
 import { HouseZone } from "@/components/farm";
 import { useApi } from "@/components/live";
@@ -17,7 +18,10 @@ export default function HousePage() {
           all.length ? (
             <div className="grid items-start gap-5 xl:grid-cols-2">
               {all.map((z) => (
-                <HouseZone key={z.id} zone={z} onChange={zones.reload} />
+                <div key={z.id} className="space-y-4">
+                  <HouseZone zone={z} onChange={zones.reload} />
+                  <ZoneCameras zoneId={z.id} />
+                </div>
               ))}
             </div>
           ) : (

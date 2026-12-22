@@ -18,9 +18,10 @@ from app.core.database import get_db
 from app.core.deps import Current, require
 from app.core.errors import AppError
 from app.core.security import check_password_rules, hash_password
-from app.models import AlertRule, Device, EventLog, Schedule, User, Zone
+from app.models import AlertRule, Camera, Device, EventLog, Schedule, User, Zone
 from app.services.alerts import METRIC_UNITS, engine
 from app.services.audit import log_event
+from app.services.cameras import cameras
 from app.services.clock import clock, iso
 from app.services.commands import publish_config, send_command
 from app.services.health import system_health
@@ -67,7 +68,7 @@ class ResetIn(BaseModel):
 def user_out(user: User) -> Dict[str, Any]:
     return {"id": str(user.id), "username": user.username, "display_name": user.display_name, "role": user.role, "preferred_lang": user.preferred_lang,
             "is_active": user.is_active, "must_change_password": user.must_change_password, "telegram_linked": bool(user.telegram_chat_id),
-            "totp_enabled": bool(user.totp_secret), "created_at": iso(user.created_at)}
+            "facebook_linked": bool(user.facebook_psid), "totp_enabled": bool(user.totp_secret), "created_at": iso(user.created_at)}
 
 
 async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User:
@@ -155,11 +156,17 @@ async def _zone_devices(db: AsyncSession, zone_id: uuid.UUID) -> bool:
     return bool(await db.scalar(select(Device.id).where(Device.zone_id == zone_id, Device.removed_at.is_(None)).limit(1)))
 
 
+async def _zone_cameras(db: AsyncSession, zone_id: uuid.UUID) -> bool:
+    return bool(await db.scalar(select(Camera.id).where(Camera.zone_id == zone_id, Camera.removed_at.is_(None)).limit(1)))
+
+
 @router.get("/zones")
 async def list_zones(_: Current = Admin, db: AsyncSession = Depends(get_db)):
     rows = (await db.scalars(select(Zone).where(Zone.removed_at.is_(None)).order_by(Zone.created_at))).all()
     nodes = (await db.scalars(select(Device.zone_id).where(Device.parent_id.is_(None), Device.removed_at.is_(None)))).all()
-    return [{**zone_out(z), "raw_name_en": z.name_en, "raw_name_km": z.name_km, "device_count": nodes.count(z.id)} for z in rows]
+    watched = (await db.scalars(select(Camera.zone_id).where(Camera.removed_at.is_(None)))).all()
+    return [{**zone_out(z), "raw_name_en": z.name_en, "raw_name_km": z.name_km, "device_count": nodes.count(z.id), "camera_count": watched.count(z.id)}
+            for z in rows]
 
 
 @router.post("/zones", status_code=201)
@@ -184,6 +191,7 @@ async def update_zone(zone_id: uuid.UUID, body: ZonePatch, current: Current = Ad
     log_event(db, "zone.changed", current=current, zone_id=zone.id, details=changes)
     await db.commit()
     await runtime.reload()
+    await cameras.reload()
     return zone_out(zone)
 
 
@@ -192,6 +200,8 @@ async def delete_zone(zone_id: uuid.UUID, current: Current = Admin, db: AsyncSes
     zone = await get_zone(db, zone_id)
     if await _zone_devices(db, zone.id):
         raise AppError("zone_not_empty")
+    if await _zone_cameras(db, zone.id):
+        raise AppError("zone_has_cameras")
     zone.removed_at = clock.now()
     log_event(db, "zone.deleted", current=current, zone_id=zone.id)
     await db.commit()
@@ -624,6 +634,8 @@ async def update_rule(rule_id: uuid.UUID, body: RulePatch, current: Current = Ad
     changes = {k: v for k, v in body.model_dump(exclude_unset=True, mode="json").items() if v is not None}
     if rule.code == "node_offline" and not 60 <= changes.get("hold_sec", 60) <= 3600:
         raise AppError("validation_error", {"hold_sec": "60 to 3600"})
+    if rule.code == "camera_offline" and not 120 <= changes.get("hold_sec", 120) <= 3600:
+        raise AppError("validation_error", {"hold_sec": "120 to 3600"})
     if rule.is_builtin:
         for fixed in ("operator", "name_en", "name_km", *(["threshold"] if rule.operator is None or rule.code in ZONE_THRESHOLDS else [])):
             changes.pop(fixed, None)

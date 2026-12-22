@@ -72,6 +72,7 @@ def profile(user: User) -> dict:
         "role": user.role,
         "preferred_lang": user.preferred_lang,
         "telegram_linked": bool(user.telegram_chat_id),
+        "facebook_linked": bool(user.facebook_psid),
         "quiet_hours": {"start": user.quiet_start, "end": user.quiet_end} if user.quiet_start else None,
         "totp_enabled": bool(user.totp_secret),
         "must_change_password": user.must_change_password,
@@ -200,6 +201,24 @@ async def telegram_link(current: Current = Depends(require("profile"))):
 async def telegram_unlink(current: Current = Depends(require("profile")), db: AsyncSession = Depends(get_db)):
     current.user.telegram_chat_id = None
     log_event(db, "user.telegram_unlinked", current=current)
+    await db.commit()
+
+
+@router.post("/me/facebook-link")
+async def facebook_link(current: Current = Depends(require("profile"))):
+    cfg = get_settings()
+    if not cfg.FACEBOOK_PAGE_ACCESS_TOKEN:
+        raise AppError("facebook_not_configured")
+    code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(10))
+    await get_redis().set(f"fb:link:{code}", str(current.user.id), ex=600)
+    url = f"https://m.me/{cfg.FACEBOOK_PAGE_ID}?ref={code}" if cfg.FACEBOOK_PAGE_ID else None
+    return {"code": code, "url": url, "expires_in": 600}
+
+
+@router.delete("/me/facebook-link", status_code=204)
+async def facebook_unlink(current: Current = Depends(require("profile")), db: AsyncSession = Depends(get_db)):
+    current.user.facebook_psid = None
+    log_event(db, "user.facebook_unlinked", current=current)
     await db.commit()
 
 

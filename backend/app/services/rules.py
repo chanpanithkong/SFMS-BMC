@@ -92,6 +92,8 @@ BUILTINS = [
             "It ran for its full allowed time and was switched off.", "វាបានដើរពេញរយៈពេលអនុញ្ញាត ហើយត្រូវបានបិទ។"),
     Builtin("schedule_failed", "Scheduled action failed", "សកម្មភាពតាមកាលវិភាគបរាជ័យ", "condition", None, None, 0, 0, "critical",
             "Check the device and switch it by hand if needed.", "សូមពិនិត្យឧបករណ៍ ហើយបញ្ជាដោយដៃ ប្រសិនបើចាំបាច់។"),
+    Builtin("camera_offline", "Camera does not answer", "កាមេរ៉ាមិនឆ្លើយតប", "condition", None, None, 0, 300, "warning",
+            "Check its power, cable or Wi-Fi.", "សូមពិនិត្យភ្លើង ខ្សែ ឬ Wi-Fi របស់វា។"),
     Builtin("clock_unsynchronised", "Server clock is not set", "ម៉ោងម៉ាស៊ីនបម្រើមិនទាន់ត្រឹមត្រូវ", "condition", None, None, 0, 0, "critical",
             "Schedules wait until the server gets the time from the Internet.", "កាលវិភាគរង់ចាំ រហូតដល់ម៉ាស៊ីនបម្រើទទួលបានម៉ោងពីអ៊ីនធឺណិត។"),
     Builtin("cpu_temp_warning", "Server is warm", "ម៉ាស៊ីនបម្រើក្តៅ", "cpu_temp", ">=", 75, 2, 0, "warning"),

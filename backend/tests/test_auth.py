@@ -145,7 +145,7 @@ async def test_permission_matrix(client, viewer, user, method, path):
     if path in OPEN:
         return
     url = path
-    for name in ("zone_id", "device_id", "alert_id", "user_id", "rule_id", "part_id", "schedule_id", "bed_id"):
+    for name in ("zone_id", "device_id", "alert_id", "user_id", "rule_id", "part_id", "schedule_id", "bed_id", "camera_id", "photo_id"):
         url = url.replace("{" + name + "}", "00000000-0000-0000-0000-000000000001")
     assert (await client.request(method, url)).status_code == 401
     admin_only = path.startswith("/api/admin") or any(path.endswith(s) for s in ADMIN)

@@ -6,7 +6,8 @@ RUN pip install --no-cache-dir --no-compile -r requirements.txt
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
-RUN useradd --system --uid 10001 shf
+# The photo folder belongs to shf, and so does a new volume mounted there
+RUN useradd --system --uid 10001 shf && mkdir /photos && chown shf /photos
 USER shf
 EXPOSE 8000
 # One process only: it is the single consumer of MQTT telemetry (C-05)

@@ -3,7 +3,7 @@ import asyncio
 import json
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional, Set
+from typing import Any, Callable, Dict, List, Optional, Set
 
 from fastapi import WebSocket
 
@@ -19,6 +19,7 @@ class Connection:
 class Hub:
     def __init__(self) -> None:
         self.connections: Set[Connection] = set()
+        self.closers: List[Callable[[uuid.UUID, Optional[str]], None]] = []  # other open connections of a session, such as live video
 
     def broadcast(self, event: str, data: Dict[str, Any]) -> None:
         if not self.connections:
@@ -32,6 +33,8 @@ class Hub:
 
     def close(self, user_id: uuid.UUID, family: Optional[str] = None) -> None:
         """Close all connections of a user, or only those of one session."""
+        for closer in self.closers:
+            closer(user_id, family)
         for conn in list(self.connections):
             if conn.user_id == user_id and (family is None or conn.family == family):
                 self._stop(conn)

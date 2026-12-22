@@ -22,7 +22,16 @@ x-backend-env: &backend-env
   TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
   TELEGRAM_BOT_NAME: ${TELEGRAM_BOT_NAME:-}
   TELEGRAM_GROUP_CHAT_IDS: ${TELEGRAM_GROUP_CHAT_IDS:-[]}
+  TELEGRAM_WEBHOOK_URL: ${TELEGRAM_WEBHOOK_URL:-}
+  TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+  FACEBOOK_PAGE_ACCESS_TOKEN: ${FACEBOOK_PAGE_ACCESS_TOKEN:-}
+  FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+  FACEBOOK_VERIFY_TOKEN: ${FACEBOOK_VERIFY_TOKEN:-}
+  FACEBOOK_PAGE_ID: ${FACEBOOK_PAGE_ID:-}
+  FACEBOOK_RECIPIENT_IDS: ${FACEBOOK_RECIPIENT_IDS:-[]}
   HEARTBEAT_URL: ${HEARTBEAT_URL:-}
+  CAMERA_KEY: ${CAMERA_KEY:-}
+  CAMERA_SIMULATOR: ${CAMERA_SIMULATOR:-}
 
 services:
   postgres:
@@ -101,8 +110,8 @@ services:
     <<: *service
     image: shf-backend:1
     environment: *backend-env
-    volumes: [backups:/backups:ro]
-    networks: [internal]
+    volumes: [backups:/backups:ro, camera_photos:/photos]
+    networks: [internal, video]
     mem_limit: 512m
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -121,6 +130,7 @@ services:
     environment:
       <<: *backend-env
       RETENTION_DATABASE_URL: postgresql+asyncpg://shf_retention:${RETENTION_DB_PASSWORD}@postgres:5432/shf
+    volumes: [camera_photos:/photos:ro]
     networks: [internal, egress]
     mem_limit: 256m
     depends_on:
@@ -223,6 +233,36 @@ services:
     depends_on:
       mosquitto: { condition: service_healthy }
 
+  # Cameras (SRS section 3.10). Start with: docker compose --profile cameras up -d
+  # Only the backend can talk to this service, and it can reach the local network but not the Internet (NFR-SEC-07)
+  camera-service:
+    <<: *service
+    profiles: [cameras]
+    image: alexxit/go2rtc:1.11.0
+    entrypoint: [/sbin/tini, --, sh, /cameras/start.sh]
+    environment: { TZ: Asia/Phnom_Penh }
+    volumes: [./cameras:/cameras:ro]
+    networks: [video, cameras]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID] # for start.sh only, which gives them up
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, wget, -qO/dev/null, "http://127.0.0.1:1984/api"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Simulated camera for tests: CAMERA_SIMULATOR=camera-simulator:8554 in .env, then docker compose --profile cameras --profile camera-simulator up -d
+  camera-simulator:
+    <<: *service
+    profiles: [camera-simulator]
+    image: alexxit/go2rtc:1.11.0
+    entrypoint: [/sbin/tini, --, go2rtc, -config, /cameras/simulator.yaml]
+    environment: { TZ: Asia/Phnom_Penh }
+    volumes: [./cameras:/cameras:ro]
+    networks: [cameras]
+    mem_limit: 512m
+
   # Monitoring, only through Tailscale and with sign-in (NFR-SEC-06, NFR-OPS-08). Prepare with: sh scripts/setup-monitoring.sh
   # Start with: docker compose --profile monitoring up -d
   uptime-kuma:
@@ -256,6 +296,9 @@ networks:
     internal: true # no way out to the Internet (NFR-SEC-07)
   edge: {} # published ports only
   egress: {} # worker to Telegram
+  video:
+    internal: true # backend to camera service
+  cameras: {} # camera service to the local network
   monitor: {} # monitoring ports on the Tailscale address only
 
 volumes:
@@ -264,3 +307,4 @@ volumes:
   mosquitto_data:
   backups:
   uptime_kuma:
+  camera_photos:

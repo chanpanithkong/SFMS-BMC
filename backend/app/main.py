@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from redis.exceptions import RedisError
 from starlette.exceptions import HTTPException
 
-from app.api import admin, auth, farm, firmware, irrigation, live, schedules
+from app.api import admin, auth, cameras as camera_api, farm, firmware, irrigation, live, schedules, webhooks
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.errors import AppError
@@ -22,6 +22,7 @@ from app.core.logs import setup_logging
 from app.models import User
 from app.services import sessions
 from app.services.alerts import engine
+from app.services.cameras import cameras
 from app.services.clock import clock
 from app.services.commands import publish_all_configs
 from app.services.health import _offsite, _postgres, _redis, _worker, probe, watch_health
@@ -49,12 +50,12 @@ class Queue:
 
     pool = None
 
-    async def __call__(self, job: str, payload: dict) -> None:
+    async def __call__(self, job: str, *args) -> None:
         if self.pool is None:
             cfg = RedisSettings.from_dsn(get_settings().REDIS_URL)
             cfg.conn_retries, cfg.conn_timeout = 0, 2
             self.pool = await create_pool(cfg)
-        await self.pool.enqueue_job(job, payload, _expires=QUEUE_AGE)
+        await self.pool.enqueue_job(job, *args, _expires=QUEUE_AGE)
 
 
 @contextlib.asynccontextmanager
@@ -64,7 +65,10 @@ async def lifespan(_: FastAPI):
     await seed()
     await runtime.reload()
     await engine.start()
-    engine.enqueue = Queue()
+    await cameras.reload()
+    queue = Queue()
+    engine.enqueue = queue
+    webhooks.enqueue = queue
     link.on_ready = publish_all_configs
     started = clock.now()
     tasks = [
@@ -73,6 +77,8 @@ async def lifespan(_: FastAPI):
         asyncio.create_task(every(0.5, take_due, "schedules")),
         asyncio.create_task(every(15, runtime.flush, "reading storage")),
         asyncio.create_task(every(30, lambda: watch_health(started), "health watch")),
+        asyncio.create_task(cameras.run()),
+        asyncio.create_task(every(3600, cameras.prune, "photo retention")),
     ]
     try:
         yield
@@ -133,6 +139,8 @@ api.include_router(farm.router, tags=["house and poultry"])
 api.include_router(irrigation.router, tags=["irrigation"])
 api.include_router(schedules.router, tags=["schedules"])
 api.include_router(firmware.router, tags=["firmware"])
+api.include_router(camera_api.router, tags=["cameras"])
+api.include_router(webhooks.router, tags=["webhooks"])
 # __MODULE_ROUTERS__
 
 
@@ -203,6 +211,21 @@ async def websocket(ws: WebSocket, ticket: str = ""):
         log.debug("websocket ended: %s", exc)
     finally:
         hub.connections.discard(conn)
+
+
+@app.websocket("/camera-live")
+async def camera_live(ws: WebSocket, ticket: str = ""):
+    """Live video of one camera (FR-CAM-05), with a ticket from POST /api/cameras/{id}/live."""
+    if ws.headers.get("origin") not in get_settings().ALLOWED_ORIGINS:
+        return await ws.close(4403)
+    view = cameras.use(ticket)
+    if view is None:
+        return await ws.close(4401)
+    try:
+        await ws.accept()
+        await cameras.serve(ws, view)
+    finally:
+        cameras.views.discard(view)
 
 
 async def _drain(ws: WebSocket) -> None:

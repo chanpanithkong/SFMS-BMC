@@ -4,6 +4,7 @@ import { ArrowLeft, FlaskConical, Pause, Play, RotateCcw, Settings2, Sprout, Wre
 import { useParams } from "next/navigation";
 import React, { useMemo, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { ZoneCameras } from "@/components/cameras";
 import { type Mark, MetricChart, type Point } from "@/components/charts";
 import { Confirm, Empty, Load, OnlineBadge, Segmented, useAction, useCountdown } from "@/components/common";
 import { CirculationBadge, DIGITS, METRIC_KEYS, MetricValue, SupplyBadge } from "@/components/hydro";
@@ -93,6 +94,7 @@ function ZoneView({ zone, reload }: { zone: HydroZone; reload: () => void }) {
         ))}
       </div>
 
+      <ZoneCameras zoneId={zone.id} className="mb-5" />
       <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
         <Section title="Circulation and power">
           <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-3 text-sm">

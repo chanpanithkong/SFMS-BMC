@@ -20,7 +20,12 @@ if [ ! -f .env ]; then
   done > .env  # without Windows line ends, which would hide the values to replace
   echo "Created .env. The first sign-in name and password are in ADMIN_USERNAME and ADMIN_PASSWORD."
 else
-  echo ".env exists and was not changed."
+  if grep -q '^CAMERA_KEY=' .env; then
+    echo ".env exists and was not changed."
+  else # an installation from before the cameras
+    printf '\n# Encrypts the camera passwords in the database\nCAMERA_KEY=%s\n' "$(openssl rand -hex 32)" >> .env
+    echo ".env exists. Added CAMERA_KEY; nothing else was changed."
+  fi
 fi
 
 if [ ! -f nginx/certs/server.crt ]; then

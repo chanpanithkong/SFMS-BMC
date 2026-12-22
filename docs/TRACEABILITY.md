@@ -1,14 +1,14 @@
 # Traceability: requirement to code and test
 
-SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the whole-firmware emulator test and has not yet run on a real node. 202 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
+SRS version 1.9, phases 1 to 5 built. The cameras (phase 5) are checked with a simulated camera, not yet with a real one; the irrigation node (phase 4) passes the whole-firmware emulator test and has not yet run on a real node. 223 requirements. Code paths are inside `backend/app`, `frontend-web/src` or the repository root; tests are in `backend/tests`, and `test_firmware`, `test_farm_firmware`, `test_updates`, `qemu_hydro`, `qemu_farm` and `qemu_update` in `firmware/host`.
 
 | State | Meaning | All | `Must` |
 | --- | --- | ---: | ---: |
-| Done | Built and checked by a test or in the running system | 97 | 88 |
-| Built, not fully verified | Built, but a check named in the note is still open | 20 | 13 |
-| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 67 | 60 |
+| Done | Built and checked by a test or in the running system | 110 | 99 |
+| Built, not fully verified | Built, but a check named in the note is still open | 26 | 19 |
+| Bench tested | Server and firmware built. The firmware code is checked on a PC and in the ESP32 emulator; the check on the real node is open | 68 | 60 |
 | Partly | Part of the requirement is built | 2 | 1 |
-| Deferred | Not built; the reason is in the note | 16 | 12 |
+| Deferred | Not built; the reason is in the note | 17 | 13 |
 
 ## FR-AUTH
 
@@ -172,28 +172,48 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | FR-IRR-21 | Must | Done | `api/admin.py`, `alembic/versions/0005_irrigation.py` | `test_irrigation_api` |  |
 | FR-IRR-22 | Must | Bench tested | `api/admin.py`, `services/irrigation.py`, `components/node-parts.tsx` | `test_irrigation_api` | Server tested; checked in the running app on 18 Dec 2026: every part type added on the Devices page and the configuration applied by the simulated node and by the firmware in the emulator; the real node is open |
 | FR-IRR-23 | Must | Done | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Changing the source stops running beds; a pump zone keeps its pump and float switch |
-| FR-IRR-24 | Must | Bench tested | `services/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-25 | Must | Bench tested | `api/irrigation.py`, `services/commands.py`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-26 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-27 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-28 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-29 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-30 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node`, `components/irrigation.tsx` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-31 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-32 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-33 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-34 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-35 | Should | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-36 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-37 | Must | Bench tested | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
-| FR-IRR-38 | Should | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
+| FR-IRR-24 | Must | Bench tested | `services/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-25 | Must | Bench tested | `api/irrigation.py`, `services/commands.py`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-26 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-27 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-28 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-29 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-30 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node`, `components/irrigation.tsx` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-31 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-32 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-33 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-34 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-35 | Should | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-36 | Must | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-37 | Must | Bench tested | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
+| FR-IRR-38 | Should | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
 | FR-IRR-39 | Should | Built, not fully verified | `services/runtime.py`, `services/rules.py` | `test_irrigation_api` | Counted by the server from the moisture before and after each full run |
 | FR-IRR-40 | Must | Bench tested | `api/irrigation.py`, `components/irrigation.tsx`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic` | Server tested; run, stop and stop all checked in the running app; the end of a run by the node's own timer without Wi-Fi checked in the emulator (`qemu_irrigation.py`); the real node is open |
 | FR-IRR-41 | Should | Built, not fully verified | `services/schedules.py`, `services/farm.py`, `app/[locale]/schedules/page.tsx` | `test_irrigation_api`, `test_irrigation_logic` | Server tested; the screen is not yet checked in the running app |
-| FR-IRR-42 | Must | Bench tested | `services/runtime.py`, `api/irrigation.py`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 35 of 35 checks); the check on a real node is open |
+| FR-IRR-42 | Must | Bench tested | `services/runtime.py`, `api/irrigation.py`, `simulator/irrigation.py`, `firmware/irrigation-node` | `test_irrigation_api`, `test_irrigation_logic`, `qemu_irrigation` | Logic tested on the simulator and on the firmware code on a PC. Whole firmware checked in the emulator against the running server (`qemu_irrigation.py`, 38 of 38 checks); the check on a real node is open |
 | FR-IRR-43 | Must | Done | `api/irrigation.py`, `components/irrigation.tsx`, `app/[locale]/irrigation` | `test_irrigation_api`, `live-data.test.mjs` | Checked in the running app on 19 Dec 2026 in English and Khmer: every item, with the last calibration date, the waterings on the charts, and a probe fault that appears on an open page |
 | FR-IRR-44 | Must | Done | `services/runtime.py` | `test_irrigation_api` | Tested with 4 simulated zones |
 | FR-IRR-45 | Must | Done | `services/rules.py`, `services/runtime.py` | `test_irrigation_api` | Tank low, sensor fault and node time reuse the existing rules |
+| FR-IRR-46 | Should | Bench tested | `simulator/irrigation.py`, `firmware/irrigation-node`, `services/rules.py`, `components/irrigation.tsx` | `test_irrigation_logic`, `test_irrigation_api`, `qemu_irrigation` | Water leak. Checked in both apps on the simulated garden, and with the whole firmware in the emulator (`qemu_irrigation.py`, 38 of 38 checks). The emulated node restarted in 2 earlier runs, with the interrupt watchdog, while the computer was busy; the cause is not proven, so watch the restart reason on the first real node |
+
+## FR-CAM
+
+| ID | Priority | State | Code | Tests | Note |
+| --- | --- | --- | --- | --- | --- |
+| FR-CAM-01 | Must | Done | `api/cameras.py`, `admin/cameras/page.tsx` | `test_cameras` | Checked live: first picture 1.4 s after saving, the 17th camera is refused, switching off ends 7 views in 0.1 s |
+| FR-CAM-02 | Must | Done | `services/cameras.py`, `admin/cameras/page.tsx` | `test_cameras` | Checked live with the simulated camera: not reachable 5.5 s, sign-in refused 0.2 s, H.265 3.5 s, wrong path 0.1 s |
+| FR-CAM-03 | Should | Done | `components/live-video.tsx`, `components/cameras.tsx` | `test_cameras` | Seen in the browser: 640 pixels in the list, 1280 in full screen |
+| FR-CAM-04 | Must | Done | `app/[locale]/cameras/page.tsx`, `components/cameras.tsx` | `test_cameras` | Oldest photo 51 s with 16 cameras. The viewer app on port 8443 has no camera pages |
+| FR-CAM-05 | Must | Built, not fully verified | `components/live-video.tsx` |  | Plays in desktop Chrome. Edge, Android Chrome, iOS Safari and Tailscale are not checked |
+| FR-CAM-06 | Must | Done | `services/cameras.py`, `components/live-video.tsx` | `test_cameras` | Checked live: ended by itself after 600 s, 0.1 s after sign-out, and at once when the page was hidden |
+| FR-CAM-07 | Must | Done | `components/live-video.tsx` | `test_cameras` | A paused camera is called "Not live" after 11 s |
+| FR-CAM-08 | Must | Done | `services/cameras.py` | `test_cameras` | The simulated camera sends sound; the browser receives none |
+| FR-CAM-09 | Must | Done | `services/cameras.py`, `components/cameras.tsx` | `test_cameras` | Also seen live with one camera |
+| FR-CAM-10 | Must | Built, not fully verified | `worker.py`, `services/telegram.py` | `test_cameras` | Tested with a replaced Telegram service only. In quiet hours the photos follow the summary |
+| FR-CAM-11 | Must | Done | `services/cameras.py`, `components/cameras.tsx` | `test_cameras` |  |
+| FR-CAM-12 | Must | Done | `services/cameras.py`, `services/rules.py` | `test_cameras` | Checked live: one alert 303 s after the camera stopped, cleared 45 s after it returned |
+| FR-CAM-13 | Must | Done | `api/cameras.py` | `test_cameras` | Changing between the small and the large picture counts as one view |
+| FR-CAM-14 | Must | Built, not fully verified | `services/cameras.py`, `docker-compose.yml` | `test_cameras` | On a development PC, 40 commands each: p95 105 ms without views, 97 ms with 8 views, 91 ms with the camera service stopped. Not measured on the Pi |
 
 ## IF-UI
 
@@ -216,6 +236,7 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | IF-HW-07 | Must | Deferred |  |  | Phase 3: hardware |
 | IF-HW-08 | Must | Deferred |  |  | Phase 3: hardware |
 | IF-HW-09 | Must | Deferred | `docs/IRRIGATION_NODE.md` |  | Parts, pins and resistors are described in the wiring guide; the inspection and the cut-cable check need the hardware |
+| IF-HW-10 | Must | Deferred | `docs/HARDWARE_CHECKLIST.md` |  | No camera has been bought yet (OI-21); rating, mounting and a night photo need the hardware |
 
 ## IF-API
 
@@ -242,6 +263,12 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | --- | --- | --- | --- | --- | --- |
 | IF-TG-01 | Must | Built, not fully verified | `worker.py` | `test_admin_worker` | Tested with a replaced Telegram service. No message was sent with a real bot |
 
+## IF-CAM
+
+| ID | Priority | State | Code | Tests | Note |
+| --- | --- | --- | --- | --- | --- |
+| IF-CAM-01 | Must | Built, not fully verified | `docker-compose.yml`, `cameras/` | `test_cameras` | With 8 views the camera service used 3 % of one core of a development PC, and no extra port is open. Not measured on the Pi or with a real camera |
+
 ## NFR-PERF
 
 | ID | Priority | State | Code | Tests | Note |
@@ -252,6 +279,7 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | NFR-PERF-04 | Must | Done | `services/runtime.py` | `test_hydro_alerts`, `simulator/load.py` | 50 messages per second for 10 minutes besides 30 simulated nodes: 30,000 of 30,000 processed, none rejected |
 | NFR-PERF-05 | Should | Deferred |  |  | Measure on a phone with the Pi |
 | NFR-PERF-06 | Must | Built, not fully verified | `docker-compose.yml` |  | About 0.8 GB in use with 30 nodes under load; limits set for each container. The 24-hour test on the Pi was not run |
+| NFR-PERF-07 | Must | Built, not fully verified | `services/cameras.py`, `components/live-video.tsx` | `test_cameras` | On a development PC: 8 views at the same time, the 9th refused, start in 2.0 s, less than 1 s of video waiting in the browser, at most 48 MB with 16 cameras. The 20 starts on the Pi were not run |
 
 ## NFR-REL
 
@@ -280,7 +308,7 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | NFR-SEC-04 | Must | Done | `core/security.py` | `test_auth` |  |
 | NFR-SEC-05 | Must | Done | `docker-compose.yml` |  |  |
 | NFR-SEC-06 | Must | Built, not fully verified | `docker-compose.yml`, `scripts/setup-monitoring.sh` | | Checked in Docker: neither starts without the profile, and Dozzle refuses access without sign-in. Binding to the Tailscale address is not checked on the Pi. Uptime Kuma's account must be made at once after start |
-| NFR-SEC-07 | Must | Partly | `docker-compose.yml` |  | Backend, database, Redis and web app have no way out. nginx and Mosquitto need a network for their ports, which Docker also lets out; block this in the Pi firewall |
+| NFR-SEC-07 | Must | Partly | `docker-compose.yml`, `cameras/start.sh` |  | Backend, database, Redis and web app have no way out. The camera service has routes to private addresses only; two Internet addresses were refused. nginx and Mosquitto need a network for their ports, which Docker also lets out; block this in the Pi firewall |
 | NFR-SEC-08 | Must | Done | `nginx/nginx.conf` |  | Checked live. One HTTP address stays for nodes: signed firmware behind a random link (FR-ADMIN-13). Each phone must trust the local certificate |
 | NFR-SEC-09 | Must | Done | `nginx/nginx.conf` |  | Checked live. Each phone must trust the local certificate |
 | NFR-SEC-10 | Must | Done | `core/config.py` | `test_auth` |  |
@@ -289,6 +317,8 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | NFR-SEC-13 | Must | Done | `core/config.py` | `test_auth` |  |
 | NFR-SEC-14 | Must | Deferred |  |  | Set up Tailscale on the Pi |
 | NFR-SEC-15 | Should | Done | `docker-compose.yml`, `Dockerfile` |  | Versions pinned and own images run without root. Scanned against osv.dev on 2026-12-17: no critical vulnerability with a fix applies. Some high ones remain, mostly OpenSSL, until the next official images. Scan again before each release |
+| NFR-SEC-16 | Must | Done | `services/cameras.py`, `main.py` | `test_cameras` | Checked live: no password in the API, the audit log or the service logs; 401 without sign-in; the camera service cannot be reached from a browser |
+| NFR-SEC-17 | Must | Built, not fully verified | `services/cameras.py` | `test_cameras` | Also refuses 172.17 to 172.31, which Docker uses. The installation record for the factory passwords is open |
 
 ## NFR-OPS
 
@@ -306,3 +336,4 @@ SRS version 1.7, phases 1 to 4 built; the irrigation node (phase 4) passes the w
 | NFR-OPS-10 | Should | Partly | `backend/tests/`, `firmware/host/` | `all` | 88 % of backend code with branches. Node logic of the hydroponic, house and poultry nodes: all lines, and 98 % of branches in both directions; the rest are checks for states that the tests cannot produce. Irrigation node: 95 % of lines and 80 % of branches in both directions; irrigation server code 90 % to 98 % |
 | NFR-OPS-11 | Must | Done | `core/logs.py` |  |  |
 | NFR-OPS-12 | Should | Done | `simulator/` | `test_node_logic`, `test_farm_logic`, `simulator/load.py` | All three node types, with faults. Run with 30 nodes |
+| NFR-OPS-13 | Should | Done | `cameras/simulator.yaml`, `docker-compose.yml` |  | Profile `camera-simulator`. All live checks of FR-CAM used it |

@@ -4,6 +4,7 @@ import { ArrowLeft, Droplets, RotateCcw, Settings2, Wrench } from "lucide-react"
 import { useParams } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { ZoneCameras } from "@/components/cameras";
 import { MetricChart, type Mark, type Point } from "@/components/charts";
 import { Empty, Load, Segmented } from "@/components/common";
 import { MaintenanceDialog } from "@/components/hydro-dialogs";
@@ -69,6 +70,7 @@ function GardenView({ zone, reload }: { zone: IrrigationZone; reload: () => void
         <p className="mb-4 rounded-lg border border-border bg-card p-4 text-sm">{tr("This zone has no device yet. An admin can register one under Devices.")}</p>
       )}
 
+      <ZoneCameras zoneId={zone.id} className="mb-5" />
       <Section title="Beds" description="Water now runs for the minutes you choose. The device stops at the run and daily limits of each bed." flush className="mb-5">
         {zone.beds.length ? (
           <ul className="divide-y divide-border">

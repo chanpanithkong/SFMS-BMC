@@ -1,6 +1,6 @@
 # Build plan
 
-Based on SRS version 1.6. The state of each requirement is in [TRACEABILITY.md](TRACEABILITY.md).
+Based on SRS version 1.9. The state of each requirement is in [TRACEABILITY.md](TRACEABILITY.md).
 
 ## Phase 1: hydroponics (built)
 
@@ -59,3 +59,14 @@ The rules that keep the birds and the house safe run in the node. `simulator/far
 - [x] Simulator support (`--gardens`, faults) and tests
 - [x] Wiring guide and commissioning (IF-HW-09): [IRRIGATION_NODE.md](IRRIGATION_NODE.md)
 - [ ] Test on a real node: the commissioning list in IRRIGATION_NODE.md
+
+## Phase 5: cameras (SRS 1.9)
+
+- [x] Video service (go2rtc) that reaches private addresses only, and a simulated camera
+- [x] Server: cameras (migration 0007), connection test, photos with alerts, Telegram photos, offline alert, live video behind the sign-in
+- [x] App: Cameras page, cameras on the zone pages, administration, photos in the alert list, Khmer texts. Checked live in desktop Chrome
+- [ ] A real camera (OI-21): connection, picture at night, mounting (IF-HW-10)
+- [ ] Live video on an iPhone, an Android phone and Edge, and through Tailscale (FR-CAM-05)
+- [ ] Alert photos with a real Telegram bot (FR-CAM-10)
+- [ ] 8 live views on the Raspberry Pi: start time, delay, memory and command speed (NFR-PERF-07)
+- [ ] A fluent Khmer speaker reviews the camera texts (FR-I18N-09)

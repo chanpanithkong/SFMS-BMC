@@ -6,6 +6,7 @@ export interface User {
   role: "admin" | "user" | "viewer";
   preferred_lang: "en" | "km";
   telegram_linked: boolean;
+  facebook_linked: boolean;
   quiet_hours: { start: string; end: string } | null;
   totp_enabled: boolean;
   must_change_password: boolean;
@@ -104,6 +105,11 @@ export async function login(username: string, password: string, otp?: string): P
   const session: Session = await res.json();
   startSession(session);
   return session;
+}
+
+/** A picture behind the sign-in, such as a photo from a camera. */
+export async function picture(path: string): Promise<Blob> {
+  return (await send(path, "GET")).blob();
 }
 
 export async function download(path: string) {

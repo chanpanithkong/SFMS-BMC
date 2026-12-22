@@ -237,6 +237,25 @@ export const POULTRY_EVENTS: Record<string, string> = {
   update: msg("Firmware"),
 };
 
+/** Why a camera gives no picture (FR-CAM-02) */
+export const CAMERA_REASONS: Record<string, string> = {
+  unreachable: msg("The camera cannot be reached. Check its address, its power and the network."),
+  refused: msg("The camera refused the sign-in. Check the user name and the password."),
+  format: msg("This video format is not supported. Set the camera to H.264."),
+  path: msg("The camera answers, but has no video at this address. Check the part after the port number."),
+  no_picture: msg("The camera answers, but gives no picture."),
+  service: msg("The camera service is not running."),
+};
+
+/** Why a live view ended, by the code of the server */
+export const VIEW_ENDS: Record<number, string> = {
+  4000: msg("The live view ends after 10 minutes."),
+  4401: msg("Please sign in again."),
+  4404: msg("This camera was switched off or changed."),
+  4408: msg("The connection to the camera was lost."),
+  4409: msg("This camera was opened in another window."),
+};
+
 export const EVENT_GROUPS: Record<string, string> = {
   auth: msg("Sign-in"),
   user: msg("Users"),
@@ -249,6 +268,7 @@ export const EVENT_GROUPS: Record<string, string> = {
   poultry: msg("Poultry"),
   irrigation: msg("Irrigation"),
   schedule: msg("Schedules"),
+  camera: msg("Cameras"),
   rule: msg("Alert rules"),
   alert: msg("Alerts"),
   audit: msg("Audit log"),
@@ -264,6 +284,7 @@ export const HEALTH: Record<string, string> = {
   mqtt: msg("MQTT broker"),
   worker: msg("Background worker"),
   clock: msg("Server clock"),
+  cameras: msg("Camera service"),
 };
 
 export const HEALTH_STATUS: Record<string, string> = { ok: msg("OK"), warning: msg("Warning"), critical: msg("Critical"), unknown: msg("Not available") };

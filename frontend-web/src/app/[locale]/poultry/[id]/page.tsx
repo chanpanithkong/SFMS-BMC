@@ -4,6 +4,7 @@ import { ArrowLeft, Egg, RotateCcw, Settings2, Wrench } from "lucide-react";
 import { useParams } from "next/navigation";
 import React, { useState } from "react";
 import { useAuth } from "@/components/auth-provider";
+import { ZoneCameras } from "@/components/cameras";
 import { MetricChart, type Point } from "@/components/charts";
 import { Empty, Load, OnlineBadge, Segmented } from "@/components/common";
 import { BROODER_CUT_OFF, COOP_METRICS, CoopValue, Failsafes, useSensorName } from "@/components/farm";
@@ -89,6 +90,7 @@ function CoopView({ zone, reload }: { zone: PoultryZone; reload: () => void }) {
         ))}
       </div>
 
+      <ZoneCameras zoneId={zone.id} className="mb-5" />
       <div className="mb-5 grid items-start gap-5 lg:grid-cols-2">
         <Section title="Fan, heat lamp and lights" description="A manual command ends by itself. Then the automatic rules continue." flush>
           {zone.outputs.length ? (

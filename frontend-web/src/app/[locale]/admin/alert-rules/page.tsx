@@ -225,7 +225,7 @@ function RuleDialog({ rule, zones, users, onClose, onDone }: { rule: Rule | null
         <div className="grid gap-4 sm:grid-cols-2">
           {!own && !thresholdFixed && numberField("threshold", msg("Limit"))}
           {rule?.operator !== null && numberField("clear_margin", msg("Margin to clear"), msg("The alert ends when the value is this far inside the limit."), 0, 1000)}
-          {numberField("hold_sec", msg("Must last (s)"), undefined, rule?.code === "node_offline" ? 60 : 0, rule?.code === "node_offline" ? 3600 : 86400)}
+          {numberField("hold_sec", msg("Must last (s)"), undefined, { node_offline: 60, camera_offline: 120 }[rule?.code ?? ""] ?? 0, ["node_offline", "camera_offline"].includes(rule?.code ?? "") ? 3600 : 86400)}
           {numberField("cooldown_sec", msg("Repeat message after (s)"), msg("60 to 86400"), 60, 86400)}
           <Field label="Severity">
             <Select value={form.severity} onChange={(e) => set({ severity: e.target.value as Severity })}>

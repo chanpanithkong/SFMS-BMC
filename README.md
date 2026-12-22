@@ -2,15 +2,17 @@
 
 Control and monitoring for a home, a poultry coop, NFT hydroponic lettuce and garden irrigation. It runs on one Raspberry Pi and works without Internet, in English and Khmer.
 
-**Phases 1 to 4 are built:** hydroponics, house, poultry, soil irrigation, schedules, alerts, users and administration, with simulated nodes for trying it out. The ESP32 firmware of the four node types is built too and tested on a PC; the first three also in an emulator. None has run on real hardware yet. Air conditioners wait until their models are known.
+**Phases 1 to 5 are built:** hydroponics, house, poultry, soil irrigation, cameras, schedules, alerts, users and administration, with simulated nodes for trying it out. The ESP32 firmware of the four node types is built too and tested on a PC; the first three also in an emulator. None has run on real hardware yet. The cameras are tested with a simulated camera only. Air conditioners wait until their models are known.
 
 | Document | Content |
 | --- | --- |
-| [docs/SRS.md](docs/SRS.md) | Requirements, version 1.8 |
+| [docs/SRS.md](docs/SRS.md) | Requirements, version 1.9 |
 | [docs/TRACEABILITY.md](docs/TRACEABILITY.md) | State, code and test of each requirement |
 | [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) | Phases and open work |
 | [docs/MQTT_CONTRACT.md](docs/MQTT_CONTRACT.md) | Messages between nodes and server, for the firmware |
 | [docs/NODE_FIRMWARE.md](docs/NODE_FIRMWARE.md) | ESP32 nodes: build, write, log in, test the firmware, and install new versions over the network |
+| [docs/SYSTEM_DIAGRAM.md](docs/SYSTEM_DIAGRAM.md) | System architecture and per-zone device connection diagrams (including Telegram & Facebook webhooks) |
+| [docs/HARDWARE_CHECKLIST.md](docs/HARDWARE_CHECKLIST.md) | Complete device checklist, supplier links, and estimated USD budget for all 4 areas |
 | [docs/HYDRO_NODE.md](docs/HYDRO_NODE.md), [HOUSE_NODE.md](docs/HOUSE_NODE.md), [POULTRY_NODE.md](docs/POULTRY_NODE.md), [IRRIGATION_NODE.md](docs/IRRIGATION_NODE.md) | Wiring and commissioning of each type of node |
 
 ## Start
@@ -42,12 +44,43 @@ python -m simulator fault coop-1 hot                 # heat the coop; the fan st
 
 `python -m simulator fault --help` lists all faults.
 
-## Telegram
+## Cameras
+
+Cameras with RTSP and H.264 video on your own network. Pages show a photo, live video after a press, and photos with alerts, which are kept for 30 days. Nothing is recorded.
+
+```bash
+sh scripts/setup.sh                      # an older installation: adds CAMERA_KEY to .env
+docker compose --profile cameras up -d   # starts the camera service with the rest
+```
+
+Then add the cameras in the app under **Administration, Cameras**. Use the same command after each update, so that the camera service is updated too. Keep `CAMERA_KEY` with your other secrets: without it, the saved camera passwords cannot be read and must be entered again.
+
+To try it without a camera:
+
+```bash
+CAMERA_SIMULATOR=camera-simulator:8554 docker compose --profile cameras --profile camera-simulator up -d
+```
+
+Address `rtsp://camera-simulator:8554/main`, small video `rtsp://camera-simulator:8554/small`, user `camera`, password `test-camera`.
+
+If a camera "cannot be reached" although other programs on this computer see it, look at the networks of Docker: `docker network inspect $(docker network ls -q) --format '{{.Name}} {{json .IPAM.Config}}'`. When one of them contains the address of the camera, Docker sends the traffic there. This happens on computers with many Docker projects, not on a Pi that runs only SHF.
+
+## Telegram & Facebook Messenger
+
+### Telegram
 
 1. Create a bot with @BotFather and put its token and name in `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_NAME` in `.env`.
 2. For a group, add its chat ID to `TELEGRAM_GROUP_CHAT_IDS`.
+3. By default the worker uses long polling (`getUpdates`), which needs no public URL. To use **webhook mode** instead, set `TELEGRAM_WEBHOOK_URL` (for example `https://your-domain/api/webhooks/telegram`) and a random `TELEGRAM_WEBHOOK_SECRET` in `.env`. The worker registers the webhook automatically on start, and the backend verifies `X-Telegram-Bot-Api-Secret-Token` on `POST /api/webhooks/telegram`.
+4. Run `docker compose up -d`.
+5. Each person links their account in **My profile**. There they can also set quiet hours: only critical alerts arrive during them, the others in one message afterwards.
+
+### Facebook Messenger
+
+1. Create a Meta App with the Messenger product linked to your Facebook Page, and set `FACEBOOK_PAGE_ACCESS_TOKEN`, `FACEBOOK_APP_SECRET`, `FACEBOOK_VERIFY_TOKEN`, and (optionally) `FACEBOOK_PAGE_ID` and `FACEBOOK_RECIPIENT_IDS` in `.env`.
+2. Configure the Messenger webhook in Meta Developers to point to `https://your-domain/api/webhooks/facebook` using your `FACEBOOK_VERIFY_TOKEN`, and subscribe to `messages` and `messaging_postbacks` (and `messaging_referrals` for `m.me` links).
 3. Run `docker compose up -d`.
-4. Each person links their account in **My profile**. There they can also set quiet hours: only critical alerts arrive during them, the others in one message afterwards.
+4. Each person links their Messenger account in **My profile** (via the `m.me` link or by sending the one-time code to the Page). Quiet hours apply to Facebook Messenger alerts as well.
 
 Admins can turn on two-factor sign-in in **My profile**. If an admin loses the phone, another admin sets a new password for them, which also turns it off.
 

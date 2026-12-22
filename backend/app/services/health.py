@@ -100,6 +100,10 @@ async def _offsite() -> bool:
 async def system_health() -> Dict[str, Any]:
     postgres, redis, worker, time = await asyncio.gather(probe(_postgres), probe(_redis), probe(_worker), probe(_clock))
     services = {"postgres": postgres, "redis": redis, "mqtt": "ok" if runtime.broker_connected else "critical", "worker": worker, "clock": time}
+    from app.services.cameras import cameras  # here, because most installations have none
+
+    if cameras.items:
+        services["cameras"] = "ok" if await cameras.service.alive() else "critical"
     return {
         "host": {name: {"value": value, "status": grade(name, value)} for name, value in host_values().items()},
         "services": {name: {"value": "up" if status == "ok" else "down", "status": status} for name, status in services.items()},

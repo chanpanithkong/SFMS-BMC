@@ -16,6 +16,7 @@ interface AdminZone extends Named {
   raw_name_en: string | null;
   raw_name_km: string | null;
   device_count: number;
+  camera_count: number;
 }
 
 export default function ZonesPage() {
@@ -49,6 +50,7 @@ export default function ZonesPage() {
                       <p className="break-words font-semibold">{pick(z)}</p>
                       <p className="text-muted-foreground">
                         {tr(ZONE_TYPES[z.type])} · {tr("Devices: {count}", { count: z.device_count })}
+                        {z.camera_count > 0 && ` · ${tr("Cameras: {count}", { count: z.camera_count })}`}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -56,7 +58,7 @@ export default function ZonesPage() {
                         <Pencil className="size-4" />
                         {tr("Edit")}
                       </Button>
-                      <Button variant="outline" size="lg" className="text-danger" disabled={!connected || z.device_count > 0} onClick={() => setRemoving(z)}>
+                      <Button variant="outline" size="lg" className="text-danger" disabled={!connected || z.device_count > 0 || z.camera_count > 0} onClick={() => setRemoving(z)}>
                         <Trash2 className="size-4" />
                         {tr("Remove")}
                       </Button>

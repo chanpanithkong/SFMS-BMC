@@ -33,8 +33,23 @@ class Settings(BaseSettings):
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_BOT_NAME: str = ""
     TELEGRAM_GROUP_CHAT_IDS: List[str] = []
+    TELEGRAM_WEBHOOK_URL: str = ""
+    TELEGRAM_WEBHOOK_SECRET: str = ""
+
+    FACEBOOK_PAGE_ACCESS_TOKEN: str = ""
+    FACEBOOK_APP_SECRET: str = ""
+    FACEBOOK_VERIFY_TOKEN: str = ""
+    FACEBOOK_PAGE_ID: str = ""
+    FACEBOOK_RECIPIENT_IDS: List[str] = []
+    FACEBOOK_GRAPH_VERSION: str = "v21.0"
     # Off-site monitor (NFR-REL-09): the worker calls this address every minute, for example a healthchecks.io check
     HEARTBEAT_URL: str = ""
+
+    # Cameras (SRS section 3.10). The key encrypts the camera passwords in the database; scripts/setup.sh creates it
+    CAMERA_KEY: str = ""
+    CAMERA_SERVICE_URL: str = "http://camera-service:1984"
+    CAMERA_SIMULATOR: str = ""  # host:port of the simulated camera, for tests only
+    PHOTO_DIR: str = "/photos"
 
     COMMAND_TIMEOUT_SEC: float = 5.0
     HTTP_PORT: int = 80  # published by nginx; nodes load new firmware from it
@@ -47,6 +62,8 @@ class Settings(BaseSettings):
             value = getattr(self, name)
             if len(value) < length or any(m in value.lower() for m in EXAMPLE_MARKERS):
                 bad.append(name)
+        if self.CAMERA_KEY and (len(self.CAMERA_KEY) < 32 or any(m in self.CAMERA_KEY.lower() for m in EXAMPLE_MARKERS)):
+            bad.append("CAMERA_KEY")
         if bad:
             raise RuntimeError(f"Unsafe or missing settings: {', '.join(bad)}. Set them in .env (see .env.example).")
         if any("*" in o for o in self.ALLOWED_ORIGINS) or not self.ALLOWED_ORIGINS:

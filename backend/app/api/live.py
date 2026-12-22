@@ -14,7 +14,7 @@ from app.api.irrigation import irrigation_out
 from app.core.database import get_db
 from app.core.deps import Current, require
 from app.core.errors import AppError
-from app.models import Device, EventLog, SensorHourly, SensorReading, User, Zone
+from app.models import CameraPhoto, Device, EventLog, SensorHourly, SensorReading, User, Zone
 from app.services.alerts import engine
 from app.services.audit import log_event
 from app.services.clock import clock, iso
@@ -258,16 +258,21 @@ async def alerts(
     follow = (
         await db.execute(
             select(EventLog, User).outerjoin(User, User.id == EventLog.actor_id)
-            .where(EventLog.ref_id.in_([r.id for r in rows]), EventLog.event_type.in_(["alert.cleared", "alert.acked"])).order_by(EventLog.ts)
+            .where(EventLog.ref_id.in_([r.id for r in rows]), EventLog.event_type.in_(["alert.cleared", "alert.acked", "alert.photos"])).order_by(EventLog.ts)
         )
     ).all()
+    kept = {str(p) for p in await db.scalars(select(CameraPhoto.id).where(CameraPhoto.alert_id.in_([r.id for r in rows])))}
     live = {a.alert_id: a.details for a in engine.active.values()}
     items = []
     for row in rows:
         own = [(e, u) for e, u in follow if e.ref_id == row.id]
         end = next((e for e, _u in own if e.event_type == "alert.cleared"), None)
         ack, who = next(((e, u) for e, u in own if e.event_type == "alert.acked"), (None, None))
+        taken = next((e for e, _u in own if e.event_type == "alert.photos"), None)
+        photos = [{"id": c["photo_id"] if c["photo_id"] in kept else None, "name_en": c["name_en"], "name_km": c["name_km"], "ts": iso(taken.ts),
+                   "expired": bool(c["photo_id"]) and c["photo_id"] not in kept} for c in taken.details["cameras"]] if taken else []
         items.append({
+            "photos": photos,
             "id": str(row.id), "severity": row.severity, "raised_at": iso(row.ts), "cleared_at": iso(end.ts) if end else None,
             "acked_at": iso(ack.ts) if ack else None, "acked_by": (who.display_name or who.username) if who else None,
             "zone_id": str(row.zone_id) if row.zone_id else None, "device_id": str(row.device_id) if row.device_id else None,

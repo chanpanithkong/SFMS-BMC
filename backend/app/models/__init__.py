@@ -52,6 +52,7 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(10))
     preferred_lang: Mapped[str] = mapped_column(String(2), default="en")
     telegram_chat_id: Mapped[Optional[str]] = mapped_column(String(32), unique=True)
+    facebook_psid: Mapped[Optional[str]] = mapped_column(String(64), unique=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, default=True)
     token_version: Mapped[int] = mapped_column(Integer, default=1)
@@ -148,6 +149,40 @@ class AlertRule(Base):
     recipients: Mapped[Dict[str, Any]] = mapped_column(JSONType, default=dict)
     is_builtin: Mapped[bool] = mapped_column(Boolean, default=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Camera(Base):
+    """An IP camera (SRS section 3.10). After its removal only the names stay, for the photos of earlier alerts."""
+
+    __tablename__ = "cameras"
+    __table_args__ = (CheckConstraint(ONE_NAME, name="ck_cameras_name"),)
+    id: Mapped[uuid.UUID] = pk()
+    zone_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("zones.id"), index=True)
+    name_en: Mapped[Optional[str]] = mapped_column(String(80))
+    name_km: Mapped[Optional[str]] = mapped_column(String(80))
+    address: Mapped[str] = mapped_column(String(300))
+    address_small: Mapped[Optional[str]] = mapped_column(String(300))
+    username: Mapped[str] = mapped_column(String(64), default="")
+    password_encrypted: Mapped[Optional[str]] = mapped_column(String(1000))
+    alert_photos: Mapped[bool] = mapped_column(Boolean, default=True)
+    telegram_photos: Mapped[bool] = mapped_column(Boolean, default=True)
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    is_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    removed_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+
+
+class CameraPhoto(Base):
+    """A photo taken when an alert started. The picture is a file in PHOTO_DIR."""
+
+    __tablename__ = "camera_photos"
+    id: Mapped[uuid.UUID] = pk()
+    camera_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cameras.id"))
+    alert_id: Mapped[uuid.UUID] = mapped_column(Uuid, index=True)  # the alert.raised row in event_logs
+    ts: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, index=True)
+    file: Mapped[str] = mapped_column(String(60))
+    size: Mapped[int] = mapped_column(Integer)
 
 
 class Schedule(Base):

@@ -1,6 +1,6 @@
 # SHF System & Device Connection Diagrams
 
-Visual overview of how the **Raspberry Pi server**, **local network**, and **all four ESP32 zone types** connect together ([SRS.md](SRS.md) v1.8, [HARDWARE_CHECKLIST.md](HARDWARE_CHECKLIST.md)).
+Visual overview of how the **Raspberry Pi server**, **local network**, and **all four ESP32 zone types** connect together ([SRS.md](SRS.md) v1.9, [HARDWARE_CHECKLIST.md](HARDWARE_CHECKLIST.md)).
 
 ---
 
@@ -11,7 +11,8 @@ flowchart TB
     subgraph USERS["Users & External"]
         PHONE["Phones & Tablets (LAN HTTPS)"]
         REMOTE["Remote Access (Tailscale VPN)"]
-        TG["Telegram Bot Alerts (EN / KM)"]
+        TG["Telegram Bot (Polling or Webhook, EN / KM)"]
+        FB["Facebook Messenger (Graph API Webhook & Alerts, EN / KM)"]
     end
 
     subgraph POWER["Central Power & Network"]
@@ -23,12 +24,13 @@ flowchart TB
         NGINX["Nginx Reverse Proxy (:443 Web/Admin, :8443 Viewer/User)"]
         FW["frontend-web (:3000 Admin & Operator)"]
         FV["frontend (:3002 Viewer / User Mobile UI)"]
-        BE["FastAPI Backend (:8000 API, WS, MQTT)"]
-        WK["ARQ Worker (Schedules, Watchdog, Telegram)"]
+        BE["FastAPI Backend (:8000 API, WS, MQTT, Webhooks)"]
+        WK["ARQ Worker (Schedules, Watchdog, Telegram & Facebook)"]
         PG[("PostgreSQL 16 (Data & Nightly Backup)")]
         RD[("Redis 7 (Live Cache, Locks, Queues)")]
         MQ["Mosquitto MQTT Broker (:1883 / :8883 TLS)"]
         NTP["Local NTP Server (chrony)"]
+        CAM["Camera Service (go2rtc, no own port)"]
     end
 
     subgraph ZONES["All 4 Farm & Home Zone Types (ESP32 Nodes on Wi-Fi)"]
@@ -38,17 +40,24 @@ flowchart TB
         Z_IRR["Soil Irrigation Zones (1 to 4 Gardens, 1 ESP32 each)"]
     end
 
+    IPCAM["IP Cameras (0 to 16, RTSP H.264)"]
+
     PHONE -->|"HTTPS / WSS"| NGINX
     REMOTE -->|"Tailscale"| NGINX
     NGINX --> FW
     NGINX --> FV
-    NGINX -->|"/api & /ws"| BE
+    NGINX -->|"/api, /ws & /camera-live"| BE
+    BE -->|"Photos & live video"| CAM
+    CAM -->|"RTSP on the LAN"| IPCAM
     BE --> PG
     BE --> RD
     BE <-->|"MQTT"| MQ
     WK --> PG
     WK --> RD
-    WK -->|"HTTPS Outbound"| TG
+    WK -->|"HTTPS Outbound (Alerts & Photos)"| TG
+    WK -->|"HTTPS Outbound (Graph API)"| FB
+    TG -.->|"Optional Webhook (/api/webhooks/telegram)"| NGINX
+    FB -.->|"Webhook (/api/webhooks/facebook)"| NGINX
     UPS -.->|"Backup Power"| PI
     UPS -.->|"Backup Power"| WIFI
     MQ <-->|"Local Wi-Fi"| WIFI

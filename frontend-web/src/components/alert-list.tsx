@@ -3,6 +3,7 @@
 import { Check } from "lucide-react";
 import React from "react";
 import { useAuth } from "@/components/auth-provider";
+import { AlertPhotos } from "@/components/cameras";
 import { Empty, SeverityBadge, useAction } from "@/components/common";
 import { useLive } from "@/components/live";
 import { Button } from "@/components/ui";
@@ -49,6 +50,7 @@ function Row({ alert: a, onChange }: { alert: Alert; onChange: () => void }) {
           {a.cleared_at && ` → ${format.dateTime(a.cleared_at)}`}
           {a.acked_at && ` · ${tr("Acknowledged by {name} at {time}", { name: a.acked_by ?? "–", time: format.time(a.acked_at) })}`}
         </p>
+        <AlertPhotos photos={a.photos} />
       </div>
       {!a.cleared_at && !a.acked_at && can("alerts.ack") && (
         <Button
