@@ -1,0 +1,98 @@
+/// Bilingual English / Khmer translations matching frontend-web.
+class AppI18n {
+  static const Map<String, String> km = {
+    'Smart Home and Farm': 'ផ្ទះ និងកសិដ្ឋានឆ្លាតវៃ',
+    'Sign in': 'ចូលប្រើ',
+    'Sign out': 'ចាកចេញ',
+    'Server URL': 'អាសយដ្ឋានម៉ាស៊ីនបម្រើ',
+    'Trust local LAN certificate': 'ទុកចិត្តវិញ្ញាបនបត្រ LAN ក្នុងស្រុក',
+    'Username': 'ឈ្មោះអ្នកប្រើ',
+    'Password': 'ពាក្យសម្ងាត់',
+    '6-digit authenticator code': 'លេខកូដ ៦ ខ្ទង់ពីកម្មវិធីផ្ទៀងផ្ទាត់',
+    'Main': 'មេ',
+    'Dashboard': 'ផ្ទាំងគ្រប់គ្រង',
+    'House': 'ផ្ទះ',
+    'Poultry': 'ទ្រុងមាន់',
+    'Hydroponics': 'ដំណាំលើទឹក',
+    'Irrigation': 'ស្រោចស្រព',
+    'Cameras': 'កាមេរ៉ា',
+    'Schedules': 'កាលវិភាគ',
+    'Alerts': 'ការជូនដំណឹង',
+    'Administration': 'ការគ្រប់គ្រង',
+    'Overview': 'ទិដ្ឋភាពទូទៅ',
+    'Devices': 'ឧបករណ៍',
+    'Zones': 'តំបន់',
+    'Alert rules': 'ច្បាប់ជូនដំណឹង',
+    'Users': 'អ្នកប្រើប្រាស់',
+    'Audit log': 'កំណត់ហេតុសវនកម្ម',
+    'System health': 'សុខភាពប្រព័ន្ធ',
+    'My profile': 'គណនីរបស់ខ្ញុំ',
+    'Online': 'តភ្ជាប់',
+    'Offline': 'ដាច់ការតភ្ជាប់',
+    'Active alerts': 'ការជូនដំណឹងសកម្ម',
+    'Devices online': 'ឧបករណ៍តភ្ជាប់',
+    'All off': 'បិទទាំងអស់',
+    'Turn on': 'បើក',
+    'Turn off': 'បិទ',
+    'Auto': 'ស្វ័យប្រវត្តិ',
+    'Run': 'ដំណើរការ',
+    'Pause': 'ផ្អាក',
+    'Resume': 'បន្ត',
+    'Water now': 'ស្រោចឥឡូវ',
+    'Stop': 'បញ្ឈប់',
+    'Stop all': 'បញ្ឈប់ទាំងអស់',
+    'Dose': 'បន្ថែមជី',
+    'Acknowledge': 'ទទួលស្គាល់',
+    'Acknowledged': 'បានទទួលស្គាល់',
+    'Active': 'សកម្ម',
+    'All': 'ទាំងអស់',
+    'Critical': 'ធ្ងន់ធ្ងរ',
+    'Warning': 'ព្រមាន',
+    'Info': 'ព័ត៌មាន',
+    'Account': 'គណនី',
+    'Name': 'ឈ្មោះ',
+    'Role': 'តួនាទី',
+    'Language': 'ភាសា',
+    'Telegram alerts': 'ការជូនដំណឹងតាម Telegram',
+    'Facebook Messenger alerts': 'ការជូនដំណឹងតាម Facebook Messenger',
+    'Linked': 'បានភ្ជាប់',
+    'Not linked': 'មិនទាន់ភ្ជាប់',
+    'Link Telegram': 'ភ្ជាប់ Telegram',
+    'Open Telegram': 'បើក Telegram',
+    'Link Facebook Messenger': 'ភ្ជាប់ Facebook Messenger',
+    'Open Messenger': 'បើក Messenger',
+    'Remove link': 'ដកការភ្ជាប់',
+    'Quiet hours': 'ម៉ោងស្ងាត់',
+    'Save': 'រក្សាទុក',
+    'Cancel': 'បោះបង់',
+    'Delete': 'លុប',
+    'Test': 'សាកល្បង',
+    'Refresh': 'ផ្ទុកឡើងវិញ',
+    'Change password': 'ប្តូរពាក្យសម្ងាត់',
+    'Current password': 'ពាក្យសម្ងាត់បច្ចុប្បន្ន',
+    'New password': 'ពាក្យសម្ងាត់ថ្មី',
+    'Confirm action': 'បញ្ជាក់សកម្មភាព',
+    'Maintenance': 'ថែទាំ',
+    'Add zone': 'បន្ថែមតំបន់',
+    'Add user': 'បន្ថែមអ្នកប្រើ',
+    'Add schedule': 'បន្ថែមកាលវិភាគ',
+    'No data yet.': 'មិនទាន់មានទិន្នន័យទេ។',
+    'Saved': 'បានរក្សាទុក',
+    'Test alert sent': 'បានផ្ញើសារសាកល្បង',
+    'Live': 'ផ្ទាល់',
+    'Reconnecting': 'កំពុងភ្ជាប់ឡើងវិញ',
+  };
+
+  static String tr(String lang, String text) {
+    if (lang == 'km') return km[text] ?? text;
+    return text;
+  }
+
+  static String pick(String lang, Map<String, dynamic>? item, {String fallback = ''}) {
+    if (item == null) return fallback;
+    final en = (item['name_en'] ?? item['title_en'] ?? '').toString();
+    final kmVal = (item['name_km'] ?? item['title_km'] ?? '').toString();
+    if (lang == 'km') return kmVal.isNotEmpty ? kmVal : (en.isNotEmpty ? en : fallback);
+    return en.isNotEmpty ? en : (kmVal.isNotEmpty ? kmVal : fallback);
+  }
+}
